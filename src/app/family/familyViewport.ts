@@ -6,6 +6,9 @@ export function observeFamilyViewport(screen: HTMLElement) {
   let frame = 0;
   const measure = () => {
     frame = 0;
+    // Pinch shrinks the visual viewport, not the embedded document. Keep
+    // its layout stable instead of repeatedly resizing the brick wall.
+    if ((window.visualViewport?.scale ?? 1) > 1.01 && screen.style.getPropertyValue("--family-height")) return;
     const header = document.querySelector<HTMLElement>('.gj-header-bar');
     if (header?.offsetHeight) headerHeight = header.offsetHeight;
     const top = headerHeight + 8;
