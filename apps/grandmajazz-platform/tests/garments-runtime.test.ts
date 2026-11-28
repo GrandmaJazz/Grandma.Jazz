@@ -42,7 +42,7 @@ vi.mock("../client/src/garments/textures", async () => {
   const { Texture } = await import("three");
   return { warmPaperGrain: async () => undefined, pageTexture: async (page: any, _issue: any, height: number) => { if (page.id === "phone-paper-reverse") paperRequests.push(page.image); if (coverRequests.paused) await new Promise<void>(release => coverRequests.calls.push({ image: page.image, height, release })); const texture = new Texture(); texture.userData.paperReverse = page.id === "phone-paper-reverse"; return texture; }, PageTextures: class {
     constructor(_issue: any, _pages: any, resolution: number) { textureBudgets.push(resolution); }
-    texture = new Texture(); pages = new Map<number, any>(); ensure = async (indices: number[]) => { if (indices.some(i => gestureGate.pages.has(i))) await new Promise<void>(resolve => { gestureGate.releases.push(resolve); }); if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); if (indices.some(i => failedPages.has(i))) throw new Error("Page artwork could not be loaded"); }; seed() {} ensurePreview = async () => {}; ensureAvailable = async (indices: number[]) => this.ensure(indices); get = (index: number) => { if (gestureGate.pages.has(index)) return undefined; if (index < 0) return undefined; if (!this.pages.has(index)) { const texture = new Texture(); texture.userData.pageIndex = index; this.pages.set(index, texture); } return this.pages.get(index); }; retain(keep: number[], visible: number[]) { retainedWindows.push({ keep, visible }); } dispose() {} sizes = () => [];
+    texture = new Texture(); pages = new Map<number, any>(); ensure = async (indices: number[]) => { if (indices.some(i => gestureGate.pages.has(i))) await new Promise<void>(resolve => { gestureGate.releases.push(resolve); }); if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); if (indices.some(i => failedPages.has(i))) throw new Error("Page artwork could not be loaded"); }; seed() {} ensurePreview = async (indices: number[]) => { if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); }; ensureAvailable = async (indices: number[]) => this.ensure(indices); get = (index: number) => { if (gestureGate.pages.has(index)) return undefined; if (index < 0) return undefined; if (!this.pages.has(index)) { const texture = new Texture(); texture.userData.pageIndex = index; this.pages.set(index, texture); } return this.pages.get(index); }; retain(keep: number[], visible: number[]) { retainedWindows.push({ keep, visible }); } dispose() {} sizes = () => [];
   } };
 });
 
@@ -470,6 +470,7 @@ describe("reader runtime scheduling without a browser", () => {
       pointer("pointerup", width / 2 + 100); flush(40);
       expect(host.dataset.mode).toBe("reading"); expect(host.dataset.page).toBe("0");
       // A cold adjacent page cannot discard a completed quick swipe.
+      rendered.pageFrames.length = 0;
       gestureGate.pages.add(1);
       pointer("pointerdown", width - 25);
       pointer("pointermove", width / 2 - 200); flush();
@@ -477,10 +478,16 @@ describe("reader runtime scheduling without a browser", () => {
       pointer("pointerup", width / 2 - 200);
       expect(host.dataset.mode).toBe("dragging");
       expect(host.dataset.page).toBe("0");
+      flush(12);
+      expect(rendered.pageFrames.at(-1)).toMatchObject({ "garments-resting-artwork": 0 });
+      expect(rendered.pageFrames.every(frame => frame["garments-turn-artwork"] === undefined)).toBe(true);
       gestureGate.pages.clear(); gestureGate.releases.splice(0).forEach(resolve => resolve());
       await drainLoads(); flush(40);
       expect(host.dataset.page).toBe("1");
       expect(host.dataset.mode).toBe("reading");
+      expect(rendered.pageFrames.at(-1)).toMatchObject({ "garments-resting-artwork": 1 });
+      rendered.pageFrames.length = 0; flush(20);
+      expect(rendered.pageFrames.every(frame => frame["garments-resting-artwork"] === 1)).toBe(true);
       reader.command("previous"); await drainLoads(); flush(30);
       expect(host.dataset.page).toBe("0");
       failedPages.add(1);

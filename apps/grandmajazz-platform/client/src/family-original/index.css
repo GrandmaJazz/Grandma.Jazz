@@ -145,7 +145,7 @@
    No oversized strip is promoted to a moving compositor layer. */
 .family-marquee-track { position:absolute; top:calc((100% - var(--wall-brick-width,160px) * .326) / 2); display:flex; gap:var(--wall-brick-gap,20px); height:calc(var(--wall-brick-width,160px) * .326); will-change:transform; }
 .family-moving-wall[data-browsable="false"] .family-marquee-row { pointer-events:none; }
-.family-moving-wall[data-browsable="true"] .family-marquee-row { cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none; }
+.family-moving-wall[data-browsable="true"] .family-marquee-row { cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:pinch-zoom; }
 /* Keep a touch anchored to the stable row/track while artwork is recycled.
    The controller resolves the tapped brick from its bounds; keyboard focus stays available. */
 .family-moving-wall[data-browsable="true"] .family-wall-brick { pointer-events:none; }

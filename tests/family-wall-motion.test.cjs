@@ -185,3 +185,16 @@ test('denser wall uses original brick proportions and paints more mobile names',
   assert.ok(r.row.clientWidth/h.pitch>2,'two or more brick positions fit across mobile');
   r.destroy();
 });
+
+
+test('native pinch cancels a row drag without intercepting or flinging',()=>{
+  const h=wallHarness(),r=h.makeRow();h.advance(1000);
+  const first={identifier:11,clientX:280,clientY:40}, second={identifier:12,clientX:120,clientY:40};
+  r.row.emit('touchstart',{changedTouches:[first],touches:[first],target:r.track.children[1]});
+  let prevented=0;
+  h.window.emit('touchmove',{changedTouches:[first],touches:[first,second],preventDefault(){prevented++;}});
+  assert.equal(prevented,0);assert.equal(r.row.dataset.dragging,undefined);
+  const released=r.phase();h.advance(500);assert.ok(Math.abs(r.distance(released))<20,'pinch cannot generate flick momentum');
+  r.row.emit('wheel',{ctrlKey:true,deltaX:20,preventDefault(){prevented++;}});
+  assert.equal(prevented,0,'trackpad zoom is not consumed');r.destroy();
+});

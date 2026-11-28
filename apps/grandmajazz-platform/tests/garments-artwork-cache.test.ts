@@ -6,7 +6,7 @@ import { SessionArtwork, PageTextures } from "../client/src/garments/textures";
 describe("bounded reading-session artwork", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   function imageEnvironment(width = 3000, height = 4000) {
-    const allocate = vi.fn(() => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {} }) }));
+    const allocate = vi.fn(() => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {}, save() {}, restore() {} }) }));
     vi.stubGlobal("document", { createElement: allocate });
     vi.stubGlobal("window", { setTimeout, clearTimeout });
     vi.stubGlobal("Image", class {
@@ -58,7 +58,7 @@ describe("bounded reading-session artwork", () => {
     store.dispose(); expect(store.memory().rgbaBytes).toBe(0);
   });
   it.each(["ensure", "ensurePreview"] as const)("rejects late %s textures after the reader moves its window", async method => {
-    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {} }) }) });
+    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {}, save() {}, restore() {} }) }) });
     vi.stubGlobal("window", { setTimeout, clearTimeout });
     vi.stubGlobal("Image", class {
       width = 3000; height = 4000; onload?: () => void;
@@ -71,12 +71,41 @@ describe("bounded reading-session artwork", () => {
     const pages = [0, 1].map(index => ({ ...fixtureIssue.cover, fixture: undefined, image: `/page-${index}.webp`, thumbnail: `/thumb-${index}.webp` }));
     const store = new PageTextures(fixtureIssue, pages, 2048, 8);
     const loading = store[method]([0]);
+    await Promise.resolve();
     store.retain([1]);
     finish(new Response(new Blob(["late-page"])));
     await loading;
     expect(store.get(0)).toBeUndefined();
     expect(store.sizes()).toHaveLength(0);
     store.dispose();
+  });
+  it("releases owned canvas pixels but keeps shared shelf artwork intact", async () => {
+    imageEnvironment();
+    const store = new PageTextures(fixtureIssue, [{ ...fixtureIssue.cover, fixture: undefined, image: "/native.webp" }], 2048, 8);
+    await store.ensure([0]);
+    const canvas = store.get(0)!.image;
+    expect(canvas.height).toBe(2048);
+    store.dispose(); expect(canvas.width * canvas.height).toBe(1);
+    const shared = { width: 360, height: 480 };
+    const other = new PageTextures(fixtureIssue, [fixtureIssue.cover], 2048, 8);
+    other.seed(0, new THREE.Texture(shared as any)); other.dispose();
+    expect(shared).toEqual({ width: 360, height: 480 });
+  });
+  it("serializes full page decodes instead of decoding all neighbours together", async () => {
+    imageEnvironment();
+    let active = 0, peak = 0;
+    vi.stubGlobal("Image", class {
+      width = 3000; height = 4000; onload?: () => void;
+      set src(url: string) {
+        if (!url) return;
+        peak = Math.max(peak, ++active);
+        setTimeout(() => { active--; this.onload?.(); }, 1);
+      }
+    });
+    const pages = Array.from({ length: 6 }, (_, i) => ({ ...fixtureIssue.cover, fixture: undefined, image: `/serialized-${i}.webp` }));
+    const store = new PageTextures(fixtureIssue, pages, 2048, 8);
+    await store.ensure([0,1,2,3,4,5]);
+    expect(peak).toBe(1); expect(store.sizes()).toHaveLength(6); store.dispose();
   });
   it("opens a cloned shelf cover without waiting for downloads or owning the shelf texture", async () => {
     const shelf = new THREE.Texture({ width: 1536, height: 2048 } as any);
@@ -89,7 +118,7 @@ describe("bounded reading-session artwork", () => {
     await store.ensureAvailable([0]);
     expect(fetcher).not.toHaveBeenCalled();
     // A large preview canvas still upgrades from the actual reading artwork.
-    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {} }) }) });
+    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {}, save() {}, restore() {} }) }) });
     vi.stubGlobal("window", { setTimeout, clearTimeout });
     vi.stubGlobal("Image", class {
       width = 3000; height = 4000; onload?: () => void; onerror?: () => void;

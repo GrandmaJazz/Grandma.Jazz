@@ -1,3 +1,4 @@
+import { READER_PREVIEW_EDGE } from './readerMemory';
 import * as THREE from "three";
 import type { GarmentsIssue, GarmentsPageAsset } from "./issues";
 
@@ -85,6 +86,8 @@ export async function pageTexture(page: GarmentsPageAsset, issue: GarmentsIssue,
   if (signal?.aborted) throw new Error("Image request cancelled");
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.userData.ownsPageCanvas = true;
+  if (image) image.src = ''; // The canvas now owns the pixels; release the decoded source.
   return texture;
 }
 
@@ -132,13 +135,28 @@ export class PageTextures {
   private retired = new Set<THREE.Texture>();
   private retained: Set<number> | null = null;
   private abort = new AbortController();
-  private artwork = new SessionArtwork(this.abort.signal);
+  private artwork = new SessionArtwork(this.abort.signal, 16 * 1024 * 1024);
+  private decodeQueue: Promise<unknown> = Promise.resolve();
+  private decode(load: () => Promise<THREE.Texture>) {
+    const result = this.decodeQueue.then(() => {
+      if (this.abort.signal.aborted) throw new Error('Image request cancelled');
+      return load();
+    });
+    this.decodeQueue = result.catch(() => {});
+    return result;
+  }
+  private release(texture: THREE.Texture) {
+    texture.dispose();
+    if (texture.userData.ownsPageCanvas && texture.image) {
+      texture.image.width = texture.image.height = 1;
+    }
+  }
   constructor(private issue: GarmentsIssue, private pages: GarmentsPageAsset[], private maxHeight: number, private anisotropy: number) {}
   get(index: number) { return this.cache.get(index); }
   ready(index: number) { return this.cache.has(index) && !this.previews.has(index); }
   seed(index: number, preview: THREE.Texture) {
     if (this.cache.has(index)) return;
-    const texture = preview.clone(); texture.needsUpdate = true; texture.anisotropy = this.anisotropy;
+    const texture = preview.clone(); texture.userData.ownsPageCanvas = false; texture.needsUpdate = true; texture.anisotropy = this.anisotropy;
     this.cache.set(index, texture); this.previews.add(index);
   }
   async ensureAvailable(indices: number[]) {
@@ -151,14 +169,14 @@ export class PageTextures {
       const key = `${index}:preview`;
       let request = this.pending.get(key);
       if (!request) {
-        request = pageTexture({ ...page, image: page.thumbnail }, this.issue, Math.min(1024, this.maxHeight), this.abort.signal,
-          async url => loadImage(await this.artwork.source(url), this.abort.signal));
+        request = this.decode(() => pageTexture({ ...page, image: page.thumbnail }, this.issue, Math.min(READER_PREVIEW_EDGE, this.maxHeight), this.abort.signal,
+          async url => loadImage(await this.artwork.source(url), this.abort.signal)));
         this.pending.set(key, request);
       }
       let texture: THREE.Texture;
       try { texture = await request; } finally { this.pending.delete(key); }
       if (this.cache.get(index) === texture) return;
-      if (this.abort.signal.aborted || this.cache.has(index) || (this.retained && !this.retained.has(index))) { texture.dispose(); return; }
+      if (this.abort.signal.aborted || this.cache.has(index) || (this.retained && !this.retained.has(index))) { this.release(texture); return; }
       texture.anisotropy = this.anisotropy; this.cache.set(index, texture); this.previews.add(index);
     }));
   }
@@ -166,7 +184,7 @@ export class PageTextures {
   memory() { return { pages: this.cache.size, retired: this.retired.size, rgbaBytes: Array.from(new Set([...Array.from(this.cache.values()), ...Array.from(this.retired)])).reduce((sum, texture) => sum + texture.image.width * texture.image.height * 4, 0), encodedBytes: this.artwork.stats().bytes, pending: this.pending.size }; }
   // A material can still display the old preview until the renderer installs
   // its replacement. Disposing sooner lets WebGL upload that dead preview again.
-  releaseRetired() { this.retired.forEach(texture => texture.dispose()); this.retired.clear(); }
+  releaseRetired() { this.retired.forEach(texture => this.release(texture)); this.retired.clear(); }
   async ensure(indices: number[], resolution = this.maxHeight) {
     const settled = await Promise.allSettled(Array.from(new Set(indices)).filter(i => i >= 0 && i < this.pages.length).map(async i => {
       const current = this.cache.get(i);
@@ -174,7 +192,7 @@ export class PageTextures {
       const key = `${i}:${resolution}`;
       let promise = this.pending.get(key);
       if (!promise) {
-        promise = pageTexture(this.pages[i], this.issue, resolution, this.abort.signal, async url => loadImage(await this.artwork.source(url), this.abort.signal));
+        promise = this.decode(() => pageTexture(this.pages[i], this.issue, resolution, this.abort.signal, async url => loadImage(await this.artwork.source(url), this.abort.signal)));
         this.pending.set(key, promise);
       }
       try {
@@ -185,7 +203,7 @@ export class PageTextures {
     }));
     const failure = settled.find(result => result.status === "rejected");
     if (failure?.status === "rejected") {
-      for (const result of settled) if (result.status === "fulfilled" && result.value && this.cache.get(result.value.i) !== result.value.texture) result.value.texture.dispose();
+      for (const result of settled) if (result.status === "fulfilled" && result.value && this.cache.get(result.value.i) !== result.value.texture) this.release(result.value.texture);
       throw failure.reason;
     }
     const results = settled.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
@@ -193,7 +211,7 @@ export class PageTextures {
       if (!result) continue;
       const old = this.cache.get(result.i);
       if (old === result.texture) continue;
-      if (this.abort.signal.aborted || (this.retained && !this.retained.has(result.i)) || (old && !this.previews.has(result.i) && Math.max(old.image.width, old.image.height) >= resolution)) { result.texture.dispose(); continue; }
+      if (this.abort.signal.aborted || (this.retained && !this.retained.has(result.i)) || (old && !this.previews.has(result.i) && Math.max(old.image.width, old.image.height) >= resolution)) { this.release(result.texture); continue; }
       this.cache.set(result.i, result.texture); this.previews.delete(result.i); this.resolutions.set(result.i, resolution); if (old) this.retired.add(old);
     }
   }
@@ -201,7 +219,7 @@ export class PageTextures {
     const keep = new Set(indices);
     this.retained = keep;
     const highDetail = new Set(highDetailIndices);
-    this.cache.forEach((texture, index) => { if (!keep.has(index) || (!highDetail.has(index) && Math.max(texture.image.width, texture.image.height) > this.maxHeight)) { texture.dispose(); this.cache.delete(index); this.previews.delete(index); this.resolutions.delete(index); } });
+    this.cache.forEach((texture, index) => { if (!keep.has(index) || (!highDetail.has(index) && Math.max(texture.image.width, texture.image.height) > Math.min(READER_PREVIEW_EDGE, this.maxHeight))) { this.release(texture); this.cache.delete(index); this.previews.delete(index); this.resolutions.delete(index); } });
   }
-  dispose() { this.abort.abort(); this.artwork.dispose(); this.cache.forEach(t => t.dispose()); this.cache.clear(); this.previews.clear(); this.resolutions.clear(); this.releaseRetired(); }
+  dispose() { this.abort.abort(); this.artwork.dispose(); this.cache.forEach(t => this.release(t)); this.cache.clear(); this.previews.clear(); this.resolutions.clear(); this.releaseRetired(); }
 }

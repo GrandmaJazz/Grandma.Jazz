@@ -205,6 +205,7 @@ export function createWallWindow<T extends WallRecord>(track: HTMLElement, membe
   const onPointerMove = (event: PointerEvent) => { if (touchId === null && event.pointerType !== "touch") onMove(event); };
   const onPointerUp = (event: PointerEvent) => { if (touchId === null && event.pointerType !== "touch") onUp(event); };
   const onTouchStart = (event: TouchEvent) => {
+    if (event.touches?.length > 1) { cancelInteraction(); return; }
     if (!options.controls().browsable || drag) return;
     const touch = event.changedTouches[0];
     if (!touch) return;
@@ -213,6 +214,7 @@ export function createWallWindow<T extends WallRecord>(track: HTMLElement, membe
     if (event.cancelable) event.preventDefault();
   };
   const onTouchMove = (event: TouchEvent) => {
+    if (event.touches?.length > 1 || (window.visualViewport?.scale ?? 1) > 1.01) { cancelInteraction(); return; }
     if (touchId === null) return;
     const touch = Array.from(event.changedTouches).find(item => item.identifier === touchId);
     if (!touch) return;
@@ -224,6 +226,7 @@ export function createWallWindow<T extends WallRecord>(track: HTMLElement, membe
     if (event.cancelable) event.preventDefault();
   };
   const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey) return; // Leave trackpad pinch zoom to the browser.
     if (!options.controls().browsable) return;
     const delta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
     if (!delta) return;

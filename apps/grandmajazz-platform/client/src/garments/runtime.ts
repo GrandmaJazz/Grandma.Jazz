@@ -1,3 +1,4 @@
+import { readerPixelRatio, zoomTextureEdge } from './readerMemory';
 import type { ScreenRect, ShelfBackdrop } from "./readerFlight";
 import { paperForIssue } from "./brandPaper";
 import { fitReaderShadow } from "./readerShadow";
@@ -27,7 +28,8 @@ type Book = {
 export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: Callbacks, shelfIssues = issues) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setClearColor("#000000");
-  const nativePixelRatio = Math.min(devicePixelRatio, 3);
+  const touchDevice = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+  let nativePixelRatio = readerPixelRatio(devicePixelRatio, host.clientWidth || 390, host.clientHeight || 844, touchDevice);
   renderer.setPixelRatio(nativePixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -698,7 +700,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     // otherwise repopulate textures already released by a faster turn.
     const visible = [position, ...(!narrow && chapterAt(position - 1)?.pageType === "closing" ? [pageAt(position - 1)] : [])];
     store.retain(keep, visible);
-    try { await Promise.all([store.ensure(visible), store.ensure(keep)]);
+    try { await Promise.all([store.ensure(visible), store.ensurePreview(keep.filter(index => !visible.includes(index)))]);
       keep.forEach(index => { const texture = store.get(index); if (texture) renderer.initTexture?.(texture); }); }
     catch (e) {
       if (disposed || textures !== store || !active || logical !== position || ["closing", "returning", "browsing"].includes(mode)) return;
@@ -822,13 +824,12 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       captureShelf();
       const store = textures;
       void Promise.all([loadReverse(chapter.startIndex), loadReverse(chapter.startIndex - 1)]).catch(() => {});
-      void store.ensure([pageAt(chapter.startIndex + 1), pageAt(chapter.startIndex - 1)]).catch(() => {});
       store.seed(chapter.startIndex, book.cover!);
       await store.ensure([chapter.startIndex]);
       if (disposed || token !== task || textures !== store) return;
       renderer.initTexture?.(store.get(chapter.startIndex)!);
       const following = [pageAt(chapter.startIndex + 1), pageAt(chapter.startIndex + 2)];
-      void store.ensure(following).catch(() => {});
+      void store.ensurePreview(following).catch(() => {});
       map(book.right, store.get(chapter.startIndex));
       book.group.visible = true;
       book.group.add(movingFront, movingBack);
@@ -1029,8 +1030,8 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     if (!active || !textures || zoom === 1 || mode !== "reading") return;
     const store = textures, position = logical;
     try {
-      await store.ensure([logical], Math.min(4096, renderer.capabilities.maxTextureSize));
-      if (!disposed && textures === store && logical === position && mode === "reading" && !pinch && !panLast) { visiblePages(); draw(); }
+      await store.ensure([logical], zoomTextureEdge(touchDevice, narrow, renderer.capabilities.maxTextureSize));
+      if (!disposed && textures === store && logical === position && mode === "reading" && zoom > 1 && !pinch && !panLast) { visiblePages(); draw(); }
     } catch {
       if (!disposed && textures === store) { error = "High-detail artwork could not be loaded. Current pages remain available."; status(); }
     }
@@ -1348,6 +1349,8 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     // The flight transforms the canvas visually; its drawing buffer must use
     // the unchanged layout size, never the smaller transformed screen bounds.
     const rect = { width: host.clientWidth || bounds.width, height: host.clientHeight || bounds.height };
+    nativePixelRatio = readerPixelRatio(devicePixelRatio, rect.width, rect.height, touchDevice);
+    renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), nativePixelRatio));
     renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
     camera.aspect = Math.max(1, rect.width) / Math.max(1, rect.height); camera.updateProjectionMatrix();
     if (!active) {
