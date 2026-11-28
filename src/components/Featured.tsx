@@ -38,6 +38,7 @@ export default function Featured() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const needsScrolling = featuredProducts.length > 1;
+  const [warmCards, setWarmCards] = useState<ReadonlySet<string>>(() => new Set());
 
   // A sparse catalogue needs extra runway so a wide viewport never sees the seam.
   const loopedProducts = useMemo(() => Array.from({ length: featuredProducts.length < 4 ? 4 : 3 }, (_, copy) => copy).flatMap(copy =>
@@ -48,6 +49,25 @@ export default function Featured() {
       return attachRailGlide(scrollContainerRef.current, trackRef.current, featuredProducts.length, { nativePaintSafe: true });
     }
   }, [isLoading, needsScrolling, featuredProducts.length]);
+
+  // Warm only the horizontal window and the next card on either side.
+  useEffect(() => {
+    const rail = scrollContainerRef.current, track = trackRef.current;
+    if (!mediaNearby || !rail || !track || !needsScrolling) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setWarmCards(new Set(Array.from(track.children).map(el => (el as HTMLElement).dataset.warmKey || '')));
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      const keys = entries.filter(entry => entry.isIntersecting).map(entry => {
+        observer.unobserve(entry.target);
+        return (entry.target as HTMLElement).dataset.warmKey || '';
+      }).filter(Boolean);
+      if (keys.length) setWarmCards(previous => new Set([...previous, ...keys]));
+    }, { root: rail, rootMargin: '0px 320px', threshold: 0 });
+    Array.from(track.children).forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [mediaNearby, needsScrolling, loopedProducts]);
 
   // Load the full published product catalogue for the counter rail.
   useEffect(() => {
@@ -96,10 +116,10 @@ export default function Featured() {
             {loopedProducts.map((product) => (
               <div
                 key={`${product.copy}-${product._id}`}
-                data-featured-card data-product-id={product._id} data-product-copy={product.copy}
+                data-featured-card data-product-id={product._id} data-product-copy={product.copy} data-warm-key={`${product.copy}-${product._id}`}
                 className="flex-shrink-0 w-[280px] sm:w-[300px] md:w-[320px] lg:w-[350px]"
               >
-                <ProductCard {...product} eagerImage={mediaNearby} deferLinkPrefetch />
+                <ProductCard {...product} eagerImage={mediaNearby && warmCards.has(`${product.copy}-${product._id}`)} deferLinkPrefetch />
               </div>
             ))}
           </div>
@@ -117,7 +137,7 @@ export default function Featured() {
         </div>
       );
     }
-  }, [isLoading, featuredProducts, loopedProducts, needsScrolling, scrollContainerRef, mediaNearby]);
+  }, [isLoading, featuredProducts, loopedProducts, needsScrolling, scrollContainerRef, mediaNearby, warmCards]);
 
   return (
     <AnimatedSection animation="fadeIn" className="w-full pt-16 pb-6 sm:pt-24 sm:pb-8 bg-[#0A0A0A] text-[#F5F1E6] px-6 relative">

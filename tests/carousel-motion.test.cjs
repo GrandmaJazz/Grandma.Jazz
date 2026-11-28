@@ -157,8 +157,30 @@ test('image-heavy homepage rail can use pure native iOS scrolling and load image
   assert.match(featured, /nativePaintSafe: true/);
   assert.match(rail, /mobileNative && !options.nativePaintSafe/);
   assert.match(featured, /rootMargin: '500px 0px'/);
-  assert.match(featured, /eagerImage=\{mediaNearby\}/);
+  assert.match(featured, /eagerImage=\{mediaNearby && warmCards\.has/);
   assert.match(card, /loading=\{eagerImage \? 'eager' : undefined\}/);
   assert.match(card, /Image unavailable/);
   assert.match(card, /prefetch=\{deferLinkPrefetch \? false : undefined\}/);
+});
+
+test('playback clock updates only subscribers and ignores duplicate seconds', () => {
+  const out = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/playbackClock.ts','utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: out });
+  const clock = out.createPlaybackClock(); let notices = 0;
+  const unsubscribe = clock.subscribe(() => notices++);
+  clock.set(.5); clock.set(1.2); clock.set(1.9); clock.set(NaN);
+  assert.equal(clock.getSnapshot(),1); assert.equal(notices,1);
+  unsubscribe(); clock.set(2); assert.equal(notices,1);
+  const provider = fs.readFileSync('src/contexts/MusicPlayerContext.tsx','utf8');
+  const player = fs.readFileSync('src/components/MusicPlayer.tsx','utf8');
+  assert.doesNotMatch(provider,/setCurrentTime/);
+  assert.match(provider,/useSyncExternalStore\(clock.subscribe/);
+  assert.match(player,/function PlaybackStatus/);
+});
+test('completed home intro unmounts its overlay and has a separate flight watchdog', () => {
+  const home = fs.readFileSync('src/app/page.tsx','utf8');
+  assert.match(home,/mounted && showHeroSection &&/);
+  assert.match(home,/remaining = 20000/);
+  assert.match(home,/finishIntro\.current\(true\)/);
+  assert.match(home,/document.hidden/);
 });

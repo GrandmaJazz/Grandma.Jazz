@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useMusicPlayer } from '@/contexts/MusicPlayerContext';
+import { useMusicPlayer, usePlaybackPosition } from '@/contexts/MusicPlayerContext';
 import { motion, useMotionValue, useTransform, animate, useDragControls } from 'framer-motion';
 import { getAlbumArtworkUrl } from '@/lib/albumArtwork';
 import { MAX_MUSIC_VOLUME } from '@/lib/streamingMusic';
@@ -31,11 +31,15 @@ import { SwipeGesture } from '../../shared/site/SwipePrompt';
 //     like. Expanding, it grows as a square and then opens downward.
 const MORPH = { type: 'tween' as const, duration: 0.42, ease: [0.22, 1, 0.36, 1] as const };
 
+function PlaybackStatus({ track, playing }: { track: string; playing: boolean }) {
+  const position = usePlaybackPosition();
+  return <span hidden data-gj-audio-status data-track={track} data-playing={playing} data-position={position} />;
+}
+
 export default function MusicPlayer() {
   const {
     currentCard,
     currentMusic,
-    currentTime,
     isPlaying,
     volume,
     play,
@@ -346,7 +350,7 @@ export default function MusicPlayer() {
     }
   }, [setVolume, volume]);
 
-  const playbackStatus = <span hidden data-gj-audio-status data-track={currentMusic?._id || ''} data-playing={isPlaying} data-position={Math.floor(currentTime)} />;
+  const playbackStatus = <PlaybackStatus track={currentMusic?._id || ''} playing={isPlaying} />;
   if (!renderable || !currentCard || !currentMusic) return playbackStatus;
 
   return (

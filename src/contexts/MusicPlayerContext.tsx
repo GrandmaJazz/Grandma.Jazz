@@ -1,7 +1,7 @@
 // frontend/src/contexts/MusicPlayerContext.tsx
 'use client';
 
-import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { StreamingMusic, clampMusicVolume, unlockMusicAudio } from '@/lib/streamingMusic';
 import { getFileUrl } from '@/utils/fileHelper';
 import { safeStorage } from '@/lib/safeStorage';
@@ -9,6 +9,7 @@ import { getAlbumTitle, getAlbumArtworkUrl } from '@/lib/albumArtwork';
 import { trackNormalizationGain } from '@/lib/musicLoudness';
 import { loadMusicCatalogue } from '@/lib/musicCatalogue';
 import { musicPlaylist, restoreMusicSelection } from '@/lib/musicPlaylist';
+import { createPlaybackClock } from '@/lib/playbackClock';
 
 interface Music {
   _id: string;
@@ -30,7 +31,6 @@ interface MusicPlayerContextType {
   currentMusic: Music | null;
   isPlaying: boolean;
   volume: number;
-  currentTime: number;
   duration: number;
   isWaitingForModel: boolean;
   playCard: (card: Card) => void;
@@ -49,6 +49,8 @@ interface MusicPlayerContextType {
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
+const PlaybackClockContext = createContext<ReturnType<typeof createPlaybackClock> | null>(null);
+const serverPlaybackPosition = () => 0;
 
 export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [currentCard, setCurrentCard] = useState<Card | null>(null);
@@ -59,7 +61,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolume] = useState<number>(0.5);
   const [previousVolume, setPreviousVolume] = useState<number>(0.5);
   const [sound, setSound] = useState<StreamingMusic | null>(null);
-  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [clock] = useState(createPlaybackClock);
   const [duration, setDuration] = useState<number>(0);
   const [isWaitingForModel, setIsWaitingForModel] = useState<boolean>(false);
   const [isMutedForSelection, setIsMutedForSelection] = useState<boolean>(false);
@@ -139,12 +141,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const interval = setInterval(() => {
       if (sound && isPlaying) {
-        setCurrentTime(sound.seek() as number);
+        clock.set(sound.seek() as number);
       }
     }, 1000);
     
     return () => clearInterval(interval);
-  }, [sound, isPlaying]);
+  }, [sound, isPlaying, clock]);
 
   // iOS lock screen / Dynamic Island artwork follows the chosen record.
   // Resolve the high-resolution sleeve to an absolute URL because system
@@ -175,6 +177,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!currentMusic) return;
+    clock.set(0);
     const isSingleTrack = playlist.length === 1;
     const newSound = new StreamingMusic({
       src: `/api/music-stream/?src=${encodeURIComponent(getFileUrl(currentMusic.filePath))}`,
@@ -410,7 +413,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const seek = (position: number) => {
     if (sound) {
       sound.seek(position);
-      setCurrentTime(position);
+      clock.set(position);
     }
   };
 
@@ -465,7 +468,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setPlaylist([]);
     setCurrentTrackIndex(-1);
     setIsPlaying(false);
-    setCurrentTime(0);
+    clock.set(0);
     setDuration(0);
     
     // หยุดเสียงปัจจุบัน
@@ -486,7 +489,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     currentMusic,
     isPlaying,
     volume,
-    currentTime,
     duration,
     isWaitingForModel,
     playCard,
@@ -504,7 +506,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     clearMusicCache
   };
 
-  return <MusicPlayerContext.Provider value={value}>{children}</MusicPlayerContext.Provider>;
+  return <MusicPlayerContext.Provider value={value}><PlaybackClockContext.Provider value={clock}>{children}</PlaybackClockContext.Provider></MusicPlayerContext.Provider>;
 }
 
 export function useMusicPlayer() {
@@ -513,4 +515,10 @@ export function useMusicPlayer() {
     throw new Error('useMusicPlayer must be used within a MusicPlayerProvider');
   }
   return context;
+}
+
+export function usePlaybackPosition() {
+  const clock = useContext(PlaybackClockContext);
+  if (!clock) throw new Error('usePlaybackPosition requires MusicPlayerProvider');
+  return useSyncExternalStore(clock.subscribe, clock.getSnapshot, serverPlaybackPosition);
 }

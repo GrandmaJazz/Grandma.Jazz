@@ -281,6 +281,30 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, [showHeroSection, cardSelected, flightStarted, isRevealing]);
 
+  // A started WebGL flight may stall. Count visible time only.
+  useEffect(() => {
+    if (!showHeroSection || !flightStarted || isRevealing) return;
+    let remaining = 20000, began = 0, timer: number | undefined;
+    const pause = () => {
+      if (timer !== undefined) {
+        clearTimeout(timer); timer = undefined;
+        remaining -= performance.now() - began;
+      }
+    };
+    const sync = () => {
+      pause();
+      if (document.hidden) return;
+      began = performance.now();
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        finishIntro.current(true);
+      }, Math.max(0, remaining));
+    };
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => { pause(); document.removeEventListener('visibilitychange', sync); };
+  }, [showHeroSection, flightStarted, isRevealing]);
+
   const handleFlightReady = useCallback((ready: boolean) => setFlightReady(ready), []);
 
   const handleCarouselReady = useCallback(() => setCarouselReady(true), []);
@@ -347,7 +371,7 @@ export default function Home() {
 
   return (
     <div className="flex flex-col relative bg-[#0A0A0A] text-[#F5F1E6]">
-      {mounted && (
+      {mounted && showHeroSection && (
         <div
           ref={introScreen}
           className={`gj-intro-screen fixed inset-0 z-40 ${showHeroSection ? 'block' : 'hidden'}`}
@@ -421,7 +445,7 @@ export default function Home() {
         tabIndex={-1}
         data-intro-active={showHeroSection}
         data-revealing={isRevealing}
-        className={`relative z-10 ${showHeroSection ? 'pointer-events-none' : 'pointer-events-auto'}`}
+        className={`relative ${showHeroSection ? 'z-10 pointer-events-none' : 'pointer-events-auto'}`}
       >
 <h1 className="sr-only">Grandma Jazz — Plastic-Free Cannabis Café in Kamala, Phuket</h1>
         {/* Record player slides away into the first words of the page:
