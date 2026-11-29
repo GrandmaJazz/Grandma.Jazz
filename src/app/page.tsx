@@ -447,7 +447,7 @@ export default function Home() {
         data-revealing={isRevealing}
         className={`relative ${showHeroSection ? 'z-10 pointer-events-none' : 'pointer-events-auto'}`}
       >
-<h1 className="sr-only">Grandma Jazz — Plastic-Free Cannabis Café in Kamala, Phuket</h1>
+<h1 className="sr-only">Grandma Jazz — Independent Hillside Café in Kamala, Phuket</h1>
         {/* Record player slides away into the first words of the page:
             headline, one CTA, one guest's voice. Product follows. */}
         <LandingIntro />

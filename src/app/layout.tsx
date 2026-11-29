@@ -28,11 +28,11 @@ import {
 
 export const metadata: Metadata = {
   title: {
-    default: "Grandma Jazz | Coffee & Cannabis Café in Kamala, Phuket",
+    default: "Grandma Jazz | Independent Hillside Café in Kamala, Phuket",
     template: "%s | Grandma Jazz",
   },
   description:
-    "A coffee and cannabis café in Kamala, Phuket — Phuket-roasted coffee, mountain views, and organic cannabis from local Thai farmers. A plastic-free dispensary since 2023.",
+    "An independent hillside café in Kamala, Phuket, with locally roasted coffee, loose-leaf tea, vintage interiors, music and mountain views. Come just for coffee. Plastic-free since 2023.",
   keywords:
     "coffee shop Kamala, café Kamala, coffee Phuket, cannabis café Phuket, plastic-free dispensary, weed shop Kamala, cannabis dispensary Phuket, jazz cafe Phuket, Kamala cannabis, organic cannabis Thailand, Grandma Jazz",
   authors: [{ name: "Grandma Jazz" }],
@@ -58,9 +58,9 @@ export const metadata: Metadata = {
 
   // Open Graph
   openGraph: {
-    title: "Grandma Jazz | Coffee & Cannabis Café in Kamala, Phuket",
+    title: "Grandma Jazz | Independent Hillside Café in Kamala, Phuket",
     description:
-      "A coffee and cannabis café in Kamala, Phuket — Phuket-roasted coffee, mountain views, and organic cannabis from local Thai farmers. A plastic-free dispensary since 2023.",
+      "An independent hillside café in Kamala, Phuket, with locally roasted coffee, loose-leaf tea, vintage interiors, music and mountain views. Come just for coffee. Plastic-free since 2023.",
     url: "https://www.grandmajazz.com",
     siteName: "Grandma Jazz",
     images: [
@@ -80,9 +80,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@grandma_jazz",
     creator: "@grandma_jazz",
-    title: "Grandma Jazz | Coffee & Cannabis Café in Kamala, Phuket",
+    title: "Grandma Jazz | Independent Hillside Café in Kamala, Phuket",
     description:
-      "A coffee and cannabis café in Kamala, Phuket — a plastic-free dispensary since 2023.",
+      "An independent café in the Kamala hills, with Phuket-roasted coffee, vintage interiors, music and mountain views.",
     images: ["/images/twitter-image.jpg"],
   },
 
@@ -158,7 +158,7 @@ export default function RootLayout({
               name: "Grandma Jazz",
               alternateName: "Grandma Jazz Cannabis Café",
               description:
-                "The world's first plastic-free cannabis dispensary. A jazz café in Kamala, Phuket, serving organic cannabis from local Thai farmers, Phuket-roasted coffee, and a fully plant-based menu.",
+                "An independent hillside café in Kamala, Phuket, with Phuket-roasted coffee, loose-leaf tea, vintage interiors, mountain views and music. Guests are welcome to visit just for coffee. Plastic-free dispensary since 2023.",
               slogan: "You can't get higher than high.",
               url: "https://www.grandmajazz.com",
               logo: "https://www.grandmajazz.com/icons/GrandmaJazz.webp",
@@ -186,7 +186,7 @@ export default function RootLayout({
                   closes: BUSINESS_HOURS.closes,
                 },
               ],
-              servesCuisine: "Coffee, Tea, Vegan",
+              servesCuisine: "Coffee, Tea",
               priceRange: "$$",
               currenciesAccepted: "THB",
               paymentAccepted: "Cash, PromptPay, Credit Card",
