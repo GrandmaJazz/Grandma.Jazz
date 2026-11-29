@@ -355,6 +355,15 @@ describe("reader runtime scheduling without a browser", () => {
       flush(); expect(reader.metrics().deformationCount).toBe(before + 1);
       pointer("pointercancel", 275); flush(65);
       expect(host.dataset.mode).toBe("reading"); expect(host.dataset.page).toBe("2");
+      // A quick flick finishes promptly, changes exactly one page, and can
+      // immediately reverse; it must not inherit the old 520ms minimum.
+      pointer("pointerdown", 375); now += 16; pointer("pointermove", 195); flush();
+      pointer("pointerup", 195); flush(22);
+      expect(host.dataset.page).toBe("3"); expect(host.dataset.mode).toBe("reading");
+      await drainLoads();
+      pointer("pointerdown", 15); now += 16; pointer("pointermove", 195); flush();
+      pointer("pointerup", 195); flush(22);
+      expect(host.dataset.page).toBe("2"); expect(host.dataset.mode).toBe("reading");
       width = 1440; height = 888; reader.resize(); flush();
       expect(host.dataset.page).toBe("2"); expect(host.dataset.mode).toBe("reading");
       expect(visibleFolds()).toHaveLength(1);
@@ -527,3 +536,4 @@ describe("reader runtime scheduling without a browser", () => {
     expect(hint).toHaveBeenCalledTimes(callsAfterDispose);
   });
 });
+

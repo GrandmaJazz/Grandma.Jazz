@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, tapZone } from "../client/src/garments/readerLayout";
+import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePickupAmount, tapZone } from "../client/src/garments/readerLayout";
 import { shelfAutoStep, shelfDriftDirection, shelfSpacing, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLimit, shelfCoast, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfEdgeOpacity } from "../client/src/garments/navigation";
 import { cabinetLayout } from "../client/src/garments/cabinet";
 import * as THREE from "three";
@@ -182,9 +182,9 @@ describe("immersive reader layout", () => {
     expect(phoneGestureDirection(-4, 0, false)).toBeNull();
     expect(phoneGestureDirection(-10, 80, false)).toBeNull();
     expect(phoneGestureDirection(-20, 8, false)).toBe("forward");
-    expect(releaseDuration(0, true, 0, true, true)).toBe(850);
-    expect(releaseDuration(.7, true, 1, false, true)).toBeGreaterThan(releaseDuration(.7, true, 1));
-    expect(releaseDuration(.7, true, 1, false, true)).toBe(releaseDuration(.7, true, 0, false, true));
+    expect(releaseDuration(0, true, 0, true, true)).toBe(480);
+    expect(releaseDuration(.7, true, 1, false, true)).toBeLessThan(releaseDuration(.7, true, 0, false, true));
+    expect(releaseDuration(.7, true, 1, false, true)).toBeGreaterThanOrEqual(220);
   });
   it("derives turn direction from live horizontal movement, not grab position", () => {
     expect(gestureDirection(-80, 2)).toBe("forward");
@@ -265,7 +265,40 @@ test("shelf automatic drift alternates direction without changing speed", () => 
   expect(shelfDriftDirection(2)).toBe(1);
 });
 
-it("limits mobile page movement and catches up smoothly after reversals",()=>{
-  let p=0; for(let i=0;i<100;i++){const next=mobilePeelStep(p,.9,16);expect(next-p).toBeLessThanOrEqual(.02640001);expect(next).toBeGreaterThanOrEqual(p);p=next;}
-  expect(p).toBeCloseTo(.9,3);const next=mobilePeelStep(p,0,16);expect(p-next).toBeLessThan(.027);expect(mobilePeelStep(p,0,1000)).toBeGreaterThan(p-.057);
+it("keeps the trim pickup gentle, then catches the engaged finger promptly",()=>{
+  expect(mobilePickupAmount(0)).toBe(0);
+  expect(mobilePickupAmount(40)).toBeLessThan(.2);
+  expect(mobilePickupAmount(160)).toBe(1);
+  expect(mobilePeelStep(0,.9,16,.0045,16)).toBeLessThan(.03);
+  // Once engaged, a stopped finger must not leave a long trailing page.
+  let p=.3;
+  for(let i=0;i<6;i++) p=mobilePeelStep(p,.6,16,.0045,200+i*16);
+  expect(.6-p).toBeLessThan(.025);
+  for(let i=0;i<6;i++) {
+    const next=mobilePeelStep(p,.2,16,.0045,320+i*16);
+    expect(next).toBeGreaterThanOrEqual(.2);expect(p-next).toBeLessThanOrEqual(.085);p=next;
+  }
+  expect(p-.2).toBeLessThan(.035);
+  expect(mobilePeelStep(.8,0,1000)).toBeGreaterThanOrEqual(.715);
 });
+
+it.each([30,60,120])("tracks an ordinary mobile drag at %s Hz without jumps or overshoot",fps=>{
+  const dt=1000/fps;let p=0;
+  for(let i=1;i<=fps*.6;i++){
+    const age=i*dt,target=.5*age/600*mobilePickupAmount(age);
+    const next=mobilePeelStep(p,target,dt,.0045,age);
+    expect(next).toBeGreaterThanOrEqual(p);expect(next).toBeLessThanOrEqual(target);
+    expect(next-p).toBeLessThanOrEqual(.085);p=next;
+  }
+  expect(.5-p).toBeLessThan(.04);
+});
+
+it("completes fast mobile flicks sooner without permitting violent zero-length releases",()=>{
+  for(const complete of [true,false]) for(const p of [0,.25,.5,.75,1]) {
+    const slow=releaseDuration(p,complete,0,false,true);
+    const fast=releaseDuration(p,complete,1.5,false,true);
+    expect(fast).toBeLessThan(slow);expect(fast).toBeGreaterThanOrEqual(220);
+    expect(slow).toBeLessThanOrEqual(560);
+  }
+});
+

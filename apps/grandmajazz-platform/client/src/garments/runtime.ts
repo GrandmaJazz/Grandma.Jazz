@@ -7,7 +7,7 @@ import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
 import { clamp01, curlPoint, cornerPeel, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
-import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep } from "./readerLayout";
+import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePickupAmount } from "./readerLayout";
 import { shelfSpacing, archiveIndex, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfDriftDirection, type ArchiveTurn } from "./navigation";
 
 export type ReaderStatus = { mode: ReaderMode; slug: string | null; page: number; count: number; zoom: number; error: string | null; coversPending?: number; globalPage?: number; globalCount?: number; issueNumber?: string; issueIndex?: number; pageType?: MasterPage["pageType"] };
@@ -1196,14 +1196,15 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       const w = active.width, h = active.height, pagePixels = Math.max(1, w * scale);
       const elapsed = now - (drag.softAt ?? now);
       drag.softAt = now;
-      const amount = easeInOut((now - (drag.pickupAt ?? now)) / 440);
+      const age = now - (drag.pickupAt ?? now);
+      const amount = mobilePickupAmount(age);
       const travel = Math.max(0, -sign * (drag.dx ?? 0) - 5);
       // A small vertical-only corner lift previews the sheet, not a page turn.
       const vertical = Math.max(-.18, Math.min(.18, -(drag.dy ?? 0) / pagePixels));
       const target = Math.min(.94, travel / pagePixels * .85 + Math.abs(vertical) * .22) * amount;
       const liftTarget = vertical * amount;
-      const phase = mobilePeelStep(drag.softPhase ?? 0, target, elapsed);
-      const lift = mobilePeelStep(drag.softLift ?? 0, liftTarget, elapsed, .0007);
+      const phase = mobilePeelStep(drag.softPhase ?? 0, target, elapsed, .0045, age);
+      const lift = mobilePeelStep(drag.softLift ?? 0, liftTarget, elapsed, .0014, age);
       drag.softPhase = phase; drag.softLift = lift;
       drag.softMoving = amount < 1 || Math.abs(phase - target) > .0005 || Math.abs(lift - liftTarget) > .0005;
       const material = drag.direction === "forward" ? phase : 1 - phase;
@@ -1443,3 +1444,4 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     },
   };
 }
+
