@@ -50,6 +50,8 @@ jobs:
       - name: Check platform types
         working-directory: apps/grandmajazz-platform
         run: npm run check
+      - name: Check public frontend release verification
+        run: node --test apps/grandmajazz-platform/tests/public-frontend-verification.test.mjs
       - name: Check validation and mocked signup flows
         working-directory: apps/grandmajazz-platform
         env:
@@ -70,3 +72,4 @@ jobs:
       - name: Build platform, original Family Wall and backend
         working-directory: apps/grandmajazz-platform
         run: node --import tsx script/build.ts
+
