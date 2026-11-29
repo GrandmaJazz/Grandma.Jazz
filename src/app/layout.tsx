@@ -158,7 +158,7 @@ export default function RootLayout({
               name: "Grandma Jazz",
               alternateName: "Grandma Jazz Cannabis Café",
               description:
-                "The world's first plastic-free cannabis dispensary. A jazz café in Kamala, Phuket, serving organic cannabis from local Thai farmers, Phuket-roasted coffee, and a fully plant-based menu.",
+                "An independent hillside café in Kamala, Phuket, with Phuket-roasted coffee, loose-leaf tea, vintage interiors, mountain views and music. Guests are welcome to visit just for coffee. Plastic-free dispensary since 2023.",
               slogan: "You can't get higher than high.",
               url: "https://www.grandmajazz.com",
               logo: "https://www.grandmajazz.com/icons/GrandmaJazz.webp",
