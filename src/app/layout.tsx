@@ -186,7 +186,7 @@ export default function RootLayout({
                   closes: BUSINESS_HOURS.closes,
                 },
               ],
-              servesCuisine: "Coffee, Tea, Vegan",
+              servesCuisine: "Coffee, Tea",
               priceRange: "$$",
               currenciesAccepted: "THB",
               paymentAccepted: "Cash, PromptPay, Credit Card",
