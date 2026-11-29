@@ -1,7 +1,10 @@
 // src/components/blog/ShareButtons.tsx
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { useLogoPulse } from '../../../shared/site/useLogoPulse';
+
+const pulseStyle = { color: '#b49b73', '--gj-footer-brand': 'var(--gj-icon-brand-color, #e3dcd4)' } as CSSProperties;
 
 interface Props {
   url: string;
@@ -11,6 +14,10 @@ interface Props {
 export default function ShareButtons({ url, title }: Props) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [canNativeShare, setCanNativeShare] = useState(false);
+  useEffect(() => setCanNativeShare(typeof navigator.share === 'function'), []);
+  const { group, phase } = useLogoPulse(canNativeShare ? 6 : 5);
+  const offset = canNativeShare ? 1 : 0;
 
   const encodedUrl = encodeURIComponent(url);
   const encodedTitle = encodeURIComponent(title);
@@ -44,8 +51,6 @@ export default function ShareButtons({ url, title }: Props) {
     }
     setBusy(false);
   }
-
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const links = [
     {
@@ -82,17 +87,17 @@ export default function ShareButtons({ url, title }: Props) {
     <div className="gj-share">
       <span className="gj-share__label">Pass it on</span>
 
-      <div className="gj-share__row flex flex-wrap gap-3 mt-3">
+      <div ref={group} className="gj-share__row flex flex-wrap gap-3 mt-3">
         {canNativeShare && (
           <button type="button" onClick={nativeShare} className="gj-cta gj-cta--quiet gj-cta--compact [&_svg]:h-4 [&_svg]:w-4 [&_svg]:fill-current" aria-label="Share this post">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="gj-footer-icon" data-pulse={phase(0)} style={pulseStyle} viewBox="0 0 24 24" aria-hidden="true">
               <path d="M13 5.41V16h-2V5.41l-3.3 3.3-1.4-1.42L12 1.59l5.7 5.7-1.4 1.42L13 5.4ZM4 14h2v6h12v-6h2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6Z" />
             </svg>
             <span>Share</span>
           </button>
         )}
 
-        {links.map((l) => (
+        {links.map((l, index) => (
           <a
             key={l.name}
             href={l.href}
@@ -101,7 +106,7 @@ export default function ShareButtons({ url, title }: Props) {
             className="gj-cta gj-cta--quiet gj-cta--compact [&_svg]:h-4 [&_svg]:w-4 [&_svg]:fill-current"
             aria-label={`Share on ${l.name}`}
           >
-            <svg className="gj-cta-icon--pulse" data-gj-brand={l.name.toLowerCase()} viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="gj-footer-icon" data-gj-brand={l.name.toLowerCase()} data-pulse={phase(index + offset)} style={pulseStyle} viewBox="0 0 24 24" aria-hidden="true">
               {l.icon}
             </svg>
             <span>{l.name}</span>
@@ -114,7 +119,7 @@ export default function ShareButtons({ url, title }: Props) {
           className={`gj-cta gj-cta--quiet gj-cta--compact [&_svg]:h-4 [&_svg]:w-4 [&_svg]:fill-current${copied ? ' [--gj-button-ink:#b49b73]' : ''}`}
           aria-live="polite"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="gj-footer-icon" data-pulse={phase(links.length + offset)} style={pulseStyle} viewBox="0 0 24 24" aria-hidden="true">
             {copied ? (
               <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17Z" />
             ) : (
