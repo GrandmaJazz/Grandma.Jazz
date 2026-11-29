@@ -152,7 +152,7 @@ export default function LandingIntro() {
                 {/* Left of the bamboo — eyebrow + the statement */}
                 <div className="order-2 lg:order-1 flex flex-col items-center lg:items-end text-center lg:text-right">
                   <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
-                    Plastic-free cannabis café &nbsp;—&nbsp; Kamala, Phuket
+                    Independent hillside café &nbsp;—&nbsp; Kamala, Phuket
                   </p>
                   <h2 className="gj-display-title mt-4 sm:mt-6">
                     Kept in bamboo, <span className="gj-title-accent">darling</span>.
@@ -172,7 +172,7 @@ export default function LandingIntro() {
                 {/* Right of the bamboo — supporting line + the two actions */}
                 <div className="order-3 flex flex-col items-center lg:items-start text-center lg:text-left">
                   <p className="gj-home-copy text-[#F5F1E6]/55 max-w-xs">
-                    Bamboo holders to keep and coffee in proper cups. No disposable baggies. Just a little café where <strong className="gj-copy-highlight">the people matter as much as what’s on the counter</strong>.
+                    Bamboo holders, Phuket-roasted coffee and mountain views. No disposable baggies. A little café where <strong className="gj-copy-highlight">the people matter as much as what’s on the counter</strong>.
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-3 mt-6 sm:mt-8">
