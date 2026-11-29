@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { BUSINESS_HOURS, GOOGLE_MAPS_URL } from '@/lib/businessDetails';
 
 export const metadata: Metadata = {
-  title: 'Cannabis Shop & Café in Kamala, Phuket | Visit Us',
+  title: 'Hillside Coffee Café in Kamala, Phuket | Visit Us',
   description:
-    'Grandma Jazz is a cannabis shop and café in the Kamala hills of Phuket. Find our entrance, opening hours, house rules, Saturday quiz at 4:20 pm and Google Maps directions before you set off.',
+    'Discover an independent hillside café in Kamala, Phuket, with locally roasted coffee, vintage interiors, piano, music and mountain views. Find opening hours and directions.',
   alternates: { canonical: '/visit/' },
   openGraph: {
     title: 'Visit Grandma Jazz in Kamala, Phuket',
@@ -24,8 +24,8 @@ export default function VisitPage() {
         <p className="mb-4 font-label-mono text-sm uppercase tracking-[0.2em] text-[#B49B73]">Kamala, Phuket</p>
         <h1 className="gj-display-title">Come and <span className="gj-title-accent">find</span> us.</h1>
         <p className="gj-section-copy mt-4 max-w-2xl">
-          Grandma Jazz is a cannabis shop and café in the hills above Kamala, away from the beach road. Come for Phuket-roasted coffee,
-          music and <strong className="gj-copy-highlight">a little time to slow down</strong>. Use the map pin for the final turn and look for the entrance pictured below.
+          Grandma Jazz is an independent café in the hills above Kamala, away from the beach road. Come for Phuket-roasted coffee,
+          vintage interiors, mountain views, music and <strong className="gj-copy-highlight">a little time to slow down</strong>. Use the map pin for the final turn and look for the entrance pictured below.
         </p>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
@@ -66,8 +66,7 @@ export default function VisitPage() {
         <section className="mt-12 max-w-2xl" aria-labelledby="visit-cafe-shop">
           <h2 id="visit-cafe-shop" className="gj-section-title"><AccentText text="A weed shop and a café?" /></h2>
           <p className="gj-section-copy mt-3">
-            Yes. Grandma Jazz is a cannabis store and coffee café in Kamala. Come for Phuket-roasted coffee,
-            music and a mountain view, whether you found us searching for a weed shop or a place to slow down.
+            Yes. Grandma Jazz is both an independent coffee café and a cannabis store in Kamala. Whether you come to enjoy the mountain views, explore the vintage space or sit at the piano, you are welcome to visit just for coffee.
           </p>
         </section>
 
@@ -78,7 +77,7 @@ export default function VisitPage() {
           <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
             <div>
               <h3 className="gj-section-title"><AccentText text="Can I come just for coffee?" /></h3>
-              <p className="gj-section-copy mt-3">Absolutely. You do not need to buy cannabis to visit Grandma Jazz. Come for coffee, loose-leaf tea, music and <strong className="gj-copy-highlight">a slower afternoon</strong> in the Kamala hills. Our coffee uses Chiang Mai beans roasted in Phuket.</p>
+              <p className="gj-section-copy mt-3">Absolutely. You do not need to buy cannabis to visit Grandma Jazz. Come for coffee, loose-leaf tea, a spot to take photographs, music and <strong className="gj-copy-highlight">a slower afternoon</strong> in the Kamala hills. Our coffee uses Chiang Mai beans roasted in Phuket.</p>
             </div>
             <div>
               <h3 className="gj-section-title"><AccentText text="When is the weekly quiz?" /></h3>
