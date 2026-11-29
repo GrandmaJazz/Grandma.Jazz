@@ -342,7 +342,10 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       if (!hintEligible || !active || mode !== "reading" || drag || busyPage || animation) return;
       const next = archiveTurn(logical, archive.pages.length, true, "forward");
       if (!next) return;
-      if (!reverseAt(logical) || next.required.some(index => !(textures?.ready?.(index) ?? !!textures?.get(index)))) { if (++hintRetries < 20) queueHint(180); else hintEligible = false; return; }
+      // The tiny cue can use decoded previews; only a real turn needs full detail.
+      // Keep eligibility after a slow load: buffer/paper completion will re-arm it.
+      if (!reverseAt(logical) || next.required.some(index => !textures?.get(index))) { if (++hintRetries < 20) queueHint(180); return; }
+      next.required.forEach(index => { const texture = textures?.get(index); if (texture) renderer.initTexture?.(texture); });
       hintEligible = false; hintVisible = true; direction = "forward"; corner = 1;
       // Preview the actual sheet without changing the index or widening the cover camera.
       prepareSheet(0);
@@ -564,6 +567,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     const task = pageTexture({ id: "phone-paper-reverse", title: "Textured beige paper", alt: paper.reverse, image: paper.reverseImage }, masterIssue, 2048, abort.signal).then(texture => {
       if (disposed) { texture.dispose(); throw new Error("Reader closed"); }
       paperTextures.set(paper.key, texture); resources.push(texture); renderer.initTexture?.(texture); retainPaper();
+      if (hintEligible && mode === "reading") queueHint(100);
       return texture;
     }).finally(() => paperLoads.delete(paper.key));
     paperLoads.set(paper.key, task); return task;
@@ -712,6 +716,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     }
     if (textures === store && !disposed && mode === "reading" && logical === position) {
       store.retain(keep, visible); retainPaper(); visiblePages(); memoryStatus(); draw();
+      if (hintEligible) queueHint(100);
     }
   }
   function targetX(page = logical) {
@@ -1444,4 +1449,5 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     },
   };
 }
+
 

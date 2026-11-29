@@ -15,6 +15,7 @@ on:
       - 'apps/grandmajazz-platform/shared/**'
       - 'apps/grandmajazz-platform/script/build.ts'
       - 'apps/grandmajazz-platform/script/publish-frontend.sh'
+      - 'apps/grandmajazz-platform/script/verify-public-frontend.mjs'
       - '.github/workflows/publish-platform-frontend.yml'
   workflow_dispatch:
 
@@ -40,6 +41,8 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: apps/grandmajazz-platform/package-lock.json
+      - name: Test public release verification
+        run: node --test apps/grandmajazz-platform/tests/public-frontend-verification.test.mjs
       - name: Install build dependencies
         run: |
           sudo apt-get update -qq
@@ -67,6 +70,7 @@ jobs:
               apps/grandmajazz-platform/client apps/grandmajazz-platform/shared \
               'apps/grandmajazz-platform/vite*.ts' 'apps/grandmajazz-platform/package*.json' \
               apps/grandmajazz-platform/script/build.ts apps/grandmajazz-platform/script/publish-frontend.sh \
+              apps/grandmajazz-platform/script/verify-public-frontend.mjs \
               .github/workflows/publish-platform-frontend.yml \
               ':(exclude)apps/grandmajazz-platform/client/src/family-original/**' \
               ':(exclude)apps/grandmajazz-platform/client/family-wall.html' \
@@ -92,9 +96,4 @@ jobs:
               -o UserKnownHostsFile="$config/known_hosts" -o ConnectTimeout=15 \
               grandmajazz@185.111.159.228
           entry=$(grep -oE '/assets/index-[A-Za-z0-9_-]+[.]js' "$public/index.html")
-          for path in '/api/platform-page/events/' '/garments/'; do
-            html=$(curl -fsSL --retry 3 --retry-all-errors --max-time 20 "https://www.grandmajazz.com${path}?embedded=1&release=$release")
-            grep -Fq "$entry" <<< "$html"
-          done
-          curl -fsSL --retry 3 --retry-all-errors --max-time 20 "https://www.grandmajazz.com$entry" -o /dev/null
-          curl -fsSL --retry 3 --retry-all-errors --max-time 20 "https://www.grandmajazz.com/family-wall/" -o /dev/null
+          node apps/grandmajazz-platform/script/verify-public-frontend.mjs --entry "$entry" --release "$release"
