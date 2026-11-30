@@ -22,7 +22,7 @@ const QUIZ = {
     "<p>Every Saturday at 4:20 PM, Grandma Jazz becomes home to our weekly Quiz Session.</p>",
     "<p>Expect a relaxed mix of general knowledge, music, films, geography, nature, Thailand, history and the occasional curveball.</p>",
     "<p>Whether you are travelling through Phuket, living nearby or visiting with friends, everyone is welcome. Come with a team or join one when you arrive.</p>",
-    "<p>Good flowers, great coffee, a relaxed atmosphere and good company.</p>",
+    "<p>Great coffee, a relaxed atmosphere and good company.</p>",
     "<p>Grandma Jazz - Kamala, Phuket<br>Starts: 4:20 PM<br>Location: Grandma Jazz, Kamala</p>",
   ].join("\n"),
 };
