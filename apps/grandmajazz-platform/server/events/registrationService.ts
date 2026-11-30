@@ -4,6 +4,9 @@ import { generateTicketReference, normalizeEmail, normalizePhone, ticketToken, t
 import { enqueueRegistrationConfirmation } from "./emails";
 import { enqueueQuizHostSignup } from "./quizHostNotifications";
 import type { PoolClient } from "pg";
+import { indexFamilyIdentities } from "./familyIdentity";
+import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, ferryAuthorized, ferryEmailMode, ferryIdentityMatches, enqueueFerryGuest } from "./ferryBooking";
+import { quizHostConfig } from "./quizHostNotifications";
 
 export type RegistrationInput = {
   eventId: string;
@@ -19,6 +22,8 @@ export type RegistrationInput = {
   createdByUserId?: string;
   /** manual adds by staff may bypass the registration window (never capacity) */
   overrideWindow?: boolean;
+  /** Server-to-server only; never accepted from the public form. */
+  privateFerryKey?: string;
 };
 
 export type RegistrationResult =
@@ -45,27 +50,37 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
   try {
     await client.query("BEGIN");
 
-    // Idempotent retry: same key on same event → return the existing result.
-    if (input.idempotencyKey) {
-      const existing = await findByIdempotency(client, input.eventId, input.idempotencyKey);
-      if (existing) {
-        await client.query("COMMIT");
-        return existing;
-      }
-    }
-
     const { rows: [event] } = await client.query(
       `SELECT id, business_id, status, capacity, min_age, slug,
               registration_opens_at, registration_closes_at, starts_at
          FROM ev_events WHERE id = $1 FOR UPDATE`,
       [input.eventId],
     );
-    if (!event || event.status !== "published") {
+    const ferry = event?.slug === FERRY_SLUG;
+    let familyIdentity: import("@shared/events-familyIdentity").EventFamilyIdentity | null = null;
+    if (ferry) {
+      if (!ferryAuthorized(input.privateFerryKey) || event.status !== "draft" || event.capacity !== FERRY_CAPACITY || Date.now() >= FERRY_CLOSES_AT || ferryEmailMode() === "disabled" || !quizHostConfig().enabled || !phoneNorm || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(emailNorm) || !input.ageConfirmed) {
+        await client.query("ROLLBACK");
+        return {ok:false,code:"event_not_open",message:"Private reservations are not available. Contact AC."};
+      }
+      const { rows: tenant } = await client.query("SELECT id FROM ev_businesses WHERE id=$1 AND slug='grandma-jazz'",[event.business_id]);
+      if (!tenant.length) {await client.query("ROLLBACK");return {ok:false,code:"event_not_open",message:"Private reservations are not available."};}
+      const { rows: members } = await client.query(`SELECT f.title,f.name,f.email,f.created_at AS "createdAt" FROM family_members f LEFT JOIN family_member_moderation m ON m.member_id=f.id WHERE m.member_id IS NULL`);
+      const identity = indexFamilyIdentities(members).get(emailNorm);
+      if (!ferryIdentityMatches(identity,input.fullName)) {await client.query("ROLLBACK");return {ok:false,code:"invalid",message:"Use your exact active Family name and the email you joined with, or join the Family first."};}
+      familyIdentity = identity;
+    }
+    // A private retry must pass the same authorization and Family validation.
+    if (input.idempotencyKey) {
+      const existing = await findByIdempotency(client, input.eventId, input.idempotencyKey);
+      if (existing) { await client.query("COMMIT"); return existing; }
+    }
+    if (!event || (!ferry && event.status !== "published")) {
       await client.query("ROLLBACK");
       return { ok: false, code: "event_not_open", message: "This event is not open for registration" };
     }
     const now = new Date();
-    if (!input.overrideWindow) {
+    if (!input.overrideWindow || ferry) {
       if (event.registration_opens_at && now < event.registration_opens_at) {
         await client.query("ROLLBACK");
         return { ok: false, code: "window_not_open", message: "Registration has not opened yet" };
@@ -79,7 +94,7 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
         return { ok: false, code: "window_closed", message: "This event has already started" };
       }
     }
-    if (event.min_age != null && input.source === "public" && !input.ageConfirmed) {
+    if (event.min_age != null && (input.source === "public" || ferry) && !input.ageConfirmed) {
       await client.query("ROLLBACK");
       return { ok: false, code: "invalid", message: `You must confirm you are ${event.min_age} or older` };
     }
@@ -105,9 +120,9 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,$11,'confirmed',$12,$13)
          RETURNING id`,
         [
-          event.business_id, input.eventId, input.fullName.trim(), input.email.trim(), emailNorm,
+          event.business_id, input.eventId, familyIdentity?.displayName || input.fullName.trim(), input.email.trim(), emailNorm,
           input.phone.trim(), phoneNorm, input.notes?.trim() || null,
-          input.ageConfirmed ? new Date() : null, input.marketingConsent ?? false,
+          input.ageConfirmed ? new Date() : null, ferry ? false : (input.marketingConsent ?? false),
           input.source, input.idempotencyKey || null, input.createdByUserId || null,
         ],
       );
@@ -158,11 +173,12 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       }
     }
     await enqueueQuizHostSignup(client, registrationId);
+    if (ferry && familyIdentity) await enqueueFerryGuest(client,{businessId:event.business_id,eventId:event.id,registrationId,email:emailNorm,identity:familyIdentity,reference});
     await client.query("COMMIT");
 
     // Quiz guests receive their pass/calendar choices in the browser. The
     // owner's host alerts are separate; never queue guest quiz confirmations.
-    if (!/^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug || '')) {
+    if (!ferry && !/^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug || '')) {
       enqueueRegistrationConfirmation(registrationId).catch((err) =>
         console.error("[events] failed to enqueue confirmation email:", err),
       );
