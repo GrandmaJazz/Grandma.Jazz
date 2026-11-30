@@ -40,7 +40,7 @@ export const RECURRING_SERIES: RecurringSeries[] = [
     id: 'quiz-sessions',
     title: 'Quiz Sessions',
     description:
-      'Think you know more than your friends? Every Saturday, Grandma Jazz hosts its weekly Quiz Session — music, general knowledge, cannabis culture, and sponsored prizes up for grabs.',
+      'Think you know more than your friends? On scheduled Saturdays, Grandma Jazz hosts its Quiz Session — general knowledge, music, films, geography, nature and good company.',
     weekday: 6, // Saturday
     time: '16:20',
     durationMinutes: 180,
