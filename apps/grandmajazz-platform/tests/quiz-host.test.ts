@@ -37,6 +37,7 @@ beforeAll(async()=>{
 });
 beforeEach(async()=>{
   delete process.env.FAMILY_OWNER_EMAIL_MODE;
+  delete process.env.PRIVATE_FERRY_BACKEND_KEY; delete process.env.FERRY_BOOKINGS_ENABLED; delete process.env.FERRY_GUEST_EMAIL_MODE;
   delete process.env.FAMILY_OWNER_SMTP_USER;
   delete process.env.FAMILY_OWNER_SMTP_PASSWORD;
   process.env.QUIZ_HOST_EMAIL_MODE='capture';process.env.QUIZ_HOST_EMAIL_TO='owner@example.invalid';eventsConfig.emailMode='disabled';
@@ -198,7 +199,7 @@ test('uncertain Family owner SMTP acceptance is held rather than automatically r
 });
 
 test('every event signup includes the complete current roster and remaining capacity',async()=>{
-  await query("UPDATE ev_events SET slug='ferry-christmas',capacity=10");
+  await query("UPDATE ev_events SET slug='other-family-event',capacity=10");
   await signup({idempotencyKey:'first'});
   await signup({email:'another@example.invalid',fullName:'Another Guest',idempotencyKey:'second'});
   const rows=(await query("SELECT text_body FROM ev_email_outbox WHERE dedupe_key LIKE 'quiz-host-signup:%'")).rows;
@@ -222,4 +223,75 @@ test('cancellation and restoration send an updated roster without the cancelled 
   expect((await restoreRegistration({registrationId:first.registrationId,businessId})).ok).toBe(true);
   const restored=(await query("SELECT text_body FROM ev_email_outbox WHERE dedupe_key LIKE 'event-host-restored:%'")).rows[0];
   expect(restored.text_body).toContain('2 confirmed attendees');
+});
+
+const ferryFixtureKey="fixture-only-private-ferry-key-not-production";
+async function enableFerryFixture(){
+  process.env.PRIVATE_FERRY_BACKEND_KEY=ferryFixtureKey;
+  process.env.FERRY_BOOKINGS_ENABLED='true';
+  process.env.FERRY_GUEST_EMAIL_MODE='capture';
+  await query("UPDATE ev_events SET slug='ferry-christmas',status='draft',capacity=10,starts_at='2026-12-25T07:00:00Z',title='Ferry Christmas'");
+}
+const ferrySignup=(overrides={})=>signup({fullName:'Sister Sena',privateFerryKey:ferryFixtureKey,idempotencyKey:'ferry-fixture',...overrides});
+
+test('Ferry requires private authorization, exact active Family identity and valid contact information',async()=>{
+  await enableFerryFixture();
+  expect((await ferrySignup({privateFerryKey:undefined})).ok).toBe(false);
+  expect((await ferrySignup({privateFerryKey:'wrong'})).ok).toBe(false);
+  expect((await ferrySignup({fullName:'Wrong Name'})).ok).toBe(false);
+  expect((await ferrySignup({email:'unknown@example.invalid'})).ok).toBe(false);
+  expect((await ferrySignup({phone:'invalid'})).ok).toBe(false);
+  await query("INSERT INTO family_member_moderation VALUES('family-1',now())");
+  expect((await ferrySignup()).ok).toBe(false);
+  expect((await query('SELECT * FROM ev_registrations')).rows).toHaveLength(0);
+});
+test('private Ferry RSVP reserves one seat, queues host and personal brick email, never releases old customer messages',async()=>{
+  await enableFerryFixture();
+  const first=await ferrySignup({marketingConsent:true});
+  expect(first.ok).toBe(true);
+  const retry=await ferrySignup();
+  expect(retry.ok&&retry.duplicate).toBe(true);
+  const regs=(await query('SELECT full_name,phone,marketing_consent FROM ev_registrations')).rows;
+  expect(regs).toHaveLength(1);
+  expect(regs[0]).toMatchObject({full_name:'Sister Sena',phone:'+66000000000',marketing_consent:false});
+  const messages=(await query('SELECT * FROM ev_email_outbox')).rows;
+  expect(messages).toHaveLength(2);
+  const guest=messages.find((r:any)=>r.dedupe_key.startsWith('ferry-confirmation:'));
+  expect(guest.recipient).toBe('sena@example.invalid');
+  expect(guest.html).toContain('name=Sena');
+  expect(guest.text_body).toContain('Reservation confirmation is not payment confirmation');
+  expect(messages.find((r:any)=>r.template==='quiz_host_signup').text_body).toContain('9 places remaining');
+  expect(enqueueRegistrationConfirmation).not.toHaveBeenCalled();
+  await query("INSERT INTO ev_email_outbox(template,recipient,subject,html,text_body,dedupe_key) VALUES('registration_confirmation','old@example.invalid','old','old','old','old-email')");
+  expect((await drainOutbox()).sent).toBe(2);
+  expect((await query("SELECT status,attempts FROM ev_email_outbox WHERE dedupe_key='old-email'")).rows[0]).toMatchObject({status:'pending',attempts:0});
+});
+test('Ferry accepts ten distinct Family guests but rejects an eleventh',async()=>{
+  await enableFerryFixture();
+  for(let i=0;i<11;i++){
+    const email='ferry-'+i+'@example.invalid',name='Guest'+i;
+    await query('INSERT INTO family_members(id,title,name,email) VALUES($1,$2,$3,$4)',['ferry-'+i,'Cousin',name,email]);
+    const result=await ferrySignup({email,fullName:'Cousin '+name,idempotencyKey:'seat-'+i});
+    if(i<10) expect(result.ok).toBe(true);else expect(result).toMatchObject({ok:false,code:'full'});
+  }
+  expect((await query("SELECT * FROM ev_registrations WHERE status='confirmed'")).rows).toHaveLength(10);
+  expect((await query("SELECT text_body FROM ev_email_outbox WHERE template='quiz_host_signup'")).rows.some((r:any)=>r.text_body.includes('0 places remaining'))).toBe(true);
+});
+test('a prior confirmed database seat is reconciled once, without allocating another seat',async()=>{
+  await signup({idempotencyKey:'old-booking'});
+  await enableFerryFixture();
+  const result=await ferrySignup();
+  expect(result.ok).toBe(true);
+  const again=await ferrySignup();
+  expect(again.ok&&again.duplicate).toBe(true);
+  expect((await query('SELECT full_name FROM ev_registrations')).rows).toEqual([{full_name:'Sister Sena'}]);
+  expect((await query("SELECT * FROM ev_email_outbox WHERE dedupe_key LIKE 'ferry-confirmation:%'")).rows).toHaveLength(1);
+});
+test('Ferry cannot register if guest email is disabled or the event has been made public',async()=>{
+  await enableFerryFixture();
+  delete process.env.FERRY_GUEST_EMAIL_MODE;
+  expect((await ferrySignup()).ok).toBe(false);
+  process.env.FERRY_GUEST_EMAIL_MODE='capture';
+  await query("UPDATE ev_events SET status='published'");
+  expect((await ferrySignup()).ok).toBe(false);
 });
