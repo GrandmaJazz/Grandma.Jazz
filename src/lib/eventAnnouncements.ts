@@ -10,7 +10,7 @@ export const analogAnnouncement = {
   endsAt: '2026-12-12T21:30:00+07:00',
   timezone: 'Asia/Bangkok',
   venueName: 'Grandma Jazz, Kamala, Phuket',
-  heroImagePath: '/images/events/analog-cover.svg',
+  heroImagePath: '/images/events/analog-cover.jpg',
   heroImageAlt: 'ANALOG by BEYCAN — ivory and gold vinyl listening illustration',
   registration: { state: 'closed' },
   ticketPriceMinor: 42000,

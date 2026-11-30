@@ -64,7 +64,7 @@ test('public announcement renders details, closed notice and artwork with no boo
   assert.match(html, /฿420/);
   assert.match(html, /Limited to 20 guests/);
   assert.match(html, /Family membership will be required/);
-  assert.match(html, /analog-cover\.svg/);
+  assert.match(html, /analog-cover\.jpg/);
   assert.doesNotMatch(html, /href="[^"]*(?:register|booking|luma|promptpay)|<form|type="submit"|"offers"|"isAccessibleForFree":true/i);
   assert.match(html, /Hosted by/);
   assert.match(html, /instagram.com\/beycanmusic/);
