@@ -85,7 +85,7 @@ export async function enqueueQuizHostSignup(client: PoolClient, registrationId: 
   const { rows: guests } = await client.query(`SELECT r.full_name,r.email,t.reference FROM ev_registrations r
     JOIN ev_tickets t ON t.registration_id=r.id WHERE r.event_id=$1 AND r.status='confirmed' AND t.status='valid'
     ORDER BY r.created_at,r.id`, [row.id]);
-  const key = kind === 'registered' ? `quiz-host-signup:${registrationId}` : `event-host-${kind}:${changeId}`;
+  const key = kind === 'registered' ? `quiz-host-signup:${changeId}` : `event-host-${kind}:${changeId}`;
   await enqueue(client,row,guests,false,key,registrationId,new Date(),{guest:row,kind});
 }
 
