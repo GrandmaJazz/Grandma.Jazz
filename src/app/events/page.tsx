@@ -88,7 +88,7 @@ function NightCard({
   return (
     <div className="bg-[#181818]/80 backdrop-blur-sm border border-[#B49B73]/20 rounded-box p-6 sm:p-8 hover:border-[#B49B73]/50 transition-colors duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {heroImagePath && <img src={heroImagePath} alt={heroImageAlt || title} className={heroImagePath === QUIZ_COVER_PATH ? 'w-full max-w-[240px] mx-auto sm:mx-0 sm:w-44 aspect-[4/5] object-contain rounded-lg border border-[#B49B73]/20 shrink-0' : 'w-full sm:w-44 aspect-video object-cover rounded-lg border border-[#B49B73]/20 shrink-0'} loading="lazy" />}
+        {heroImagePath && <img src={heroImagePath} alt={heroImageAlt || title} className={(heroImagePath === QUIZ_COVER_PATH || heroImagePath === '/images/events/analog-cover.svg') ? 'w-full max-w-[240px] mx-auto sm:mx-0 sm:w-44 aspect-[4/5] object-contain rounded-lg border border-[#B49B73]/20 shrink-0' : 'w-full sm:w-44 aspect-video object-cover rounded-lg border border-[#B49B73]/20 shrink-0'} loading="lazy" />}
         <div className="flex-1">
           <div className="flex items-center gap-3 mb-3 flex-wrap">
             <h3 className="text-2xl font-editorial-ultralight text-[#e3dcd4]">{title}</h3>
