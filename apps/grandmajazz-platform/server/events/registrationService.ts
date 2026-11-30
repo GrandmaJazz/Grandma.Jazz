@@ -5,7 +5,7 @@ import { enqueueRegistrationConfirmation } from "./emails";
 import { enqueueQuizHostSignup } from "./quizHostNotifications";
 import type { PoolClient } from "pg";
 import { indexFamilyIdentities } from "./familyIdentity";
-import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, ferryAuthorized, ferryEmailMode, ferryIdentityMatches, enqueueFerryGuest } from "./ferryBooking";
+import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, FERRY_CONFIRM_PREFIX, ferryAuthorized, ferryEmailMode, ferryIdentityMatches, enqueueFerryGuest } from "./ferryBooking";
 import { quizHostConfig } from "./quizHostNotifications";
 
 export type RegistrationInput = {
@@ -59,7 +59,7 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     const ferry = event?.slug === FERRY_SLUG;
     let familyIdentity: import("@shared/events-familyIdentity").EventFamilyIdentity | null = null;
     if (ferry) {
-      if (!ferryAuthorized(input.privateFerryKey) || event.status !== "draft" || event.capacity !== FERRY_CAPACITY || Date.now() >= FERRY_CLOSES_AT || ferryEmailMode() === "disabled" || !quizHostConfig().enabled || !phoneNorm || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(emailNorm) || !input.ageConfirmed) {
+      if (!ferryAuthorized(input.privateFerryKey) || event.status !== "draft" || event.capacity !== FERRY_CAPACITY || Date.now() >= FERRY_CLOSES_AT || ferryEmailMode() === "disabled" || !quizHostConfig().enabled || (process.env.NODE_ENV === "production" && quizHostConfig().mode !== "smtp") || !phoneNorm || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(emailNorm) || !input.ageConfirmed) {
         await client.query("ROLLBACK");
         return {ok:false,code:"event_not_open",message:"Private reservations are not available. Contact AC."};
       }
@@ -69,9 +69,28 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       const identity = indexFamilyIdentities(members).get(emailNorm);
       if (!ferryIdentityMatches(identity,input.fullName)) {await client.query("ROLLBACK");return {ok:false,code:"invalid",message:"Use your exact active Family name and the email you joined with, or join the Family first."};}
       familyIdentity = identity;
+      // Reconcile an existing confirmed seat by exact email; no second seat or
+      // repeated message is issued. A previous RSVP is not overwritten by a retry.
+      const {rows:[prior]} = await client.query(`SELECT r.id registration_id,t.id ticket_id,t.reference,
+        EXISTS(SELECT 1 FROM ev_email_outbox o WHERE o.dedupe_key=$3||r.id::text) AS rsvp_completed
+        FROM ev_registrations r JOIN ev_tickets t ON t.registration_id=r.id
+        WHERE r.event_id=$1 AND r.email_normalized=$2 AND r.status='confirmed' AND t.status='valid'`,
+        [event.id,emailNorm,FERRY_CONFIRM_PREFIX]);
+      if (prior) {
+        if (!prior.rsvp_completed) {
+          await client.query(`UPDATE ev_registrations SET full_name=$2,phone=$3,phone_normalized=$4,updated_at=now() WHERE id=$1`,
+            [prior.registration_id,identity.displayName,input.phone.trim(),phoneNorm]);
+          await enqueueFerryGuest(client,{businessId:event.business_id,eventId:event.id,registrationId:prior.registration_id,email:emailNorm,identity,reference:prior.reference});
+          await enqueueQuizHostSignup(client,prior.registration_id,"registered",prior.registration_id+":ferry-rsvp");
+        }
+        await client.query("COMMIT");
+        return {ok:true,registrationId:prior.registration_id,ticketId:prior.ticket_id,ticketReference:prior.reference,ticketToken:ticketToken(prior.ticket_id),duplicate:prior.rsvp_completed};
+      }
+      const {rows:[cancelled]}=await client.query("SELECT id FROM ev_registrations WHERE event_id=$1 AND email_normalized=$2 AND status='cancelled' LIMIT 1",[event.id,emailNorm]);
+      if(cancelled) {await client.query("ROLLBACK");return {ok:false,code:"invalid",message:"Please contact AC to reconcile your previous reservation."};}
     }
-    // A private retry must pass the same authorization and Family validation.
-    if (input.idempotencyKey) {
+    // Private retries are resolved only against valid confirmed seats above.
+    if (!ferry && input.idempotencyKey) {
       const existing = await findByIdempotency(client, input.eventId, input.idempotencyKey);
       if (existing) { await client.query("COMMIT"); return existing; }
     }
@@ -135,7 +154,7 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
           message: "This email address is already registered for this event. Use the ticket link saved after booking, or contact Grandma Jazz.",
         };
       }
-      if (err?.code === "23505" && String(err?.constraint || "").includes("idempotency")) {
+      if (!ferry && err?.code === "23505" && String(err?.constraint || "").includes("idempotency")) {
         // Raced against our own retry: re-read inside a fresh transaction.
         const client2 = await pool.connect();
         try {
