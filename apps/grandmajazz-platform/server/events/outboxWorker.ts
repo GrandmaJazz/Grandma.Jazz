@@ -4,6 +4,7 @@ import { pool } from "../db";
 import { eventsConfig } from "./config";
 import { QUIZ_HOST_TEMPLATES, quizHostConfig } from "./quizHostNotifications";
 import { HostDeliveryUncertain, sendQuizHostSmtp, sendFamilyOwnerSmtp } from "./quizHostSmtp";
+import { FERRY_CONFIRM_PREFIX, ferryEmailMode } from "./ferryBooking";
 
 /**
  * Database-backed outbox worker. Runs inside the existing single PM2 process
@@ -40,15 +41,15 @@ export function stopOutboxWorker(): void {
 
 /** Process due outbox rows once. Exported for tests and manual draining. */
 export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
-  if (running || (eventsConfig.emailMode === "disabled" && !quizHostConfig().enabled && !familyOwnerAlertsEnabled())) return { sent: 0, failed: 0 };
+  if (running || (eventsConfig.emailMode === "disabled" && !quizHostConfig().enabled && !familyOwnerAlertsEnabled() && ferryEmailMode() === "disabled")) return { sent: 0, failed: 0 };
   running = true;
   let sent = 0, failed = 0;
   try {
     // SMTP has no provider idempotency key. A crashed/uncertain send is held
     // for reconciliation rather than risking a duplicate accepted message.
-    if (quizHostConfig().enabled || familyOwnerAlertsEnabled()) await pool.query(`UPDATE ev_email_outbox SET status='failed', attempts=$1,
+    if (quizHostConfig().enabled || familyOwnerAlertsEnabled() || ferryEmailMode() !== "disabled") await pool.query(`UPDATE ev_email_outbox SET status='failed', attempts=$1,
       last_error='Host SMTP delivery uncertain after restart; inspect Sent before retrying'
-      WHERE template IN ('quiz_host_signup','quiz_host_roster','family_owner_join') AND status='sending'
+      WHERE (template IN ('quiz_host_signup','quiz_host_roster','family_owner_join') OR dedupe_key LIKE 'ferry-confirmation:%') AND status='sending'
       AND next_attempt_at < now() - interval '10 minutes'`, [MAX_ATTEMPTS]);
     for (;;) {
       const client = await pool.connect();
@@ -56,16 +57,17 @@ export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
       try {
         await client.query("BEGIN");
         const { rows } = await client.query(
-          `SELECT id, template, recipient, subject, html, text_body, attempts
+          `SELECT id, template, recipient, subject, html, text_body, attempts, dedupe_key
              FROM ev_email_outbox
             WHERE status IN ('pending','failed') AND attempts < $1 AND next_attempt_at <= now()
-              AND (($2 AND template NOT IN ('quiz_host_signup','quiz_host_roster','family_owner_join'))
+              AND (($2 AND template NOT IN ('quiz_host_signup','quiz_host_roster','family_owner_join') AND COALESCE(dedupe_key,'') NOT LIKE 'ferry-confirmation:%')
                 OR ($3 AND template IN ('quiz_host_signup','quiz_host_roster'))
-                OR ($4 AND template = 'family_owner_join'))
+                OR ($4 AND template = 'family_owner_join')
+                OR ($5 AND template='registration_confirmation' AND dedupe_key LIKE 'ferry-confirmation:%'))
             ORDER BY next_attempt_at
             LIMIT 1
             FOR UPDATE SKIP LOCKED`,
-          [MAX_ATTEMPTS, eventsConfig.emailMode !== "disabled", quizHostConfig().enabled, familyOwnerAlertsEnabled()],
+          [MAX_ATTEMPTS, eventsConfig.emailMode !== "disabled", quizHostConfig().enabled, familyOwnerAlertsEnabled(), ferryEmailMode() !== "disabled"],
         );
         row = rows[0];
         if (row) {
@@ -109,7 +111,13 @@ export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
   return { sent, failed };
 }
 
-export async function deliver(row: { id: string; template: string; recipient: string; subject: string; html: string; text_body: string }): Promise<string | null> {
+export async function deliver(row: { id: string; template: string; recipient: string; subject: string; html: string; text_body: string; dedupe_key?: string | null }): Promise<string | null> {
+  if (row.template === "registration_confirmation" && row.dedupe_key?.startsWith(FERRY_CONFIRM_PREFIX)) {
+    const mode=ferryEmailMode();
+    if (mode==="capture") return "captured-ferry-"+row.id;
+    if (mode!=="smtp" || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(row.recipient)) throw new Error("Ferry guest delivery is not configured");
+    return sendQuizHostSmtp(row);
+  }
   if (row.template === FAMILY_OWNER_TEMPLATE) {
     if (!familyOwnerAlertsEnabled() || row.recipient !== FAMILY_OWNER_RECIPIENT) throw new Error("Family owner notification is not configured");
     return sendFamilyOwnerSmtp(row);
