@@ -139,6 +139,7 @@ async function servePublicHtml(req: Request, res: Response, next: NextFunction):
     const template = loadIndexTemplate();
     if (!template) return next(); // dev: Vite middleware serves the SPA
     const slug = (req.params as { slug?: string }).slug;
+    if (slug === "ferry-christmas") { res.set("X-Robots-Tag","noindex, nofollow"); res.set("Cache-Control","private, no-store"); res.status(404).send(renderWithHead(template, "<meta name=\"robots\" content=\"noindex\">", "Event not found — Grandma Jazz")); return; }
 
     if (!slug) {
       const head = [
