@@ -2,6 +2,9 @@ import { publishedQuiz, type PublicEvent } from './publishedEvents';
 import { formatOccurrenceDate, relativeLabel, type Occurrence } from './recurringEvents';
 import { quizPath } from './quizSeo';
 
+export const QUIZ_COVER_PATH = '/images/events/saturday-quiz-cover.svg';
+const QUIZ_COVER_ALT = 'Grandma Jazz quiz illustration: four guests, gold hats, a question mark and a hillside café';
+
 const registrationLabels: Record<string, string> = {
   open: 'Booking open', limited: 'Few places left', full: 'Fully booked',
   closed: 'Booking closed', not_yet_open: 'Booking opens soon', cancelled: 'Cancelled',
@@ -13,6 +16,7 @@ export function buildEventListing(published: PublicEvent[], occurrences: Occurre
     // Until the events backend migration is released, the existing Ferry Christmas
     // record has no price/invitation fields. Never advertise it as free.
     const ferry = event.slug === 'ferry-christmas';
+    const quiz = /^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug);
     const inviteOnly = event.inviteOnly ?? ferry;
     const price = typeof event.ticketPriceMinor === 'number' && event.ticketPriceMinor > 0 ? event.ticketPriceMinor / 100 : ferry ? 2000 : 0;
     return ({
@@ -26,8 +30,8 @@ export function buildEventListing(published: PublicEvent[], occurrences: Occurre
     location: event.venueName || 'Grandma Jazz, Kamala, Phuket',
     description: event.subtitle || undefined,
     price,
-    heroImagePath: event.heroImagePath || undefined,
-    heroImageAlt: event.heroImageAlt || event.title,
+    heroImagePath: quiz ? QUIZ_COVER_PATH : event.heroImagePath || undefined,
+    heroImageAlt: quiz ? QUIZ_COVER_ALT : event.heroImageAlt || event.title,
     badge: Date.parse(event.endsAt) <= now.getTime() ? 'Past event'
       : event.announcement ? 'Coming soon' : inviteOnly ? 'Invitation only' : registrationLabels[event.registration.state] || 'View details',
     href: `/events/${encodeURIComponent(event.slug)}/`,
@@ -38,7 +42,8 @@ export function buildEventListing(published: PublicEvent[], occurrences: Occurre
       title: occurrence.title, start: occurrence.start.getTime(), end: occurrence.end.getTime(),
       when: formatOccurrenceDate(occurrence.start), time: occurrence.isoWithOffset.slice(11, 16),
       location: occurrence.location, description: occurrence.description, price: occurrence.priceTHB,
-      heroImagePath: undefined, heroImageAlt: occurrence.title,
+      heroImagePath: occurrence.seriesId === 'quiz-sessions' ? QUIZ_COVER_PATH : undefined,
+      heroImageAlt: occurrence.seriesId === 'quiz-sessions' ? QUIZ_COVER_ALT : occurrence.title,
       badge: relativeLabel(occurrence.start, now) || 'Upcoming', href: quizPath(occurrence),
     });
   }
