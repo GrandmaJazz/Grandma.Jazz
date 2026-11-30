@@ -191,8 +191,8 @@ export default async function EventsPage() {
               </p>
               <p>
                 Our <strong className="gj-copy-highlight">Quiz Session starts at 4:20 pm on published Saturdays</strong> and
-                it&apos;s free to join — music, general knowledge, cannabis culture, and sponsored
-                prizes. Seating is limited; published dates below have their own reservation pages
+                it&apos;s free to join — general knowledge, music, films, geography and nature.
+                Seating is limited; published dates below have their own reservation pages
                 and Apple Wallet tickets.
               </p>
               <p>
