@@ -24,7 +24,7 @@ export async function getPublishedEvents(strict = false): Promise<PublicEvent[]>
     if (!response.ok) throw new Error(`Published event fetch failed: ${response.status}`);
     const data = await response.json();
     if (!Array.isArray(data?.events)) throw new Error('Invalid published event list');
-    return data.events;
+    return data.events.filter((event: PublicEvent) => event.slug !== "ferry-christmas");
   } catch (error) {
     if (strict) throw error;
     console.error('Events: could not fetch published events', error);
@@ -55,6 +55,7 @@ export interface PublicEventDetail extends PublicEvent {
 // The list endpoint deliberately excludes past and cancelled events. Resolve
 // detail URLs directly so legitimate historical pages keep working.
 export const getPublishedEvent = cache(async (slug: string): Promise<PublicEventDetail | null> => {
+  if (slug === 'ferry-christmas') return null;
   const origin = process.env.EVENTS_PLATFORM_ORIGIN || 'https://185-111-159-228.sslip.io';
   const response = await fetch(`${origin}/events/api/v1/events/${encodeURIComponent(slug)}`, {
     cache: 'no-store', signal: AbortSignal.timeout(8000),
