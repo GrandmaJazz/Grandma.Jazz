@@ -9,7 +9,8 @@ const digest = (value: string) => createHash('sha256').update(value).digest();
 
 export async function GET(_request: Request, { params }: { params: Promise<{ invite: string }> }) {
   const { invite } = await params;
-  const secret = process.env.PRIVATE_FERRY_INVITE_CODE;
+  const secrets = [process.env.PRIVATE_FERRY_INVITE_CODE, process.env.PRIVATE_FERRY_SHARE_CODE];
+  const validInvite = secrets.some(secret => typeof secret === 'string' && secret.length >= 24 && timingSafeEqual(digest(invite), digest(secret)));
   const headers = new Headers({
     'Cache-Control': 'private, no-store, max-age=0',
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
@@ -18,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ inv
     'X-Frame-Options': 'DENY',
   });
   const now = Date.now();
-  if (!secret || secret.length < 24 || !timingSafeEqual(digest(invite), digest(secret)) || now >= expiresAt) {
+  if (!validInvite || now >= expiresAt) {
     return new Response('Not found', { status: 404, headers });
   }
   const nonce = randomBytes(16).toString('base64');
