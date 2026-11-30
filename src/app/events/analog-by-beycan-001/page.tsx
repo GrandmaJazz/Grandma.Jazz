@@ -28,7 +28,7 @@ export default function AnalogAnnouncementPage() {
         <article className="max-w-4xl mx-auto">
           <Link href="/events/" className="font-label-mono text-xs text-[#e3dcd4]/70 hover:text-[#B49B73]">← All events</Link>
           <a href={event.heroImagePath} target="_blank" rel="noopener noreferrer" aria-label="Open full-size ANALOG artwork" className="block mt-8">
-            <img src={event.heroImagePath} alt={event.heroImageAlt} width={1672} height={941} className="w-full aspect-video object-cover border border-[#B49B73]/40 rounded-[20px]" fetchPriority="high" />
+            <img src={event.heroImagePath} alt={event.heroImageAlt} width={960} height={1200} className="w-full max-w-[520px] mx-auto aspect-[4/5] object-contain border border-[#B49B73]/40 rounded-[20px]" fetchPriority="high" />
           </a>
           <p className="mt-8 font-label-mono uppercase tracking-[0.2em] text-xs text-[#B49B73]">Saturday 12 December 2026 · Kamala, Phuket</p>
           <h1 className="gj-display-title mt-4">ANALOG <span className="gj-title-accent">by BEYCAN</span> — 001</h1>
