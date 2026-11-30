@@ -1,11 +1,13 @@
 import { Router } from "express";
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { events, registrations, tickets, venues } from "@shared/events-schema";
 import { rateLimit } from "../security";
 import { registerAttendee } from "../registrationService";
 import { enqueueTicketResend } from "../emails";
 import { eventsConfig } from "../config";
+import { createHash } from "node:crypto";
+import { FERRY_SLUG, ferryAuthorized } from "../ferryBooking";
 
 /**
  * Public (unauthenticated) API: event listing/detail, registration, resend.
@@ -26,6 +28,7 @@ export function publicRouter(): Router {
         .where(and(
           inArray(events.status, ["published", "registration_closed"]),
           gte(events.endsAt, new Date()),
+          ne(events.slug, FERRY_SLUG),
         ))
         .orderBy(asc(events.startsAt));
       const counts = await confirmedCounts(rows.map((row) => row.event.id));
@@ -36,6 +39,7 @@ export function publicRouter(): Router {
 
   r.get("/events/:slug", async (req, res, next) => {
     try {
+      if (req.params.slug === FERRY_SLUG) { res.status(404).json({error:"Event not found"}); return; }
       let [row] = await db
         .select({ event: events, venue: venues })
         .from(events)
@@ -61,6 +65,7 @@ export function publicRouter(): Router {
 
   r.post("/events/:slug/register", rateLimit("register", 8, 1 / 20), async (req, res, next) => {
     try {
+      if (req.params.slug === FERRY_SLUG) { res.status(404).json({error:"Event not found"}); return; }
       const [event] = await db.select().from(events)
         .where(and(eq(events.slug, req.params.slug), eq(events.status, "published"))).limit(1);
       if (!event) {
@@ -98,13 +103,34 @@ export function publicRouter(): Router {
     } catch (err) { next(err); }
   });
 
+  // Server-to-server private endpoint; never returns a ticket token or member record.
+  r.post("/private/ferry/register", rateLimit("ferry-register", 20, 1 / 5), async (req,res,next) => {
+    res.set("Cache-Control","private, no-store");
+    res.set("X-Robots-Tag","noindex, nofollow");
+    const key = req.get("X-GJ-Ferry-Key");
+    if (!ferryAuthorized(key)) { res.status(404).json({error:"Not found"}); return; }
+    try {
+      const name = typeof req.body?.family === "string" ? req.body.family.trim() : "";
+      const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
+      if (!name || name.length>100 || email.length>160 || phone.length>35 || /[\x00-\x1f\x7f]/.test(name+email+phone) || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email) || req.body?.termsAccepted!==true || req.body?.ageConfirmed!==true) {
+        res.status(400).json({error:"Please complete your Family name, email, phone and confirmations."}); return;
+      }
+      const [event] = await db.select().from(events).where(and(eq(events.slug,FERRY_SLUG),eq(events.status,"draft"))).limit(1);
+      if (!event) {res.status(503).json({error:"Private reservations are not available. Contact AC."});return;}
+      const result=await registerAttendee({eventId:event.id,fullName:name,email,phone,termsAccepted:true,ageConfirmed:true,source:"public",marketingConsent:false,privateFerryKey:key,idempotencyKey:"ferry-"+createHash("sha256").update(email).digest("hex")});
+      if (!result.ok) {res.status(result.code==="full"||result.code==="duplicate_email"?409:result.code==="invalid"?400:503).json({error:result.message});return;}
+      res.status(201).json({ok:true,duplicate:result.duplicate});
+    } catch(err) {next(err);}
+  });
+
   // Resend the ticket for an event+email pair. Response never reveals whether
   // the registration exists.
   r.post("/events/:slug/resend-ticket", rateLimit("resend", 5, 1 / 120), async (req, res, next) => {
     try {
       const generic = { ok: true, message: "If a registration exists for that email, the ticket has been resent." };
       const email = String(req.body?.email || "").trim().toLowerCase();
-      if (!email) { res.json(generic); return; }
+      if (!email || req.params.slug === FERRY_SLUG) { res.json(generic); return; }
       const [event] = await db.select({ id: events.id }).from(events)
         .where(eq(events.slug, req.params.slug)).limit(1);
       if (event) {
