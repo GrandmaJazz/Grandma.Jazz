@@ -368,3 +368,26 @@ body:has(.garments-newsstand) { overflow: hidden; }
 .garments-fit-panel a { display: block; width: fit-content; padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; }
 .garments-fit-panel .garments-fit-message { color: var(--garments-accent); font-weight: 600; }
 .garments-fit-panel .garments-fit-profile { font-size: 12px; }
+
+/* Pickup details live in the black reader chrome, not on the printed artwork. */
+.garments-reader-top:has(.garments-pickup-disclosure) > .garments-edition-status { margin-right: 0; }
+.garments-pickup-disclosure { pointer-events: auto; margin-right: auto; }
+.garments-pickup-disclosure > summary.gj-cta { list-style: none; cursor: pointer; white-space: nowrap; --gj-button-bg: #121110; font: 700 19px/1 "Garments Sans", sans-serif; letter-spacing: 0; }
+.garments-pickup-disclosure > summary::-webkit-details-marker { display: none; }
+.garments-pickup-panel {
+  position: fixed; z-index: 14; top: calc(var(--reader-top, 0px) + env(safe-area-inset-top, 0px) + 64px);
+  inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  max-width: 376px; max-height: min(69dvh, calc(var(--reader-height, 100dvh) - 82px)); overflow: auto;
+  margin-inline: auto; padding: 16px 20px; border: 1px solid #686153; border-radius: 8px;
+  background: #121110; color: #f5f1e6; font: 400 14px/1.5 "Garments Sans", sans-serif;
+}
+.garments-pickup-panel p { margin: 0 0 12px; }
+.garments-pickup-panel .garments-pickup-price { color: var(--garments-accent); font-size: clamp(38px, 7vw, 56px); font-weight: 700; line-height: 1.08; }
+.garments-pickup-accent, .garments-pickup-profile { color: var(--garments-accent); }
+.garments-pickup-profile { display: block; width: fit-content; margin-top: 8px; padding-block: 5px; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 480px) {
+  .garments-reader-top:has(.garments-pickup-disclosure) { gap: 6px; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
+  .garments-pickup-disclosure > summary.gj-cta { padding-inline: 9px; font-size: 17px; }
+  .garments-reader-top:has(.garments-pickup-disclosure) .garments-fit-sizing-reader > summary { min-width: 0; padding-inline: 9px; font-size: 10px; letter-spacing: .04em; }
+  .garments-reader-top:has(.garments-pickup-disclosure) > .garments-edition-status { position: absolute; top: 49px; left: 0; font-size: 9px; padding-inline: 5px; }
+}

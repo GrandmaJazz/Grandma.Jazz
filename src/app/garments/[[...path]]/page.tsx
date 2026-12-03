@@ -1,4 +1,5 @@
 import { FitSizingNote } from '../../../../shared/site/GarmentsFitSizingNote';
+import { GarmentsPickupDetails, garmentsPickup } from '../../../../shared/site/GarmentsPickup';
 import PlatformPublicationFrame from '@/components/PlatformPublicationFrame';
 import type { Metadata } from 'next';
 import { sectionIconMetadata } from '@/lib/sectionIcons';
@@ -38,6 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function PublicationDetails({ params }: Props) {
   const { route, editions, edition } = await publication(params);
+  const pickup = edition && garmentsPickup(edition);
   const schema = edition ? garmentsEditionSchema(edition) : {
     '@context': 'https://schema.org', '@type': 'CollectionPage',
     name: route.archive ? 'Garments Archive' : 'Garments',
@@ -57,6 +59,7 @@ async function PublicationDetails({ params }: Props) {
         {edition.publicationDate && <p>Published <time dateTime={edition.publicationDate}>{edition.publicationDate}</time></p>}
         {[edition.cover, ...(edition.pages || [])].map((page, index) => page.text ? <p key={index}>{page.text}</p> : null)}
       </> : <nav aria-label="Garments editions"><ul>{editions.map(issue => <li key={issue.slug}><Link href={`/garments/${issue.slug}/`}>{issue.title}</Link></li>)}</ul></nav>}
+      {edition && pickup && <div className="my-3 space-y-2 [&_.garments-pickup-price]:text-3xl [&_.garments-pickup-price]:font-bold [&_.garments-pickup-price]:text-[#b49b73] [&_.garments-pickup-accent]:text-[#b49b73] [&_.garments-pickup-profile]:block [&_.garments-pickup-profile]:underline"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>}
       <details className="my-3">
         <summary>Fit &amp; sizing</summary>
         <FitSizingNote className="space-y-2 [&_a]:block [&_a]:underline" />
