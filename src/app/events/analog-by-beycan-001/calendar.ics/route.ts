@@ -1,11 +1,7 @@
-import { analogCalendar } from '@/lib/eventAnnouncementTools';
-
+// Retire the previous save-the-date without affecting the announcement URL.
 export function GET() {
-  return new Response(analogCalendar(), { headers: {
-    'Content-Type': 'text/calendar; charset=utf-8',
-    'Content-Disposition': 'attachment; filename="analog-by-beycan-001.ics"',
-    'Cache-Control': 'public, max-age=300',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Robots-Tag': 'noindex',
-  } });
+  return new Response('The event date has not been announced.', {
+    status: 410,
+    headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+  });
 }

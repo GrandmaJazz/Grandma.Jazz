@@ -75,7 +75,7 @@ function NightCard({
   href,
 }: {
   title: string;
-  when: string;
+  when?: string;
   time?: string;
   location: string;
   description?: string;
@@ -99,9 +99,11 @@ function NightCard({
             )}
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#e3dcd4]/70 font-roboto-light">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarIcon /> {when}
-            </span>
+            {when && (
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarIcon /> {when}
+              </span>
+            )}
             {time && (
               <span className="inline-flex items-center gap-1.5">
                 <ClockIcon /> {time}

@@ -37,23 +37,39 @@ test('only the standalone announcement uses website chrome; platform and booking
   for (const path of ['/events/', '/events/quiz-session-2026-12-12/', '/events/analog-by-beycan-001/register/', '/events/manage/preview/analog-by-beycan-001/', '/garments/']) assert.equal(isEventAnnouncementPath(path), false);
 });
 
-test('announcement lists the approved price and date without presenting booking as open', () => {
+test('announcement lists the approved price without a date without presenting booking as open', () => {
   const result = buildEventListing(withEventAnnouncements([]), [], new Date('2026-11-27T00:00:00Z'));
   assert.equal(result.upcoming.length, 1);
   const card = result.upcoming[0];
   assert.equal(card.price, 420);
   assert.equal(card.badge, 'Coming soon');
-  assert.equal(card.start, Date.parse('2026-12-12T11:30:00Z'));
-  assert.equal(card.end, Date.parse('2026-12-12T14:30:00Z'));
+  assert.equal(card.start, null);
+  assert.equal(card.end, null);
+  assert.equal(card.when, undefined);
+  assert.equal(card.time, undefined);
+  assert.equal(buildEventListing(withEventAnnouncements([]), [], new Date('2027-01-01')).upcoming.length, 1);
   assert.equal(analogAnnouncement.registration.state, 'closed');
 });
 
 test('native event release supersedes the announcement listing without duplicates', () => {
-  const native = { ...analogAnnouncement, announcement: false, registration: { state: 'open' } };
+  const native = { ...analogAnnouncement, announcement: false, startsAt: '2026-12-19T11:30:00Z', endsAt: '2026-12-19T13:30:00Z', timezone: 'Asia/Bangkok', registration: { state: 'open' } };
   const other = { ...native, slug: 'another-session' };
   const events = withEventAnnouncements([other, native]);
   assert.equal(events.length, 2);
   assert.equal(events.find(event => event.slug === native.slug), native);
+});
+
+test('scheduled events stay ahead of the undated teaser and archive as before', () => {
+  const scheduled = { slug: 'quiz-session-2026-12-05', title: 'Quiz Session',
+    startsAt: '2026-12-05T09:20:00Z', endsAt: '2026-12-05T11:20:00Z',
+    timezone: 'Asia/Bangkok', registration: { state: 'open' } };
+  const entries = withEventAnnouncements([scheduled]);
+  const before = buildEventListing(entries, [], new Date('2026-12-05T00:00:00Z'));
+  assert.equal(before.upcoming[0].time, '16:20');
+  assert.equal(before.upcoming[1].badge, 'Coming soon');
+  const after = buildEventListing(entries, [], new Date('2026-12-06T00:00:00Z'));
+  assert.equal(after.past[0].title, 'Quiz Session');
+  assert.equal(after.upcoming[0].badge, 'Coming soon');
 });
 
 test('public announcement renders details, closed notice and artwork with no booking or payment controls', () => {
@@ -69,33 +85,20 @@ test('public announcement renders details, closed notice and artwork with no boo
   assert.match(html, /Hosted by/);
   assert.match(html, /instagram.com\/beycanmusic/);
   assert.match(html, /Get directions/);
-  assert.match(html, /Save the date/);
   assert.match(html, /Share event/);
-  assert.match(html, /Saving the date does not reserve a place/);
+  assert.doesNotMatch(html, /12 December|18:30|21:30|Save the date|calendar\.ics|calendar\.google|startDate|endDate/i);
+  assert.doesNotMatch(JSON.stringify(page.metadata), /12 December|18:30|21:30/i);
   assert.equal(page.metadata.alternates.canonical, '/events/analog-by-beycan-001/');
 });
 
 const tools = load('src/lib/eventAnnouncementTools.ts');
 
-test('save-the-date calendar keeps the Bangkok evening in UTC and cannot act as a ticket', async () => {
+test('old calendar URLs no longer serve the provisional date', async () => {
   const route = load('src/app/events/analog-by-beycan-001/calendar.ics/route.ts');
   const response = route.GET();
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /text\/calendar/);
-  assert.match(response.headers.get('content-disposition'), /attachment.*\.ics/);
-  assert.equal(response.headers.get('x-robots-tag'), 'noindex');
-  const ics = await response.text();
-  assert.match(ics, /DTSTART:20261212T113000Z\r\n/);
-  assert.match(ics, /DTEND:20261212T143000Z\r\n/);
-  assert.match(ics, /METHOD:PUBLISH\r\n/);
-  assert.match(ics, /STATUS:TENTATIVE\r\n/);
-  assert.match(ics, /Saving this date does not reserve a place/);
-  assert.doesNotMatch(ics, /ATTENDEE|RSVP|VALARM|METHOD:REQUEST|CONFIRMED/);
-  for (const line of ics.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, line);
-  const google = new URL(tools.analogGoogleCalendarUrl);
-  assert.equal(google.searchParams.get('dates'), '20261212T113000Z/20261212T143000Z');
-  assert.equal(google.searchParams.get('ctz'), 'Asia/Bangkok');
-  assert.match(google.searchParams.get('details'), /does not reserve a place/);
+  assert.equal(response.status, 410);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.doesNotMatch(await response.text(), /DTSTART|DTEND|BEGIN:VCALENDAR/);
 });
 
 test('sharing only offers the public announcement URL and never copies after cancellation', async () => {
@@ -104,6 +107,7 @@ test('sharing only offers the public announcement URL and never copies after can
   const result = await tools.shareAnalogEvent({ share: async value => { shared = value; }, clipboard: { writeText: async () => { copied = true; } } });
   assert.equal(result, 'shared');
   assert.equal(shared.url, 'https://www.grandmajazz.com/events/analog-by-beycan-001/');
+  assert.doesNotMatch(shared.text, /12 December|18:30|21:30/i);
   assert.equal(copied, false);
   assert.equal(await tools.shareAnalogEvent({ share: async () => { throw { name: 'AbortError' }; }, clipboard: { writeText: async () => { copied = true; } } }), 'cancelled');
   assert.equal(copied, false);
