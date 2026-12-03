@@ -189,7 +189,13 @@ export default function Register() {
             )}
 
             {!event.familyRequired && nameField}
-            <Field label="Email" required hint={event.familyRequired ? "Use the email on your Family brick." : event.emailAvailable ? "Your ticket is sent here" : "Your ticket opens in your browser after booking"} error={fieldErrors.email}>
+            <Field label="Email" required hint={event.familyRequired ? (
+              <>
+                <span className="text-white/75">Your chosen Family name goes on your brick. Your email stays private.</span>{" "}
+                We use it for your Family membership and bookings. Family news is optional.{" "}
+                <a href="/privacy/" target="_blank" rel="noopener noreferrer" className="text-white/75 underline underline-offset-2">Privacy details</a>
+              </>
+            ) : event.emailAvailable ? "Your ticket is sent here" : "Your ticket opens in your browser after booking"} error={fieldErrors.email}>
               {(id, describedBy) => (
                 <TextInput id={id} type="email" inputMode="email" aria-describedby={describedBy} aria-invalid={!!fieldErrors.email}
                   autoComplete="email" value={email} disabled={mutation.isPending || joinMutation.isPending}
