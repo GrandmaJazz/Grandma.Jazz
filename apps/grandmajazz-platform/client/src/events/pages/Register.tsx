@@ -113,12 +113,31 @@ export default function Register() {
   const submitError = mutation.error instanceof ApiError ? mutation.error : null;
   const duplicateEmail = submitError?.code === "duplicate_email";
   const familyRequired = submitError?.code === "family_required";
+  const nameField = (
+    <Field label="Full name" required error={fieldErrors.fullName}>
+      {(id, describedBy) => (
+        <TextInput id={id} aria-describedby={describedBy} aria-invalid={!!fieldErrors.fullName}
+          autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+      )}
+    </Field>
+  );
 
   return (
     <EventsLayout>
       <MicroLabel>{fmtDateTime(event.startsAt, event.timezone)}</MicroLabel>
       <h1 className="gj-display mt-2 mb-2 text-4xl md:text-5xl">{event.title}</h1>
-      <p className="mb-8 text-sm font-light text-[#e3dcd4]/70">{event.familyRequired ? "Reserve with the email you use for the Family. New here? You can join on this form." : "Reserve your place."}</p>
+      {event.familyRequired ? (
+        <section aria-labelledby="family-booking-welcome" className="my-6 max-w-2xl rounded-[20px] border border-[#B49B73]/40 bg-black px-5 py-5 text-sm leading-relaxed text-[#e3dcd4]/85 sm:px-6">
+          <h2 id="family-booking-welcome" className="gj-display mb-2 text-2xl text-white">Oh hey, are you part of the Family yet?</h2>
+          <p>All our events are for Family members. When you reserve, your seat goes under your own Family name.</p>
+          {open && (
+            <>
+              <p className="mt-3">Joining is free. You get your own brick on the Family Wall and can book quiz nights and other Family gatherings.</p>
+              <p className="mt-3">Already in? Use the email you joined with. New here? Start with your email below. You can choose your Family name right here before you reserve.</p>
+            </>
+          )}
+        </section>
+      ) : <p className="mb-8 text-sm font-light text-[#e3dcd4]/70">Reserve your place.</p>}
 
       {!open ? (
         <StateBanner kind="info">
@@ -146,7 +165,7 @@ export default function Register() {
             )}
             {familyRequired && (
               <StateBanner kind="info">
-                <p className="mb-3">Every seat belongs to a Family member. Already joined? Use your Family email below. Otherwise, create your Family name here and we’ll continue your reservation.</p>
+                <p className="mb-3">Let’s make you a Family name. Choose a title and a nickname for your brick, then reserve your seat.</p>
                 <Field label="Family title" required>{(id) => <select id={id} className="w-full rounded border border-[#B49B73]/60 bg-black p-3 text-white" value={familyTitle} onChange={e=>setFamilyTitle(e.target.value)}><option value="">Choose title</option>{TITLES.map(title=><option key={title}>{title}</option>)}</select>}</Field>
                 <Field label="Family name" required>{(id) => <TextInput id={id} value={familyName} onChange={e=>setFamilyName(e.target.value)} maxLength={12}/>}</Field>
                 <CheckboxRow checked={familyMarketing} onChange={setFamilyMarketing}>Keep me in the loop with Grandma Jazz emails (optional)</CheckboxRow>
@@ -169,12 +188,7 @@ export default function Register() {
               </StateBanner>
             )}
 
-            <Field label="Full name" required error={fieldErrors.fullName}>
-              {(id, describedBy) => (
-                <TextInput id={id} aria-describedby={describedBy} aria-invalid={!!fieldErrors.fullName}
-                  autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-              )}
-            </Field>
+            {!event.familyRequired && nameField}
             <Field label="Email" required hint={event.familyRequired ? "Use the email on your Family brick." : event.emailAvailable ? "Your ticket is sent here" : "Your ticket opens in your browser after booking"} error={fieldErrors.email}>
               {(id, describedBy) => (
                 <TextInput id={id} type="email" inputMode="email" aria-describedby={describedBy} aria-invalid={!!fieldErrors.email}
@@ -199,6 +213,7 @@ export default function Register() {
                     maxLength={16} value={familyCode} onChange={e=>setFamilyCode(e.target.value)}/>}
                 </Field>}
             </div>}
+            {event.familyRequired && nameField}
             <Field label="Phone" required error={fieldErrors.phone}>
               {(id, describedBy) => (
                 <TextInput id={id} type="tel" inputMode="tel" aria-describedby={describedBy} aria-invalid={!!fieldErrors.phone}

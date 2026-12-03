@@ -107,6 +107,12 @@ export default function EventDetail() {
           </div>
         )}
 
+        {!preview && !cancelled && event.familyRequired && (
+          <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#e3dcd4]/85">
+            Seats are reserved for Family members. New here? You can join for free when you go to book and get your own brick on the Family Wall.
+          </p>
+        )}
+
         <div className="mt-6 flex flex-wrap gap-3" role="group" aria-label="Event actions">
           {!preview && (reg.state === "open" || reg.state === "limited") ? (
             <BrickLinkButton href={`/events/${event.slug}/register`}>
