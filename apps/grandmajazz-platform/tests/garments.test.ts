@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canTransition, curlPoint, paperFold, boundFold, mobilePaperFold, foldPoint, cornerPeel, solveFoldGrip, shouldCompleteGesture, mapLogicalToSheet, shouldCompleteTurn, pickupAmount } from "../client/src/garments/curl";
+import { canTransition, curlPoint, paperFold, boundFold, mobilePaperFold, foldPoint, cornerPeel, CORNER_PEEL_PEAK, solveFoldGrip, shouldCompleteGesture, mapLogicalToSheet, shouldCompleteTurn, pickupAmount } from "../client/src/garments/curl";
 import { getLogicalPages, getPhysicalSheets, getSpread, parseManifest, readingPosition } from "../client/src/garments/issues";
 import { fixtureIssue } from "../client/src/garments/fixtures";
 import { loadImage } from "../client/src/garments/textures";
@@ -232,13 +232,27 @@ describe("rigid fold geometry", () => {
 });
 
 describe("corner invitation peel", () => {
-  it("keeps the body flat and the small corner in bounds throughout the prompt", () => {
-    for (const p of [0,.02,.06,.12]) {
-      const fold=cornerPeel(1,1.4,p);
-      for(const x of [0,.2,.5]) for(const y of [-.3,0,.5]) expect(foldPoint(x,y,fold)).toMatchObject({x,y,z:0});
-      const tip=foldPoint(1,-.7,fold);
-      expect(tip.x).toBeCloseTo(1-p,8); expect(tip.y).toBeCloseTo(-.7+1.4*p*.5,8);
-      expect(tip.z).toBeGreaterThanOrEqual(0); expect(tip.z).toBeLessThanOrEqual(.05);
+  it("moves the crease inward and brings the corner nearly upright without moving the binding", () => {
+    for (const aspect of [1.29, 1.4, 1.6]) {
+      let previousHeight = 0;
+      for (const p of [0, .02, .06, CORNER_PEEL_PEAK]) {
+        const fold = boundFold(cornerPeel(1, aspect, p), aspect);
+        for (const x of [0, .2, .5]) for (const y of [-aspect / 2, 0, aspect / 2]) {
+          expect(foldPoint(x, y, fold)).toMatchObject({ x, y, z: 0 });
+        }
+        const tip = foldPoint(1, -aspect / 2, fold);
+        expect(tip.x).toBeLessThanOrEqual(1);
+        expect(tip.y).toBeGreaterThanOrEqual(-aspect / 2);
+        expect(tip.z).toBeGreaterThanOrEqual(previousHeight);
+        previousHeight = tip.z;
+        if (p === CORNER_PEEL_PEAK) {
+          const degrees = (fold.nx - fold.ny * aspect / 2 - fold.start) / fold.radius * 180 / Math.PI;
+          expect(degrees).toBeCloseTo(88.2, 5);
+          expect(tip.z).toBeGreaterThan(.15);
+          // A bottom-edge point beyond the old tiny crease now has visible lift.
+          expect(foldPoint(.82, -aspect / 2, fold).z).toBeGreaterThan(.04);
+        }
+      }
     }
   });
 });

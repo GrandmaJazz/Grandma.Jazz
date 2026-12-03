@@ -108,10 +108,17 @@ export function shouldCompleteGesture(distance: number, velocity: number, pageWi
   return distance >= pageWidth * .28 || (distance >= 18 && velocity >= .12);
 }
 
-// A small lower-corner peel uses the same rigid sheet geometry as a drag.
-export function cornerPeel(width: number, height: number, amount: number) {
-  const p = clamp01(amount);
-  return paperFold(width, -height / 2, width * (1 - p), -height / 2 + height * p * .5, width * .025);
+// Idle invitation only: bring the crease farther inward, with a soft roll
+// that stops just short of upright. The driven gesture is independent.
+export const CORNER_PEEL_PEAK = .12;
+export function cornerPeel(width: number, height: number, amount: number): PaperFold {
+  const lift = clamp01(amount / CORNER_PEEL_PEAK);
+  const heading = Math.PI * .21;
+  const nx = Math.cos(heading), ny = -Math.sin(heading);
+  const reach = width * .28;
+  const peakAngle = Math.PI * .49;
+  const cornerProjection = width * nx - height * ny / 2;
+  return { nx, ny, start: cornerProjection - reach * lift, radius: reach / peakAngle };
 }
 
 // Ease the initial pickup into the finger, then retain direct two-axis control.

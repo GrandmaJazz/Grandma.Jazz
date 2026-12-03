@@ -4,7 +4,7 @@ import { paperForIssue } from "./brandPaper";
 import { fitReaderShadow } from "./readerShadow";
 import * as THREE from "three";
 import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
-import { clamp01, curlPoint, cornerPeel, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
+import { clamp01, curlPoint, cornerPeel, CORNER_PEEL_PEAK, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
 import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePickupAmount } from "./readerLayout";
@@ -340,7 +340,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       if (!hintEligible || !active || mode !== "reading" || drag || busyPage || animation) return;
       const next = archiveTurn(logical, archive.pages.length, true, "forward");
       if (!next) return;
-      // The tiny cue can use decoded previews; only a real turn needs full detail.
+      // The invitation peel can use decoded previews; only a real turn needs full detail.
       // Keep eligibility after a slow load: buffer/paper completion will re-arm it.
       if (!reverseAt(logical) || next.required.some(index => !textures?.get(index))) { if (++hintRetries < 20) queueHint(180); return; }
       next.required.forEach(index => { const texture = textures?.get(index); if (texture) renderer.initTexture?.(texture); });
@@ -356,7 +356,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   function onHintVisible() {
     if (!hintVisible || hintAcknowledged) return;
     hintAcknowledged = true;
-    const lift = () => { hintMotion = { start: performance.now(), from: 0, to: .12, duration: 620 }; draw(); };
+    const lift = () => { hintMotion = { start: performance.now(), from: 0, to: CORNER_PEEL_PEAK, duration: 620 }; draw(); };
     const rest = () => { hintMotion = { start: performance.now(), from: progress, to: 0, duration: 480 }; draw(); };
     lift(); hintAfter(900, rest); hintAfter(1800, lift); hintAfter(2700, rest);
     hintAfter(3220, () => clearHint());
