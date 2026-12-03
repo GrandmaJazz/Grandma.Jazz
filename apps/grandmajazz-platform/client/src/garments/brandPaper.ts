@@ -27,6 +27,6 @@ export function paperForIssue(issueNumber: string) {
 export function withBrandPaper(issue: GarmentsIssue): GarmentsIssue {
   if (issue.isDevelopmentFixture) return issue;
   const paper = paperForIssue(issue.issueNumber);
-  if (!paper.closingImage) return issue;
+  if (!("closingImage" in paper)) return issue;
   return { ...issue, backCover: { ...issue.backCover, image: paper.closingImage, thumbnail: paper.closingImage, alt: `${paper.closing} With love, Grandma Jazz. Garments embossed monogram.`, text: paper.closing } };
 }
