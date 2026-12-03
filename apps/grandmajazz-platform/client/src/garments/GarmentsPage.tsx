@@ -3,6 +3,7 @@ import { ReaderBackdrop } from "./ReaderBackdrop";
 import type { ShelfBackdrop } from "./readerFlight";
 import { withBrandPaper } from "./brandPaper";
 import { editionSaleStatus } from "./editionSaleStatus";
+import { GarmentsPickupDetails, garmentsPickup } from "../../../../../shared/site/GarmentsPickup";
 import { ReaderPaperFace } from "./ReaderPaperFace";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -138,6 +139,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
       {immersive && <ReaderBackdrop snapshot={backdrop} returning={status.mode === "returning"} />}
       {immersive && issue && <div className="garments-reader-top">
         {!fallback && <EditionStatus edition={issue} />}
+        <PickupDisclosure edition={issue} key={issue.slug} />
         <FitSizingDisclosure inReader />
         {control("Close magazine", <X />, () => fallback ? closeFallback() : scene.current?.command("close"), ["closing", "returning"].includes(status.mode))}
         <span className="garments-sr-only" aria-live="polite">Issue {issue.issueNumber}, {status.pageType === "cover" ? "cover" : `page ${status.page}`}</span>
@@ -219,12 +221,34 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     </div>
   );
 }
+function PickupDisclosure({ edition }: { edition: GarmentsIssue }) {
+  const pickup = garmentsPickup(edition);
+  if (!pickup) return null;
+  return <details className="garments-pickup-disclosure" onKeyDown={event => {
+    if (event.key !== "Escape" || !event.currentTarget.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector("summary")?.focus();
+  }} onToggle={event => {
+    if (event.currentTarget.open) event.currentTarget.parentElement?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(detail => {
+      if (detail !== event.currentTarget) detail.open = false;
+    });
+  }}>
+    <summary className="gj-cta gj-cta--compact" aria-label={`${pickup.price}, pickup details for Edition ${edition.issueNumber}`}>{pickup.price}</summary>
+    <div className="garments-pickup-panel"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
+  </details>;
+}
 function FitSizingDisclosure({ inReader = false }: { inReader?: boolean }) {
   return <details className={`garments-fit-sizing${inReader ? " garments-fit-sizing-reader" : ""}`} onKeyDown={event => {
     if (event.key !== "Escape" || !event.currentTarget.open) return;
     event.stopPropagation();
     event.currentTarget.open = false;
     event.currentTarget.querySelector("summary")?.focus();
+  }} onToggle={event => {
+    if (!inReader || !event.currentTarget.open) return;
+    const pickup = event.currentTarget.parentElement?.querySelector<HTMLDetailsElement>(".garments-pickup-disclosure");
+    if (pickup) pickup.open = false;
   }}>
     <summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control">Fit &amp; sizing</summary>
     <FitSizingNote className="garments-fit-panel" />

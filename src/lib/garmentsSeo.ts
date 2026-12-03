@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { SITE_URL } from './structuredData';
 
 export interface GarmentsEdition {
+  id?: string;
   slug: string;
   title: string;
   issueNumber: string;
