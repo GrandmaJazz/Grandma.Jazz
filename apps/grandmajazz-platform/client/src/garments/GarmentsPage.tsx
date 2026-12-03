@@ -5,7 +5,7 @@ import { withBrandPaper } from "./brandPaper";
 import { editionSaleStatus } from "./editionSaleStatus";
 import { GarmentsPickupDetails, garmentsPickup } from "../../../../../shared/site/GarmentsPickup";
 import { ReaderPaperFace } from "./ReaderPaperFace";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, BookOpen, RotateCcw, X } from "lucide-react";
 import { shelfRails, shelfReadingOrder, shelfDriftDirection } from "./navigation";
@@ -138,8 +138,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     <div ref={root} data-header-ready={headerReady} data-intro-ready={introReady} data-entrance-complete={entranceComplete} className={`garments-page garments-newsstand${logoLoaded ? " garments-logo-loaded" : ""}${immersive ? " garments-immersive" : ""}${chrome.visible ? "" : " garments-tools-hidden"}`} onAnimationEnd={event => { if (event.animationName === "garments-shelf-reveal" && (event.target as HTMLElement).matches(".garments-canvas-host, .garments-under-shelves")) setEntranceComplete(true); }} onFocusCapture={e => { if ((e.target as HTMLElement).closest(".garments-reader-tools, .garments-reader-top")) chrome.show(); }}>
       {immersive && <ReaderBackdrop snapshot={backdrop} returning={status.mode === "returning"} />}
       {immersive && issue && <div className="garments-reader-top">
-        {!fallback && <EditionStatus edition={issue} />}
-        <PickupDisclosure edition={issue} key={issue.slug} />
+        <PickupDisclosure edition={issue} key={issue.slug} showStaticStatus={!fallback} />
         <FitSizingDisclosure inReader />
         {control("Close magazine", <X />, () => fallback ? closeFallback() : scene.current?.command("close"), ["closing", "returning"].includes(status.mode))}
         <span className="garments-sr-only" aria-live="polite">Issue {issue.issueNumber}, {status.pageType === "cover" ? "cover" : `page ${status.page}`}</span>
@@ -221,23 +220,41 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     </div>
   );
 }
-function PickupDisclosure({ edition }: { edition: GarmentsIssue }) {
+function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssue; showStaticStatus: boolean }) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
   const pickup = garmentsPickup(edition);
-  if (!pickup) return null;
-  return <details className="garments-pickup-disclosure" onKeyDown={event => {
-    if (event.key !== "Escape" || !event.currentTarget.open) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.open = false;
-    event.currentTarget.querySelector("summary")?.focus();
-  }} onToggle={event => {
-    if (event.currentTarget.open) event.currentTarget.parentElement?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(detail => {
-      if (detail !== event.currentTarget) detail.open = false;
-    });
-  }}>
-    <summary className="gj-cta gj-cta--compact" aria-label={`${pickup.price}, pickup details for Edition ${edition.issueNumber}`}>{pickup.price}</summary>
-    <div className="garments-pickup-panel"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
-  </details>;
+  if (!pickup) return showStaticStatus ? <EditionStatus edition={edition} /> : null;
+  return <>
+    <button type="button" className="garments-edition-status garments-pickup-status" data-sale-status="not-sold"
+      title="See pickup details" aria-expanded={expanded} aria-controls={panelId}
+      onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        if (details.current) details.current.open = !details.current.open;
+      }} onKeyDown={event => {
+        if (event.key !== "Escape" || !details.current?.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        details.current.open = false;
+      }}>Looking for a home</button>
+    <details ref={details} className="garments-pickup-disclosure" onKeyDown={event => {
+      if (event.key !== "Escape" || !event.currentTarget.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector("summary")?.focus();
+    }} onToggle={event => {
+      setExpanded(event.currentTarget.open);
+      if (event.currentTarget.open) event.currentTarget.parentElement?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(detail => {
+        if (detail !== event.currentTarget) detail.open = false;
+      });
+    }}>
+      <summary className="gj-cta gj-cta--compact" aria-label={`${pickup.price}, pickup details for Edition ${edition.issueNumber}`} aria-controls={panelId}>{pickup.price}</summary>
+      <div id={panelId} className="garments-pickup-panel"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
+    </details>
+  </>;
 }
 function FitSizingDisclosure({ inReader = false }: { inReader?: boolean }) {
   return <details className={`garments-fit-sizing${inReader ? " garments-fit-sizing-reader" : ""}`} onKeyDown={event => {
