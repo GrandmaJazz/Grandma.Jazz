@@ -7,6 +7,20 @@ import { readFileSync } from "node:fs";
 import { paperForIssue, withBrandPaper } from "../client/src/garments/brandPaper";
 
 describe("published brand paper", () => {
+  it("uses neutral paper and preserves the published closing for editions without custom paper", () => {
+    const issue = { ...fixtureIssue, issueNumber: "013", isDevelopmentFixture: false, backCover: {
+      id: "published-back", title: "Blank page", alt: "Intentionally blank page", blank: true as const, blankColor: "paper" as const,
+    } };
+    const neutral = paperForIssue(issue.issueNumber);
+    expect(neutral.key).toBe("neutral");
+    expect(neutral.reverseImage).toBe("/garments/paper/natural-paper-v2.webp");
+    expect(neutral.reverseImage).not.toBe(paperForIssue("012").reverseImage);
+    expect(readFileSync(new URL(`../client/public${neutral.reverseImage}`, import.meta.url)).length).toBeGreaterThan(1024);
+    expect(withBrandPaper(issue)).toBe(issue);
+    const authored = { ...issue, backCover: { id: "authored-back", title: "Back cover", alt: "Original back cover", image: "/original.webp" } };
+    expect(withBrandPaper(authored).backCover).toBe(authored.backCover);
+  });
+
   it("preserves each edition's original artwork and gives only its closing paper the G mark", () => {
     for (let number = 1; number <= 12; number++) {
       const issueNumber = String(number).padStart(3, "0");

@@ -18,12 +18,15 @@ const snippets: Record<string, { reverse: string; closing: string }> = {
 
 export function paperForIssue(issueNumber: string) {
   const number = String(Number(issueNumber)).padStart(3, "0");
-  const key = snippets[number] ? number : "012";
-  return { key, reverseImage: `/garments/paper/reverse-${key}-v3.webp`, closingImage: `/garments/paper/closing-${key}-v3.webp`, ...snippets[key] };
+  const copy = snippets[number];
+  // An edition without custom paper must not borrow another edition’s words.
+  if (!copy) return { key: "neutral", reverseImage: "/garments/paper/natural-paper-v2.webp", reverse: "Textured beige paper" };
+  return { key: number, reverseImage: `/garments/paper/reverse-${number}-v3.webp`, closingImage: `/garments/paper/closing-${number}-v3.webp`, ...copy };
 }
 
 export function withBrandPaper(issue: GarmentsIssue): GarmentsIssue {
   if (issue.isDevelopmentFixture) return issue;
   const paper = paperForIssue(issue.issueNumber);
+  if (!paper.closingImage) return issue;
   return { ...issue, backCover: { ...issue.backCover, image: paper.closingImage, thumbnail: paper.closingImage, alt: `${paper.closing} With love, Grandma Jazz. Garments embossed monogram.`, text: paper.closing } };
 }
