@@ -1,3 +1,4 @@
+import { GRANDMA_JAZZ_BADGE_PNG } from "../../../../shared/site/brandBadge";
 import fs from "node:fs";
 import path from "node:path";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
@@ -66,15 +67,17 @@ export async function mountEventsModule(app: Express): Promise<void> {
 
   app.use(`${base}/api`, api);
 
-  // brand logo PNGs (same artwork as the wallet pass) — the true Galvji font
-  // only exists server-side, so both the web header and emails use these
+  // Preserve legacy public image URLs without ever serving the retired lighter badge.
   const LOGO_FILES: Record<string, string> = {
-    "logo.png": "logo@2x.png", // email header (rendered @2x, displayed 160x50)
-    "logo-web.png": "logo-web.png", // site header (rendered @2x, displayed 190x65)
     "wallet-grandma-jazz.png": "logo-google.png", // public 1280x400 wide mark for Google Wallet
     "wallet-grandma-jazz-square.png": "logo-google-square.png", // Google-required square logo
   };
   app.get(`${base}/assets/:name`, (req, res) => {
+    if (req.params.name === "logo.png" || req.params.name === "logo-web.png") {
+      res.set("Cache-Control", "public, max-age=300");
+      res.redirect(302, eventsConfig.publicUrl + GRANDMA_JAZZ_BADGE_PNG);
+      return;
+    }
     const mapped = LOGO_FILES[req.params.name];
     const file = mapped && path.resolve(process.cwd(), "server/events/wallet/apple-assets", mapped);
     if (!file || !fs.existsSync(file)) { res.status(404).send("Not found"); return; }

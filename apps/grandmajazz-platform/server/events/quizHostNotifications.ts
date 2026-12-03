@@ -1,3 +1,4 @@
+import { GRANDMA_JAZZ_BADGE_PNG } from "../../../../shared/site/brandBadge";
 import type { PoolClient } from 'pg';
 import { pool } from '../db';
 import { familyTileUrl } from '../familyEmailIdentity';
@@ -39,7 +40,7 @@ export function renderQuizHostEmail(quiz: Quiz, guests: Guest[], members: Family
   const note = roster ? `Confirmed bookings as of ${snapshot} Bangkok time. Later signups arrive as separate notifications; cancellations after this snapshot appear in the live host list.` : `Current confirmed attendee list as of ${snapshot} Bangkok time.`;
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body bgcolor="#000000" style="margin:0;background:#000;color:#fff;font-family:Arial,sans-serif;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#000000"><tr><td align="center" style="padding:28px 12px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;">
-    <tr><td align="center" style="padding:12px;"><img src="${escapeHtml(eventsConfig.publicUrl)}/events/assets/logo.png" width="184" alt="Grandma Jazz" style="display:block;width:184px;height:auto;" /></td></tr>
+    <tr><td align="center" style="padding:12px;"><img src="${escapeHtml(eventsConfig.publicUrl + GRANDMA_JAZZ_BADGE_PNG)}" width="184" alt="Grandma Jazz" style="display:block;width:184px;height:auto;" /></td></tr>
     <tr><td align="center" style="padding:16px;"><h1 style="font-size:24px;font-weight:400;margin:0 0 16px;">${heading}</h1><p style="color:#B49B73;margin:0 0 12px;">${escapeHtml(quiz.title)} · ${escapeHtml(when)}</p><p style="font-size:20px;margin:0;">${count}</p><p>${escapeHtml(remaining)}</p>${changedName ? `<p>Changed attendee: ${escapeHtml(changedName)}</p>` : ''}</td></tr>
     ${body || '<tr><td align="center" style="padding:20px;color:#B49B73;">No confirmed bookings yet.</td></tr>'}
     <tr><td align="center" style="padding:24px 16px;"><p style="color:#B49B73;font-size:13px;line-height:1.7;">${note}</p><a href="${escapeHtml(eventsConfig.publicUrl)}/events/manage/events/${escapeHtml(quiz.id)}/attendees" style="display:inline-block;background:#000;color:#B49B73;border:1.5px solid #777;border-radius:7.5px;padding:12px 20px;letter-spacing:2px;text-decoration:none;font-size:13px;">Open live host list</a></td></tr>

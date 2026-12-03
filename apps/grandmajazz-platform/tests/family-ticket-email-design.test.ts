@@ -1,3 +1,4 @@
+import { GRANDMA_JAZZ_BADGE_PNG } from "../../../shared/site/brandBadge";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../server/db", () => ({ db: {} }));
@@ -23,7 +24,8 @@ describe("Family reservation ticket visual", () => {
     expect(html).not.toMatch(/<img[^>]*border:(?!0)/);
     expect(html.match(/border:1px solid #ffffff/g)).toHaveLength(1); // rounded ticket CTA only
     expect(html).toContain('border-radius:9px');
-    expect(html).toContain(eventsConfig.publicUrl + '/events/assets/logo.png');
+    expect(html).toContain(eventsConfig.publicUrl + GRANDMA_JAZZ_BADGE_PNG);
+    expect(html).not.toContain("/events/assets/logo.png");
     expect(html).toContain('https://example.invalid/api/brick.png?title=Cousin&amp;name=Fixture');
     expect(html).toContain('alt="Cousin Fixture &amp; Co."');
     expect(html).not.toContain('you’re on the list');

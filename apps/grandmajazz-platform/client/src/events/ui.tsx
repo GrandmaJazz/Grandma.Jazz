@@ -1,18 +1,17 @@
+import { GRANDMA_JAZZ_BADGE_WEBP, GRANDMA_JAZZ_SITE_ORIGIN } from "../../../../../shared/site/brandBadge";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, forwardRef, useId } from "react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
-import { apiUrl } from "@/lib/api";
 import { PublicSiteHeader, PublicSiteFooter } from "@/components/PublicSiteChrome";
 
 /** Public event pages use the .com palette while organizer screens retain their own layout. */
 
-// Rendered PNG (server-side, real Galvji TTF) — the same artwork as the
-// wallet pass, so the logo is pixel-identical on web, email and passes.
+// The same approved badge used by the main site and current event emails.
 export function BrickLogo({ className }: { className?: string }) {
   return (
     <a href="/events/" className={cn("inline-block", className)} aria-label="Grandma Jazz events home">
       <img
-        src={apiUrl("events/assets/logo-web.png")}
+        src={GRANDMA_JAZZ_SITE_ORIGIN + GRANDMA_JAZZ_BADGE_WEBP}
         width={200}
         height={65}
         alt="Grandma Jazz"

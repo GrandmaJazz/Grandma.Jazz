@@ -1,3 +1,4 @@
+import { GRANDMA_JAZZ_BADGE_WEBP, GRANDMA_JAZZ_SITE_ORIGIN } from "../../../../../shared/site/brandBadge";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Plus, LogOut, Archive, Trash2, RotateCcw, EyeOff, Pencil, Users, X } from "lucide-react";
@@ -45,7 +46,7 @@ export default function GarmentsManage() {
     {!setup && !token && <button className="garments-text-control" type="button" disabled={busy || !email} onClick={() => run(async () => { const result = await api("auth/forgot", "POST", { email }); setMessage(result.message); })}>Reset password</button>}
   </form>;
   return <div className="garments-page">
-    <header className="garments-header"><a href="https://www.grandmajazz.com/" className="garments-logo"><img src="/garments/brand/grandma-jazz.webp" alt="Grandma Jazz" width="164" height="72" /></a><Link className="garments-text-control" href="/garments" onClick={e => { if (selected && !window.confirm("Leave the editor? Any unsaved changes will be lost.")) e.preventDefault(); }}><ArrowLeft /> Newsstand</Link></header>
+    <header className="garments-header"><a href="https://www.grandmajazz.com/" className="garments-logo"><img src={GRANDMA_JAZZ_SITE_ORIGIN + GRANDMA_JAZZ_BADGE_WEBP} alt="Grandma Jazz" width="164" height="72" /></a><Link className="garments-text-control" href="/garments" onClick={e => { if (selected && !window.confirm("Leave the editor? Any unsaved changes will be lost.")) e.preventDefault(); }}><ArrowLeft /> Newsstand</Link></header>
     <main className="garments-main garments-manager">
       <div className="garments-title-row"><div><p className="garments-kicker">Editorial archive</p><h1>{selected ? selected.document.title : "Garments editions"}</h1></div>{staff && !selected && <div className="garments-upload-actions">{staff.role === "owner" && <button className="garments-control" title="Staff" aria-label="Staff" onClick={() => run(async () => setTeam(await api("auth/staff")))}><Users /></button>}<button className="garments-control" title="Sign out" aria-label="Sign out" onClick={() => run(async () => { await api("auth/logout", "POST"); setTeam(null); await session(); })}><LogOut /></button></div>}</div>
       {error && <p className="garments-upload-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}

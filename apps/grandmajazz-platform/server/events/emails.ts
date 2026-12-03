@@ -1,3 +1,4 @@
+import { GRANDMA_JAZZ_BADGE_PNG } from "../../../../shared/site/brandBadge";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import {
@@ -55,7 +56,7 @@ function brandShell(title: string, bodyRows: string): string {
                 <table role="presentation" cellspacing="0" cellpadding="0" bgcolor="#000000" style="background:#000000; background-color:#000000;">
                   <tr>
                     <td class="gj-logo-inner" align="center" bgcolor="#000000" style="background:#000000; background-color:#000000;">
-                      <img src="${eventsConfig.publicUrl}/events/assets/logo.png" width="138" height="45" alt="Grandma Jazz"
+                      <img src="${escapeHtml(eventsConfig.publicUrl + GRANDMA_JAZZ_BADGE_PNG)}" width="138" height="45" alt="Grandma Jazz"
                         style="display:block; width:138px; height:45px; border:0; outline:none;" />
                     </td>
                   </tr>
@@ -179,7 +180,7 @@ export function renderFamilyTicketEmail(data: {
     <tr><td align="center" style="padding:22px 18px 18px;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:440px;">
         <tr><td align="center" style="padding:0 0 14px;">
-          <img src="${eventsConfig.publicUrl}/events/assets/logo.png" alt="Grandma Jazz" width="138" height="45"
+          <img src="${escapeHtml(eventsConfig.publicUrl + GRANDMA_JAZZ_BADGE_PNG)}" alt="Grandma Jazz" width="138" height="45"
             style="display:block;width:138px;height:45px;border:0;outline:none;color:#ffffff;" />
         </td></tr>
         <tr><td align="center" style="padding:0 0 12px;">

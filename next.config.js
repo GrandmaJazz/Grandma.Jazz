@@ -43,6 +43,9 @@ const nextConfig = {
         { source: '/instagram/:path*', destination: `${origin}/instagram/:path*` },
         // Apply shared chrome styles to the independent event/Garments bundle.
         { source: '/assets/:asset([^/]+[.]css)', destination: '/api/platform-styles/:asset' },
+        // Old email and organizer URLs must also use the heavier wordmark.
+        { source: '/events/assets/logo.png', destination: '/images/Grandma-Jazz-Logo-Heavier.png' },
+        { source: '/events/assets/logo-web.png', destination: '/images/Grandma-Jazz-Logo-Heavier.png' },
         { source: '/events/assets/:path*', destination: `${origin}/events/assets/:path*` },
         // Event hero and gallery files live on the platform, not the Next.js event catch-all.
         { source: '/events/uploads/:path*', destination: `${origin}/events/uploads/:path*` },
