@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { events, registrations, tickets, venues } from "@shared/events-schema";
+import { businesses, events, registrations, tickets, venues } from "@shared/events-schema";
 import { rateLimit } from "../security";
 import { registerAttendee } from "../registrationService";
 import { enqueueTicketResend } from "../emails";
 import { eventsConfig } from "../config";
 import { createHash } from "node:crypto";
 import { FERRY_SLUG, ferryAuthorized } from "../ferryBooking";
+import { familyReservationsEnabled, sendFamilyReservationCode, validReservationEmail, validateFamilyReservationCode } from "../familyReservationProof";
 
 /**
  * Public (unauthenticated) API: event listing/detail, registration, resend.
@@ -59,7 +60,28 @@ export function publicRouter(): Router {
       }
       const counts = await confirmedCounts([row.event.id]);
       res.set("Cache-Control", "public, max-age=30");
-      res.json({ event: publicEventDetail(row.event, row.venue, counts.get(row.event.id) ?? 0) });
+      res.json({ event: publicEventDetail(row.event, row.venue, counts.get(row.event.id) ?? 0, await requiresFamily(row.event.businessId)) });
+    } catch (err) { next(err); }
+  });
+
+  r.post("/events/:slug/family-code", rateLimit("family-code", 4, 1 / 40), async (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      if (req.params.slug === FERRY_SLUG || !familyReservationsEnabled()) { res.status(404).json({error: "Event not found"}); return; }
+      const [event] = await db.select().from(events)
+        .where(and(eq(events.slug, req.params.slug), eq(events.status, "published"))).limit(1);
+      if (!event || !await requiresFamily(event.businessId)) { res.status(404).json({error: "Event not found"}); return; }
+      const counts = await confirmedCounts([event.id]);
+      const state = registrationState(event, counts.get(event.id) ?? 0).state;
+      if (state !== "open" && state !== "limited") { res.status(409).json({error:"Reservations are not open."}); return; }
+      const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const formKey = sanitizeIdempotencyKey(req.body?.idempotencyKey);
+      if (!validReservationEmail(email) || !formKey || String(req.body?.website || "").trim()) {
+        res.status(400).json({error:"Enter a valid email for this reservation."}); return;
+      }
+      const result = await sendFamilyReservationCode({eventId:event.id, email, formKey});
+      if (result === "limited") { res.status(429).json({error:"Please wait a minute before asking for another code."}); return; }
+      res.status(202).json({ok:true});
     } catch (err) { next(err); }
   });
 
@@ -77,8 +99,13 @@ export function publicRouter(): Router {
         res.status(400).json({ error: "Registration could not be processed" });
         return;
       }
+      const email = String(req.body?.email || "").trim().toLowerCase();
+      const formKey = sanitizeIdempotencyKey(req.body?.idempotencyKey);
+      const proof = typeof req.body?.familyCode === "string" ? req.body.familyCode.slice(0, 24) : "";
+      const familyEmailVerified = Boolean(formKey && validateFamilyReservationCode(event.id, email, formKey, proof));
       const result = await registerAttendee({
         eventId: event.id,
+        familyEmailVerified,
         fullName: String(req.body?.fullName || ""),
         email: String(req.body?.email || ""),
         phone: String(req.body?.phone || ""),
@@ -86,7 +113,7 @@ export function publicRouter(): Router {
         ageConfirmed: Boolean(req.body?.ageConfirmed),
         termsAccepted: Boolean(req.body?.termsAccepted),
         marketingConsent: Boolean(req.body?.marketingConsent),
-        idempotencyKey: sanitizeIdempotencyKey(req.body?.idempotencyKey),
+        idempotencyKey: formKey,
         source: "public",
       });
       if (!result.ok) {
@@ -131,7 +158,7 @@ export function publicRouter(): Router {
       const generic = { ok: true, message: "If a registration exists for that email, the ticket has been resent." };
       const email = String(req.body?.email || "").trim().toLowerCase();
       if (!email || req.params.slug === FERRY_SLUG) { res.json(generic); return; }
-      const [event] = await db.select({ id: events.id }).from(events)
+      const [event] = await db.select({ id: events.id, businessId: events.businessId }).from(events)
         .where(eq(events.slug, req.params.slug)).limit(1);
       if (event) {
         const [reg] = await db.select({ id: registrations.id }).from(registrations)
@@ -140,7 +167,7 @@ export function publicRouter(): Router {
             eq(registrations.emailNormalized, email),
             eq(registrations.status, "confirmed"),
           )).limit(1);
-        if (reg) await enqueueTicketResend(reg.id);
+        if (reg) await enqueueTicketResend(reg.id, await requiresFamily(event.businessId));
       }
       res.json(generic);
     } catch (err) { next(err); }
@@ -251,7 +278,14 @@ function publicEventSummary(event: typeof events.$inferSelect, venue: typeof ven
   };
 }
 
-function publicEventDetail(event: typeof events.$inferSelect, venue: typeof venues.$inferSelect | null, confirmed: number) {
+async function requiresFamily(businessId: string) {
+  if (!familyReservationsEnabled()) return false;
+  const [business] = await db.select({id: businesses.id}).from(businesses)
+    .where(and(eq(businesses.id,businessId), eq(businesses.slug,"grandma-jazz"))).limit(1);
+  return Boolean(business);
+}
+
+function publicEventDetail(event: typeof events.$inferSelect, venue: typeof venues.$inferSelect | null, confirmed: number, familyRequired = false) {
   const reg = registrationState(event, confirmed);
   return {
     slug: event.slug,
@@ -274,7 +308,8 @@ function publicEventDetail(event: typeof events.$inferSelect, venue: typeof venu
     venue: publicVenue(venue),
     status: event.status,
     canonicalUrl: `${eventsConfig.publicUrl}/events/${event.slug}`,
-    emailAvailable: eventsConfig.emailMode === "resend",
+    familyRequired,
+    emailAvailable: familyRequired || eventsConfig.emailMode === "resend",
     registration: {
       state: reg.state,
       remaining: event.showRemainingCapacity ? reg.remaining : null,

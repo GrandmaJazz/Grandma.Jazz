@@ -31,6 +31,7 @@ export interface PublicEventDetail {
   status: string;
   canonicalUrl: string;
   emailAvailable: boolean;
+  familyRequired?: boolean;
   registration: { state: string; remaining: number | null };
 }
 

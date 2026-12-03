@@ -12,6 +12,8 @@ import { appleWalletAvailable, generateApplePass, type WalletTicketData } from "
 import { createGoogleSaveUrl, googleWalletAvailable } from "../wallet/google";
 import { familyIdentityForEmail } from "../familyIdentity";
 import { enqueueTicketResend } from "../emails";
+import { familyReservationsEnabled } from "../familyReservationProof";
+import { FERRY_SLUG } from "../ferryBooking";
 
 /**
  * Secure public ticket access: /events/api/v1/t/{token}/...
@@ -96,7 +98,7 @@ export function ticketRouter(): Router {
           icsUrl: `${eventsConfig.base}/api/v1/t/${req.params.token}/calendar.ics`,
           googleUrl: googleCalendarUrl(event, venue),
         },
-        emailAvailable: eventsConfig.emailMode === "resend",
+        emailAvailable: eventsConfig.emailMode === "resend" || (familyReservationsEnabled() && Boolean(reg.familyMemberId) && event.slug !== FERRY_SLUG),
         wallet: {
           apple: appleWalletAvailable() && ticket.status === "valid",
           google: googleWalletAvailable() && ticket.status === "valid",
@@ -125,7 +127,7 @@ export function ticketRouter(): Router {
       const bundle = await loadByToken(req.params.token);
       // generic response either way
       if (bundle && bundle.reg.status === "confirmed") {
-        await enqueueTicketResend(bundle.reg.id);
+        await enqueueTicketResend(bundle.reg.id, Boolean(bundle.reg.familyMemberId) && bundle.event.slug !== FERRY_SLUG);
       }
       noStore(res);
       res.json({ ok: true, message: "If this ticket is active, it has been emailed again." });

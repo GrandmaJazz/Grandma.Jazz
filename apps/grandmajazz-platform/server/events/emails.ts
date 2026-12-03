@@ -8,6 +8,10 @@ import { eventsConfig } from "./config";
 import { escapeHtml } from "./content";
 import { ticketToken } from "./security";
 import { formatEventDateTime } from "./time";
+import { FAMILY_CONFIRM_PREFIX, familyReservationsEnabled } from "./familyReservationProof";
+import type { EventFamilyIdentity } from "@shared/events-familyIdentity";
+import { familyIdentityForEmail } from "./familyIdentity";
+import { FERRY_SLUG } from "./ferryBooking";
 
 /**
  * Branded transactional emails for the events module.
@@ -152,6 +156,11 @@ async function enqueue(row: {
     .onConflictDoNothing({ target: emailOutbox.dedupeKey });
 }
 
+function familyTile(identity?: EventFamilyIdentity | null) {
+  if (!identity) return "";
+  return `<tr><td align="center" style="padding:0 20px 15px"><img width="240" src="${escapeHtml(identity.tileUrl)}" alt="${escapeHtml(identity.displayName)}" style="width:240px;max-width:100%;height:auto;border:1px solid #ffffff"></td></tr>`;
+}
+
 async function loadTicketBundle(registrationId: string) {
   const [row] = await db
     .select({ reg: registrations, ticket: tickets, event: events })
@@ -196,9 +205,30 @@ export async function enqueueRegistrationConfirmation(registrationId: string): P
   });
 }
 
-export async function enqueueTicketResend(registrationId: string): Promise<void> {
+/** Atomically queue the custom Family ticket with its reservation. */
+export async function enqueueFamilyReservationTicket(client: import("pg").PoolClient, data: {
+  businessId: string; eventId: string; registrationId: string; email: string;
+  ticketId: string; reference: string; eventTitle: string; startsAt: Date; timezone: string;
+  identity: EventFamilyIdentity;
+}) {
+  const link = `${eventsConfig.publicUrl}/events/t/${ticketToken(data.ticketId)}`;
+  const when = formatEventDateTime(data.startsAt, data.timezone);
+  const plain = `${data.identity.displayName}, your place at ${data.eventTitle} is reserved.\n${when} (${data.timezone})\nTicket ${data.reference}\n${link}`;
+  const rows = familyTile(data.identity) + detailTile(`
+    <p style="${P_STYLE}">${escapeHtml(data.identity.displayName)}, you’re on the list.</p>
+    <p style="${P_STYLE}"><strong>${escapeHtml(data.eventTitle)}</strong><br>${escapeHtml(when)}<br>Ticket ${escapeHtml(data.reference)}</p>
+  `) + buttonRow(link, "View your ticket");
+  await client.query(`INSERT INTO ev_email_outbox (business_id,event_id,registration_id,template,recipient,subject,html,text_body,dedupe_key)
+    VALUES ($1,$2,$3,'registration_confirmation',$4,$5,$6,$7,$8) ON CONFLICT (dedupe_key) DO NOTHING`,
+  [data.businessId,data.eventId,data.registrationId,data.email,`Your ticket — ${data.eventTitle}`,
+    brandShell("Your place is reserved", rows),plain,FAMILY_CONFIRM_PREFIX + data.registrationId]);
+}
+
+export async function enqueueTicketResend(registrationId: string, family = false): Promise<void> {
   const bundle = await loadTicketBundle(registrationId);
   if (!bundle || bundle.reg.status !== "confirmed" || bundle.ticket.status !== "valid") return;
+  const scoped = family && familyReservationsEnabled() && bundle.event.slug !== FERRY_SLUG;
+  const identity = scoped ? await familyIdentityForEmail(bundle.reg.email) : null;
   const data: TicketEmailData = {
     event: bundle.event,
     venue: bundle.venue,
@@ -211,14 +241,14 @@ export async function enqueueTicketResend(registrationId: string): Promise<void>
     template: "ticket_resend",
     recipient: bundle.reg.email,
     subject: `Your ticket — ${bundle.event.title}`,
-    html: brandShell("Your ticket", rows),
+    html: brandShell("Your ticket", familyTile(identity) + rows),
     textBody: text,
     businessId: bundle.reg.businessId,
     eventId: bundle.event.id,
     registrationId,
     ticketId: bundle.ticket.id,
     // at most one resend per registration per hour (dedupe window)
-    dedupeKey: `resend:${registrationId}:${new Date().toISOString().slice(0, 13)}`,
+    dedupeKey: `${scoped ? FAMILY_CONFIRM_PREFIX : ""}resend:${registrationId}:${new Date().toISOString().slice(0, 13)}`,
   });
 }
 

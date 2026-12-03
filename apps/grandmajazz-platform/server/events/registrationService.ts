@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "../db";
 import { generateTicketReference, normalizeEmail, normalizePhone, ticketToken, ticketTokenHash } from "./security";
-import { enqueueRegistrationConfirmation } from "./emails";
+import { enqueueRegistrationConfirmation, enqueueFamilyReservationTicket } from "./emails";
 import { enqueueQuizHostSignup } from "./quizHostNotifications";
 import type { PoolClient } from "pg";
-import { indexFamilyIdentities } from "./familyIdentity";
+import { indexFamilyIdentities, selectFamilyRecordForEmail } from "./familyIdentity";
 import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, FERRY_CONFIRM_PREFIX, ferryAuthorized, ferryEmailMode, ferryIdentityMatches, enqueueFerryGuest } from "./ferryBooking";
 import { quizHostConfig } from "./quizHostNotifications";
+import { familyReservationsEnabled, validReservationEmail } from "./familyReservationProof";
 
 export type RegistrationInput = {
   eventId: string;
@@ -24,11 +25,13 @@ export type RegistrationInput = {
   overrideWindow?: boolean;
   /** Server-to-server only; never accepted from the public form. */
   privateFerryKey?: string;
+  /** Set only by the verified public route, never copied from the request. */
+  familyEmailVerified?: boolean;
 };
 
 export type RegistrationResult =
   | { ok: true; registrationId: string; ticketId: string; ticketReference: string; ticketToken: string; duplicate: boolean }
-  | { ok: false; code: "event_not_open" | "window_closed" | "window_not_open" | "full" | "duplicate_email" | "invalid"; message: string };
+  | { ok: false; code: "event_not_open" | "window_closed" | "window_not_open" | "full" | "duplicate_email" | "family_required" | "verification_required" | "invalid"; message: string };
 
 /**
  * Concurrency-safe registration. The event row is locked FOR UPDATE for the
@@ -51,8 +54,9 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     await client.query("BEGIN");
 
     const { rows: [event] } = await client.query(
-      `SELECT id, business_id, status, capacity, min_age, slug,
-              registration_opens_at, registration_closes_at, starts_at
+      `SELECT id, business_id, status, capacity, min_age, slug, title, timezone,
+              registration_opens_at, registration_closes_at, starts_at,
+              (SELECT slug FROM ev_businesses WHERE id=ev_events.business_id) AS business_slug
          FROM ev_events WHERE id = $1 FOR UPDATE`,
       [input.eventId],
     );
@@ -89,9 +93,14 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       const {rows:[cancelled]}=await client.query("SELECT id FROM ev_registrations WHERE event_id=$1 AND email_normalized=$2 AND status='cancelled' LIMIT 1",[event.id,emailNorm]);
       if(cancelled) {await client.query("ROLLBACK");return {ok:false,code:"invalid",message:"Please contact AC to reconcile your previous reservation."};}
     }
+    const enforceFamily = !ferry && event?.business_slug === "grandma-jazz" && familyReservationsEnabled();
+    if (enforceFamily && input.source === "public" && input.familyEmailVerified !== true) {
+      await client.query("ROLLBACK");
+      return { ok: false, code: "verification_required", message: "Enter the code sent to your email to reserve." };
+    }
     // Private retries are resolved only against valid confirmed seats above.
     if (!ferry && input.idempotencyKey) {
-      const existing = await findByIdempotency(client, input.eventId, input.idempotencyKey);
+      const existing = await findByIdempotency(client, input.eventId, input.idempotencyKey, emailNorm);
       if (existing) { await client.query("COMMIT"); return existing; }
     }
     if (!event || (!ferry && event.status !== "published")) {
@@ -118,6 +127,23 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       return { ok: false, code: "invalid", message: `You must confirm you are ${event.min_age} or older` };
     }
 
+    let familyMemberId: string | null = null;
+    if (enforceFamily) {
+      const { rows } = await client.query(`SELECT f.id,f.title,f.name,f.email,f.created_at AS "createdAt"
+        FROM family_members f LEFT JOIN family_member_moderation m ON m.member_id=f.id WHERE m.member_id IS NULL`);
+      const family = selectFamilyRecordForEmail(emailNorm, rows);
+      if (!family) {
+        await client.query("ROLLBACK");
+        return { ok: false, code: "family_required", message: "Every attendee needs their own Family name. Please join the Family or use your existing Family email." };
+      }
+      familyMemberId = family.id;
+      if (!validReservationEmail(emailNorm)) {
+        await client.query("ROLLBACK");
+        return {ok:false,code:"invalid",message:"Use a valid Family email address."};
+      }
+      familyIdentity = family;
+    }
+
     if (event.capacity != null) {
       const { rows: [{ count }] } = await client.query(
         `SELECT count(*)::int AS count FROM ev_registrations WHERE event_id = $1 AND status = 'confirmed'`,
@@ -135,20 +161,20 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
         `INSERT INTO ev_registrations
            (business_id, event_id, full_name, email, email_normalized, phone, phone_normalized,
             notes, terms_accepted_at, age_confirmed_at, marketing_consent, source, status,
-            idempotency_key, created_by_user_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,$11,'confirmed',$12,$13)
+            idempotency_key, created_by_user_id, family_member_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,$11,'confirmed',$12,$13,$14)
          RETURNING id`,
         [
           event.business_id, input.eventId, familyIdentity?.displayName || input.fullName.trim(), input.email.trim(), emailNorm,
           input.phone.trim(), phoneNorm, input.notes?.trim() || null,
           input.ageConfirmed ? new Date() : null, ferry ? false : (input.marketingConsent ?? false),
-          input.source, input.idempotencyKey || null, input.createdByUserId || null,
+          input.source, input.idempotencyKey || null, input.createdByUserId || null, familyMemberId,
         ],
       );
       registrationId = reg.id;
     } catch (err: any) {
       await client.query("ROLLBACK");
-      if (err?.code === "23505" && String(err?.constraint || "").includes("confirmed_email")) {
+      if (err?.code === "23505" && /confirmed_(email|family)/.test(String(err?.constraint || ""))) {
         return {
           ok: false, code: "duplicate_email",
           message: "This email address is already registered for this event. Use the ticket link saved after booking, or contact Grandma Jazz.",
@@ -158,8 +184,9 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
         // Raced against our own retry: re-read inside a fresh transaction.
         const client2 = await pool.connect();
         try {
-          const existing = await findByIdempotency(client2, input.eventId, input.idempotencyKey!);
+          const existing = await findByIdempotency(client2, input.eventId, input.idempotencyKey!, emailNorm);
           if (existing) return existing;
+          return { ok: false, code: "invalid", message: "This reservation attempt has already been used. Please start again." };
         } finally {
           client2.release();
         }
@@ -193,11 +220,14 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     }
     await enqueueQuizHostSignup(client, registrationId);
     if (ferry && familyIdentity) await enqueueFerryGuest(client,{businessId:event.business_id,eventId:event.id,registrationId,email:emailNorm,identity:familyIdentity,reference});
+    if (enforceFamily && familyIdentity) await enqueueFamilyReservationTicket(client,{
+      businessId:event.business_id, eventId:event.id, registrationId, email:emailNorm,
+      ticketId, reference, eventTitle:event.title, startsAt:event.starts_at, timezone:event.timezone, identity:familyIdentity,
+    });
     await client.query("COMMIT");
 
-    // Quiz guests receive their pass/calendar choices in the browser. The
-    // owner's host alerts are separate; never queue guest quiz confirmations.
-    if (!ferry && !/^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug || '')) {
+    // Preserve the previous guest-notification behavior while the rollout is off.
+    if (!enforceFamily && !ferry && !/^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug || '')) {
       enqueueRegistrationConfirmation(registrationId).catch((err) =>
         console.error("[events] failed to enqueue confirmation email:", err),
       );
@@ -223,13 +253,14 @@ async function findByIdempotency(
   client: PoolClient,
   eventId: string,
   key: string,
+  email: string,
 ): Promise<Extract<RegistrationResult, { ok: true }> | null> {
   const { rows: [row] } = await client.query(
     `SELECT r.id AS registration_id, t.id AS ticket_id, t.reference
        FROM ev_registrations r
        JOIN ev_tickets t ON t.registration_id = r.id
-      WHERE r.event_id = $1 AND r.idempotency_key = $2`,
-    [eventId, key],
+      WHERE r.event_id = $1 AND r.idempotency_key = $2 AND r.email_normalized = $3`,
+    [eventId, key, email],
   );
   if (!row) return null;
   return {
@@ -289,7 +320,8 @@ export async function restoreRegistration(opts: {
   try {
     await client.query("BEGIN");
     const { rows: [reg] } = await client.query(
-      `SELECT r.id, r.event_id, e.capacity, e.status AS event_status
+      `SELECT r.id, r.event_id, r.email_normalized, e.capacity, e.status AS event_status, e.slug AS event_slug,
+              (SELECT slug FROM ev_businesses WHERE id=e.business_id) AS business_slug
          FROM ev_registrations r JOIN ev_events e ON e.id = r.event_id
         WHERE r.id = $1 AND r.business_id = $2 AND r.status = 'cancelled'
         FOR UPDATE OF e`,
@@ -303,6 +335,17 @@ export async function restoreRegistration(opts: {
       await client.query("ROLLBACK");
       return { ok: false, reason: "Registrations cannot be restored for this event" };
     }
+    let familyMemberId: string | null = null;
+    if (reg.event_slug !== FERRY_SLUG && reg.business_slug === "grandma-jazz" && familyReservationsEnabled()) {
+      const { rows } = await client.query(`SELECT f.id,f.title,f.name,f.email,f.created_at AS "createdAt"
+        FROM family_members f LEFT JOIN family_member_moderation m ON m.member_id=f.id WHERE m.member_id IS NULL`);
+      const family = selectFamilyRecordForEmail(reg.email_normalized, rows);
+      if (!family) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "The attendee must have an active Family name before restoring their reservation" };
+      }
+      familyMemberId = family.id;
+    }
     if (reg.capacity != null) {
       const { rows: [{ count }] } = await client.query(
         `SELECT count(*)::int AS count FROM ev_registrations WHERE event_id = $1 AND status = 'confirmed'`,
@@ -314,8 +357,8 @@ export async function restoreRegistration(opts: {
       }
     }
     await client.query(
-      `UPDATE ev_registrations SET status = 'confirmed', cancelled_at = NULL, cancelled_reason = NULL, updated_at = now() WHERE id = $1`,
-      [opts.registrationId],
+      `UPDATE ev_registrations SET status = 'confirmed', cancelled_at = NULL, cancelled_reason = NULL, updated_at = now(), family_member_id = COALESCE($2, family_member_id) WHERE id = $1`,
+      [opts.registrationId, familyMemberId],
     );
     await client.query(
       `UPDATE ev_tickets SET status = 'valid', cancelled_at = NULL, updated_at = now() WHERE registration_id = $1`,
