@@ -78,8 +78,12 @@ describe("reader runtime scheduling without a browser", () => {
     const single = initialWidth < 900;
     try {
       await drain(); flush(); await drain();
+      const openingOffsets = host.dataset.railOffsets;
       host.dispatchEvent(Object.assign(new Event("animationend"), { animationName: "garments-shelf-reveal" }));
+      expect(host.dataset.entrance).toBe("ready");
+      expect(host.dataset.shelfBusy).toBe("false");
       flush(); flush();
+      expect(host.dataset.railOffsets).toBe(openingOffsets);
       const before = JSON.parse(host.dataset.railOffsets);
       reader.driftRows(18);
       const after = JSON.parse(host.dataset.railOffsets);

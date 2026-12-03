@@ -77,8 +77,6 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   let railMoving = false;
   let shelfPress: { x: number; y: number; row: number; book?: Book; pose?: THREE.Vector3; moved: boolean; pointerId: number; from: number; lastX: number; lastTime: number; velocity: number } | null = null;
   const railCoasts: ({ from: number; velocity: number; start: number } | null)[] = [null, null];
-  let shelfIntro: { start: number } | null = null;
-  let introPlayed = false;
   let rackAspect = 0, rackVerticalScale = .84, slotWidth = 1.24;
   const paperTextures = new Map<string, THREE.Texture>();
   const paperLoads = new Map<string, Promise<THREE.Texture>>();
@@ -476,14 +474,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     return Math.max(0, Math.min(railLayout.rows - 1, Math.round(((railLayout.rows - 1) * .89 - point.y / rackVerticalScale) / 1.78)));
   }
   function stopRailMotion() {
-    shelfIntro = null; railCoasts.fill(null); railMoving = false; host.dataset.shelfBusy = "false";
-  }
-  function startShelfIntro() {
-    if (introPlayed || disposed || mode !== "browsing" || shelfPress) return;
-    introPlayed = true;
-    if (!railLayout.lanes.some((_, row) => rowLimit(row) > 0)) return;
-    shelfIntro = { start: performance.now() }; railMoving = true; startMotion();
-    setShelfOffset(1, Math.min(.22, rowLimit(1))); positionRails(); draw();
+    railCoasts.fill(null); railMoving = false; host.dataset.shelfBusy = "false";
   }
   function revealShelf() {
     if (entranceStarted || disposed) return;
@@ -508,24 +499,16 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   function finishEntrance(event: Event) {
     if (event.target !== host || (event as AnimationEvent).animationName !== "garments-shelf-reveal") return;
     host.dataset.entrance = "ready";
-    startShelfIntro();
   }
   function advanceRails(now: number) {
     if (mode !== "browsing" || !railMoving) return;
-    if (shelfIntro) {
-      const t = clamp01((now - shelfIntro.start) / 850);
-      setShelfOffset(0, .22 * Math.sin(Math.PI * t));
-      setShelfOffset(1, .22 * (1 + Math.cos(Math.PI * t)) / 2);
-      if (t === 1) { setShelfOffset(0, 0); setShelfOffset(1, 0); shelfIntro = null; railMoving = false; }
-    } else {
-      railCoasts.forEach((motion, row) => {
-        if (!motion) return;
-        const next = shelfLoopCoast(motion.from, motion.velocity, now - motion.start, railLayout.lanes[row].length);
-        setShelfOffset(row, next.offset);
-        if (next.done) railCoasts[row] = null;
-      });
-      railMoving = railCoasts.some(Boolean);
-    }
+    railCoasts.forEach((motion, row) => {
+      if (!motion) return;
+      const next = shelfLoopCoast(motion.from, motion.velocity, now - motion.start, railLayout.lanes[row].length);
+      setShelfOffset(row, next.offset);
+      if (next.done) railCoasts[row] = null;
+    });
+    railMoving = railCoasts.some(Boolean);
     positionRails(); preloadRails();
     if (!railMoving) { retainCovers(); status(); }
   }
@@ -1069,7 +1052,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     if (drag?.released) return;
     if (mode === "browsing") {
       if (shelfPress) return;
-      introPlayed = true; stopRailMotion();
+      stopRailMotion();
       const point = worldPoint(event);
       const hit = ray.intersectObjects(shelfHits, false)[0];
       const book = (hit?.object.userData.book as Book | undefined);
@@ -1323,7 +1306,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     const row = shelfRow(worldPoint(event));
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
     if (!delta || !rowLimit(row)) return;
-    event.preventDefault(); introPlayed = true; stopRailMotion(); animation = null;
+    event.preventDefault(); stopRailMotion(); animation = null;
     const pixels = delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientWidth : 1);
     setShelfOffset(row, (railOffsets[row] || 0) + pixels / shelfSlotPixels()); positionRails(); preloadRails();
   }
