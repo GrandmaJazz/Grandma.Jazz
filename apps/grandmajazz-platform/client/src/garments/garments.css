@@ -213,6 +213,13 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
   height: max(80px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower)));
   min-height: 0; max-height: none; margin: 0; transform-origin: 0 0; will-change: transform;
 }
+/* Keep the status and close button in a black band outside the artwork.
+   Symmetric space keeps the canvas centered even on short phone screens. */
+.garments-immersive:has(.garments-reader-top > .garments-edition-status) .garments-stage {
+  --garments-status-gutter: 64px;
+  top: calc(var(--reader-top) + var(--reader-upper) + var(--garments-status-gutter));
+  height: max(80px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - 2 * var(--garments-status-gutter)));
+}
 .garments-reader-top {
   position: fixed; z-index: 83; top: calc(var(--reader-top, 0px) + env(safe-area-inset-top, 0px) + 12px);
   left: calc(env(safe-area-inset-left, 0px) + 16px); right: calc(env(safe-area-inset-right, 0px) + 16px);
