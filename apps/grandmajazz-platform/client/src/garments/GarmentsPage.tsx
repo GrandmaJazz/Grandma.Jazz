@@ -2,6 +2,7 @@ import { useShelfAutoScroll } from "./useShelfAutoScroll";
 import { ReaderBackdrop } from "./ReaderBackdrop";
 import type { ShelfBackdrop } from "./readerFlight";
 import { withBrandPaper } from "./brandPaper";
+import { editionSaleStatus } from "./editionSaleStatus";
 import { ReaderPaperFace } from "./ReaderPaperFace";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -136,6 +137,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     <div ref={root} data-header-ready={headerReady} data-intro-ready={introReady} data-entrance-complete={entranceComplete} className={`garments-page garments-newsstand${logoLoaded ? " garments-logo-loaded" : ""}${immersive ? " garments-immersive" : ""}${chrome.visible ? "" : " garments-tools-hidden"}`} onAnimationEnd={event => { if (event.animationName === "garments-shelf-reveal" && (event.target as HTMLElement).matches(".garments-canvas-host, .garments-under-shelves")) setEntranceComplete(true); }} onFocusCapture={e => { if ((e.target as HTMLElement).closest(".garments-reader-tools, .garments-reader-top")) chrome.show(); }}>
       {immersive && <ReaderBackdrop snapshot={backdrop} returning={status.mode === "returning"} />}
       {immersive && issue && <div className="garments-reader-top">
+        {!fallback && <EditionStatus edition={issue} />}
         {control("Close magazine", <X />, () => fallback ? closeFallback() : scene.current?.command("close"), ["closing", "returning"].includes(status.mode))}
         <span className="garments-sr-only" aria-live="polite">Issue {issue.issueNumber}, {status.pageType === "cover" ? "cover" : `page ${status.page}`}</span>
       </div>}
@@ -200,7 +202,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
                 {fallback && !immersive && <div className="garments-controls garments-reader-tools"><button className="gj-cta gj-cta--compact garments-text-control" onClick={() => { setFallbackReason(""); setStatus(browsing); setReaderArrived(false); setFallback(false); }}><RotateCcw /> 3D reader</button></div>}
                 {!fallback && <div className="garments-issue-list" aria-label="Issues">
                   {issues.map(i => <button key={i.slug} data-issue={i.slug} className="garments-issue-link" onFocus={() => scene.current?.focus(i.slug)} onBlur={() => scene.current?.focus(null)} onClick={() => select(i.slug)} disabled={!!status.slug || busy}>
-                    <span>{i.isDevelopmentFixture ? "Development specimen" : `Issue ${i.issueNumber}`}</span><strong>{i.title}</strong>
+                    <span className="garments-edition-meta"><span>{i.isDevelopmentFixture ? "Development specimen" : `Issue ${i.issueNumber}`}</span><EditionStatus edition={i} /></span><strong>{i.title}</strong>
                     {i.publicationDate && <time dateTime={i.publicationDate}>{i.publicationDate}</time>}
                   </button>)}
                 </div>}
@@ -215,12 +217,20 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     </div>
   );
 }
+function EditionStatus({ edition }: { edition: GarmentsIssue }) {
+  const status = editionSaleStatus(edition);
+  if (!status) return null;
+  return <span className="garments-edition-status" data-sale-status={status}
+    title={status === "not-sold" ? "Ask GARMENTS to confirm availability" : undefined}>
+    {status === "sold" ? "Found a home" : "Looking for a home"}
+  </span>;
+}
 function AccessibleReader({ issue, issues, onSelect, onClose }: { issue?: GarmentsIssue; issues: GarmentsIssue[]; onSelect: (slug: string) => void; onClose: () => void }) {
   const content = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (issue) content.current?.querySelector<HTMLElement>(`[data-chapter="${issue.slug}"]`)?.scrollIntoView({ block: "start" });
   }, [issue?.slug]);
-  if (!issue) return <div className="garments-fallback-shelves">{shelfRails(issues, true).lanes.map((lane, row) => <div key={row} className="garments-fallback-list" aria-label={`Shelf ${row + 1}`}>{lane.map(i => <button key={i.slug} className="garments-issue-link" onClick={() => onSelect(i.slug)}><img src={i.cover.thumbnail || i.cover.image} alt="" /><span>Issue {i.issueNumber}</span><strong>{i.title}</strong></button>)}</div>)}</div>;
+  if (!issue) return <div className="garments-fallback-shelves">{shelfRails(issues, true).lanes.map((lane, row) => <div key={row} className="garments-fallback-list" aria-label={`Shelf ${row + 1}`}>{lane.map(i => <button key={i.slug} className="garments-issue-link" onClick={() => onSelect(i.slug)}><img src={i.cover.thumbnail || i.cover.image} alt="" /><span className="garments-edition-meta"><span>Issue {i.issueNumber}</span><EditionStatus edition={i} /></span><strong>{i.title}</strong></button>)}</div>)}</div>;
   const rowIssues = shelfReadingOrder(issues, issue.slug);
   const archive = buildMasterArchive(rowIssues);
   return <article className="garments-fallback">
@@ -229,7 +239,7 @@ function AccessibleReader({ issue, issues, onSelect, onClose }: { issue?: Garmen
     <ol ref={content} id="garments-row-start">{archive.pages.map((p, i) => {
       const pageIssue = rowIssues.find(candidate => candidate.slug === p.issueSlug) || issue;
       return <li key={`${p.issueId}-${p.id}-${i}`} data-chapter={p.pageType === "cover" ? p.issueSlug : undefined}>
-      <h3>Issue {p.issueNumber} · {p.pageType === "cover" ? "Cover" : `${p.localPageIndex + 1} / ${p.localPageCount}`} · {p.title}</h3>
+      <h3>Issue {p.issueNumber} · {p.pageType === "cover" ? "Cover" : `${p.localPageIndex + 1} / ${p.localPageCount}`} · {p.title}{p.pageType === "cover" && <EditionStatus edition={pageIssue} />}</h3>
       <ReaderPaperFace page={p} issue={pageIssue} />
       {p.fixture?.photo && <img src={p.fixture.photo} alt={p.alt} loading="lazy" />}
       <p>{p.text || p.alt}</p>
