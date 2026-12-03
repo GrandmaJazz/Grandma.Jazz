@@ -132,7 +132,7 @@ export default function Register() {
           <p>All our events are for Family members. When you reserve, your seat goes under your own Family name.</p>
           {open && (
             <>
-              <p className="mt-3">Joining is free. You get your own brick on the Family Wall and can book quiz nights and other Family gatherings.</p>
+              <p className="mt-3">Joining is free. You get your own brick on the Family Wall, can book Family gatherings like quiz night, and get access to Family discounts in our online shop.</p>
               <p className="mt-3">Already in? Use the email you joined with. New here? Start with your email below. You can choose your Family name right here before you reserve.</p>
             </>
           )}
