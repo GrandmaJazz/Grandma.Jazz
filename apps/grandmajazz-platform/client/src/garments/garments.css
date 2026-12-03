@@ -75,7 +75,12 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
   padding: 2px 6px; border: 1px solid #625746; border-radius: 7.5px;
   background: #181614; color: #e6ded0; font: 400 10px/1.45 "Garments Mono", monospace;
 }
-.garments-edition-status[data-sale-status="sold"], .garments-issue-link .garments-edition-status[data-sale-status="sold"] { color: #d5bc93; border-color: #877052; }
+.garments-edition-status[data-sale-status="not-sold"], .garments-issue-link .garments-edition-status[data-sale-status="not-sold"] {
+  color: #bfe8c5; border-color: #5d9066; background: #14271b;
+}
+.garments-edition-status[data-sale-status="sold"], .garments-issue-link .garments-edition-status[data-sale-status="sold"] {
+  color: #ffc0b7; border-color: #a4645a; background: #321c1b;
+}
 .garments-reader-top > .garments-edition-status { margin-right: auto; }
 .garments-fallback h3 .garments-edition-status { margin-inline-start: 8px; vertical-align: 1px; }
 .garments-issue-link:disabled { opacity: .45; cursor: default; }
