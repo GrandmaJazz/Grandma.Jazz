@@ -36,8 +36,17 @@ export function paperForIssue(issueNumber: string) {
     closingImage: v4Paper[`./paper-v4/closing-${number}-v4.webp`] ?? `/garments/paper/closing-${number}-v3.webp`, ...copy };
 }
 
+const edition013Closing = "The clothes can look serious. You don’t have to.";
+
 export function withBrandPaper(issue: GarmentsIssue): GarmentsIssue {
   if (issue.isDevelopmentFixture) return issue;
+  // Complete the published 013 without replacing a closing later supplied
+  // through the editorial manifest, or touching its cover or inside pages.
+  if (issue.slug === "edition-141715bd" && issue.backCover.blank && !issue.backCover.image) {
+    const image = v4Paper["./paper-v4/closing-013-v4.webp"];
+    if (image) return { ...issue, backCover: { ...issue.backCover, title: "Closing page", blank: false,
+      image, thumbnail: image, alt: `${edition013Closing} With love, Grandma Jazz. Garments embossed monogram.`, text: edition013Closing } };
+  }
   const paper = paperForIssue(issue.issueNumber);
   if (!("closingImage" in paper)) return issue;
   return { ...issue, backCover: { ...issue.backCover, image: paper.closingImage, thumbnail: paper.closingImage, alt: `${paper.closing} With love, Grandma Jazz. Garments embossed monogram.`, text: paper.closing } };

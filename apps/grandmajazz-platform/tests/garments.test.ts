@@ -7,6 +7,21 @@ import { readFileSync } from "node:fs";
 import { paperForIssue, withBrandPaper } from "../client/src/garments/brandPaper";
 
 describe("published brand paper", () => {
+  it("finishes the real 013 with its own brown embossed closing without changing its artwork", () => {
+    const issue = { ...fixtureIssue, slug: "edition-141715bd", issueNumber: "013", isDevelopmentFixture: false, backCover: {
+      id: "published-back", title: "Blank page", alt: "Intentionally blank page", blank: true as const, blankColor: "paper" as const,
+    } };
+    const finished = withBrandPaper(issue);
+    expect(finished.cover).toBe(issue.cover);
+    expect(finished.pages).toBe(issue.pages);
+    expect(finished.backCover).toMatchObject({ id: "published-back", title: "Closing page", blank: false,
+      text: "The clothes can look serious. You don’t have to." });
+    expect(finished.backCover.image).toContain("closing-013-v4.webp");
+    expect(paperForIssue("013").reverseImage).toBe("/garments/paper/natural-paper-v2.webp");
+    const authored = { ...issue, backCover: { id: "authored", title: "Original", alt: "Original artwork", image: "/original.webp" } };
+    expect(withBrandPaper(authored)).toBe(authored);
+  });
+
   it("uses neutral paper and preserves the published closing for editions without custom paper", () => {
     const issue = { ...fixtureIssue, issueNumber: "013", isDevelopmentFixture: false, backCover: {
       id: "published-back", title: "Blank page", alt: "Intentionally blank page", blank: true as const, blankColor: "paper" as const,
