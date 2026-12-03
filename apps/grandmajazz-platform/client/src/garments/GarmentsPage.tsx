@@ -2,6 +2,7 @@ import { useShelfAutoScroll } from "./useShelfAutoScroll";
 import { ReaderBackdrop } from "./ReaderBackdrop";
 import type { ShelfBackdrop } from "./readerFlight";
 import { withBrandPaper } from "./brandPaper";
+import { ReaderPaperFace } from "./ReaderPaperFace";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, BookOpen, RotateCcw, X } from "lucide-react";
@@ -229,8 +230,7 @@ function AccessibleReader({ issue, issues, onSelect, onClose }: { issue?: Garmen
       const pageIssue = rowIssues.find(candidate => candidate.slug === p.issueSlug) || issue;
       return <li key={`${p.issueId}-${p.id}-${i}`} data-chapter={p.pageType === "cover" ? p.issueSlug : undefined}>
       <h3>Issue {p.issueNumber} · {p.pageType === "cover" ? "Cover" : `${p.localPageIndex + 1} / ${p.localPageCount}`} · {p.title}</h3>
-      {p.image && <img src={p.image} alt={p.alt} loading="lazy" onError={e => { e.currentTarget.alt = `Image unavailable. ${p.alt}`; }} />}
-      {p.blank && <div className={`garments-blank-page ${(p.blankColor || pageIssue.blankColor) === "black" ? "is-black" : ""}`} style={{ aspectRatio: `${pageIssue.width} / ${pageIssue.height}` }} aria-label={p.alt} />}
+      <ReaderPaperFace page={p} issue={pageIssue} />
       {p.fixture?.photo && <img src={p.fixture.photo} alt={p.alt} loading="lazy" />}
       <p>{p.text || p.alt}</p>
     </li>; })}</ol>

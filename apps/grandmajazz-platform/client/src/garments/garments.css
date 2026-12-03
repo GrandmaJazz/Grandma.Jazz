@@ -79,6 +79,14 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
 .garments-fallback li { min-width: 0; border-top: 1px solid #34332f; padding-top: 18px; }
 .garments-fallback h3 { font: 400 16px/1.5 "Garments Sans", sans-serif; margin: 0 0 12px; }
 .garments-fallback img { display: block; max-width: 100%; height: auto; }
+.garments-paper-face { position: relative; width: fit-content; max-width: 100%; isolation: isolate; }
+.garments-paper-face--blank { width: 100%; }
+.garments-paper-face > img { display: block; max-width: 100%; height: auto; }
+.garments-paper-face[data-paper-grain="on"]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: url("/garments/paper/natural-paper-v2.webp") center / 100% 100%;
+  mix-blend-mode: soft-light; opacity: var(--garments-grain-opacity, .15);
+}
 .garments-fallback p { color: #b7b4ac; margin-top: 16px; }
 .garments-footer { max-width: 1280px; margin: auto; padding: 18px 40px 28px; display: flex; justify-content: space-between; font: 400 11px/1.5 "Garments Mono", monospace; color: #b7b4ac; }
 @media (max-width: 700px) {
@@ -231,6 +239,7 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
 .garments-immersive .garments-fallback li { margin-bottom: 32px; }
 .garments-immersive .garments-fallback img, .garments-immersive .garments-draft-pages img,
 .garments-immersive .garments-blank-page { width: 100%; max-height: calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - 16px); object-fit: contain; }
+.garments-immersive .garments-paper-face > img { width: auto; max-width: 100%; }
 .garments-draft-preview.garments-immersive { width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; margin: 0; padding: 0; overflow: hidden; }
 .garments-draft-preview.garments-immersive .garments-reader-top { padding: 0; }
 .garments-page:not(.garments-immersive) .garments-stage:has(.garments-canvas-host) {

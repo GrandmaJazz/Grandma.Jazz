@@ -1,3 +1,4 @@
+import { paperForIssue } from "../client/src/garments/brandPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fixtureIssue } from "../client/src/garments/fixtures";
 const { failedPages, bufferFault } = vi.hoisted(() => ({ failedPages: new Set<number>(), bufferFault: { armed: false, reject: undefined as ((error: Error) => void) | undefined } }));
@@ -103,7 +104,7 @@ describe("reader runtime scheduling without a browser", () => {
           expect(host.dataset.page).toBe(String(expected));
           expect(host.dataset.slug).toBe(rowIssues[Math.floor(expected / 8)].slug);
           expect(rendered.pageFrames.at(-1)?.["garments-resting-artwork"]).toBe(expected);
-          if (expected === (single ? 7 : 6)) expect(paperRequests).toContain(`/garments/paper/reverse-${row === 0 ? "003" : "004"}-v3.webp`);
+          if (expected === (single ? 7 : 6)) expect(paperRequests).toContain(paperForIssue(row === 0 ? "003" : "004").reverseImage);
         }
         expect(retainedWindows.at(-1)?.keep).toContain(15);
         expect(retainedWindows.at(-1)?.keep).toContain(0);

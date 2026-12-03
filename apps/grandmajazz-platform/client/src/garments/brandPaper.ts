@@ -1,4 +1,15 @@
-import type { GarmentsIssue } from "./issues";
+import type { GarmentsIssue, GarmentsPageAsset } from "./issues";
+
+// Vite emits these into the asset directory the platform deployment publishes.
+const v4Paper = import.meta.glob<string>("./paper-v4/*.webp", { eager: true, import: "default", query: "?url" });
+const v4PaperURLs = new Set(Object.values(v4Paper));
+export const isBrandedPaperAsset = (url: string) => url.startsWith("/garments/paper/") || v4PaperURLs.has(url);
+
+export function readerPaperGrain(page: GarmentsPageAsset, issue: Pick<GarmentsIssue, "blankColor">, enabled = true) {
+  if (!enabled || page.fixture || (page.image ? isBrandedPaperAsset(page.image) : !page.blank)) return 0;
+  // Clear fibres against black stock without replacing its underlying color.
+  return !page.image && (page.blankColor || issue.blankColor) === "black" ? .32 : .15;
+}
 
 // Paper copy is taken from the approved Garments Canva master and public brand bio.
 const snippets: Record<string, { reverse: string; closing: string }> = {
@@ -21,7 +32,8 @@ export function paperForIssue(issueNumber: string) {
   const copy = snippets[number];
   // An edition without custom paper must not borrow another edition’s words.
   if (!copy) return { key: "neutral", reverseImage: "/garments/paper/natural-paper-v2.webp", reverse: "Textured beige paper" };
-  return { key: number, reverseImage: `/garments/paper/reverse-${number}-v3.webp`, closingImage: `/garments/paper/closing-${number}-v3.webp`, ...copy };
+  return { key: number, reverseImage: v4Paper[`./paper-v4/reverse-${number}-v4.webp`] ?? `/garments/paper/reverse-${number}-v3.webp`,
+    closingImage: v4Paper[`./paper-v4/closing-${number}-v4.webp`] ?? `/garments/paper/closing-${number}-v3.webp`, ...copy };
 }
 
 export function withBrandPaper(issue: GarmentsIssue): GarmentsIssue {

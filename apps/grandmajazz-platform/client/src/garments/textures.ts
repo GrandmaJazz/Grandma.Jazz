@@ -1,3 +1,4 @@
+import { readerPaperGrain } from './brandPaper';
 import { READER_PREVIEW_EDGE } from './readerMemory';
 import * as THREE from "three";
 import type { GarmentsIssue, GarmentsPageAsset } from "./issues";
@@ -31,9 +32,10 @@ function grainImage() {
 export async function pageTexture(page: GarmentsPageAsset, issue: GarmentsIssue, maxHeight: number, signal?: AbortSignal, imageLoader = loadImage, paper = true) {
   // Decode before allocating the canvas, and never invent extra pixels above
   // the source artwork's native detail (especially during a 4096px zoom).
+  const grainOpacity = readerPaperGrain(page, issue, paper);
   const [image, grain] = await Promise.all([
     page.image ? imageLoader(page.image, signal) : undefined,
-    paper && page.image && !page.fixture && !page.image.startsWith("/garments/paper/") ? grainImage() : undefined,
+    grainOpacity ? grainImage() : undefined,
   ]);
   const canvas = document.createElement("canvas");
   const nativeHeight = image ? Math.max(image.height, image.width * issue.height / issue.width) : Infinity;
@@ -79,7 +81,7 @@ export async function pageTexture(page: GarmentsPageAsset, issue: GarmentsIssue,
   }
   if (grain) {
     ctx.globalCompositeOperation = "soft-light";
-    ctx.globalAlpha = .15;
+    ctx.globalAlpha = grainOpacity;
     ctx.drawImage(grain, 0, 0, canvas.width, canvas.height);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   }
