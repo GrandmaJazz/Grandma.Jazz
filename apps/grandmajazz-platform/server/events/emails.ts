@@ -156,9 +156,53 @@ async function enqueue(row: {
     .onConflictDoNothing({ target: emailOutbox.dedupeKey });
 }
 
-function familyTile(identity?: EventFamilyIdentity | null) {
-  if (!identity) return "";
-  return `<tr><td align="center" style="padding:0 20px 15px"><img width="240" src="${escapeHtml(identity.tileUrl)}" alt="${escapeHtml(identity.displayName)}" style="width:240px;max-width:100%;height:auto;border:1px solid #ffffff"></td></tr>`;
+/** Compact Family-only ticket; the original logo and brick supply their own rounded outlines. */
+export function renderFamilyTicketEmail(data: {
+  heading: string; eventTitle: string; when: string; reference: string; ticketUrl: string;
+  identity?: Pick<EventFamilyIdentity, "tileUrl" | "displayName"> | null; attendeeName?: string;
+  where?: string; calendarUrl?: string; minAge?: number | null;
+}): string {
+  const brick = data.identity ? `<tr><td align="center" style="padding:0 0 16px;">
+    <img src="${escapeHtml(data.identity.tileUrl)}" alt="${escapeHtml(data.identity.displayName)}" width="224"
+      style="display:block;width:224px;max-width:100%;height:auto;border:0;outline:none;color:#ffffff;" />
+  </td></tr>` : "";
+  const fallbackName = !data.identity && data.attendeeName ? `<br>${escapeHtml(data.attendeeName)}` : "";
+  return `<!DOCTYPE html><html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+  <style>
+    :root { color-scheme:light dark; supported-color-schemes:light dark; }
+    @media (prefers-color-scheme:dark) { .gj-family-black { background:#000000 !important; color:#ffffff !important; } }
+  </style>
+</head><body class="gj-family-black" bgcolor="#000000" style="margin:0;padding:0;background:#000000;color:#ffffff;font-family:'Galvji',Arial,sans-serif;">
+  <table role="presentation" class="gj-family-black" width="100%" cellspacing="0" cellpadding="0" bgcolor="#000000" style="background:#000000;color:#ffffff;">
+    <tr><td align="center" style="padding:22px 18px 18px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:440px;">
+        <tr><td align="center" style="padding:0 0 14px;">
+          <img src="${eventsConfig.publicUrl}/events/assets/logo.png" alt="Grandma Jazz" width="138" height="45"
+            style="display:block;width:138px;height:45px;border:0;outline:none;color:#ffffff;" />
+        </td></tr>
+        <tr><td align="center" style="padding:0 0 12px;">
+          <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:400;line-height:1.28;letter-spacing:.055em;">${escapeHtml(data.heading)}</h1>
+        </td></tr>
+        ${brick}
+        <tr><td align="center" style="padding:0 0 14px;">
+          <p style="margin:0 0 4px;color:#ffffff;font-size:17px;line-height:1.4;"><strong>${escapeHtml(data.eventTitle)}</strong></p>
+          <p style="margin:0 0 4px;color:#eaeaea;font-size:14px;line-height:1.45;">${escapeHtml(data.when)}${data.where ? `<br>${escapeHtml(data.where)}` : ""}</p>
+          <p style="margin:0;color:#d4d4d4;font-size:13px;line-height:1.5;">Ticket ${escapeHtml(data.reference)}${fallbackName}</p>
+        </td></tr>
+        <tr><td align="center" style="padding:0 0 8px;">
+          <a href="${escapeHtml(data.ticketUrl)}" style="display:inline-block;border:1px solid #ffffff;border-radius:9px;background:#000000;color:#ffffff;text-decoration:none;padding:11px 19px;font-size:14px;line-height:1.45;">View your ticket</a>
+        </td></tr>
+        ${data.calendarUrl ? `<tr><td align="center" style="padding:0 0 5px;color:#d4d4d4;font-size:12px;line-height:1.6;">Your QR code is on the ticket page.<br>
+          <a href="${escapeHtml(data.calendarUrl)}" style="color:#d4d4d4;">Add to calendar</a>${data.minAge ? ` · ${data.minAge}+ event` : ""}</td></tr>` : ""}
+        <tr><td align="center" style="padding:8px 0 0;color:#b0b0b0;font-size:11px;line-height:1.45;">
+          Grandma Jazz · Phuket · <a href="${eventsConfig.publicUrl}/events" style="color:#b0b0b0;">grandmajazz.com/events</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
 }
 
 async function loadTicketBundle(registrationId: string) {
@@ -214,14 +258,14 @@ export async function enqueueFamilyReservationTicket(client: import("pg").PoolCl
   const link = `${eventsConfig.publicUrl}/events/t/${ticketToken(data.ticketId)}`;
   const when = formatEventDateTime(data.startsAt, data.timezone);
   const plain = `${data.identity.displayName}, your place at ${data.eventTitle} is reserved.\n${when} (${data.timezone})\nTicket ${data.reference}\n${link}`;
-  const rows = familyTile(data.identity) + detailTile(`
-    <p style="${P_STYLE}">${escapeHtml(data.identity.displayName)}, you’re on the list.</p>
-    <p style="${P_STYLE}"><strong>${escapeHtml(data.eventTitle)}</strong><br>${escapeHtml(when)}<br>Ticket ${escapeHtml(data.reference)}</p>
-  `) + buttonRow(link, "View your ticket");
+  const html = renderFamilyTicketEmail({
+    heading: "Your place is reserved", eventTitle: data.eventTitle, when, reference: data.reference,
+    ticketUrl: link, identity: data.identity,
+  });
   await client.query(`INSERT INTO ev_email_outbox (business_id,event_id,registration_id,template,recipient,subject,html,text_body,dedupe_key)
     VALUES ($1,$2,$3,'registration_confirmation',$4,$5,$6,$7,$8) ON CONFLICT (dedupe_key) DO NOTHING`,
   [data.businessId,data.eventId,data.registrationId,data.email,`Your ticket — ${data.eventTitle}`,
-    brandShell("Your place is reserved", rows),plain,FAMILY_CONFIRM_PREFIX + data.registrationId]);
+    html,plain,FAMILY_CONFIRM_PREFIX + data.registrationId]);
 }
 
 export async function enqueueTicketResend(registrationId: string, family = false): Promise<void> {
@@ -237,11 +281,19 @@ export async function enqueueTicketResend(registrationId: string, family = false
     token: ticketToken(bundle.ticket.id),
   };
   const { rows, text } = ticketEmailBody(data, `Hello ${bundle.reg.fullName}, here is your ticket again.`);
+  const link = `${eventsConfig.publicUrl}/events/t/${data.token}`;
+  const html = scoped ? renderFamilyTicketEmail({
+    heading: "Your ticket", eventTitle: data.event.title,
+    when: `${formatEventDateTime(data.event.startsAt, data.event.timezone)} (${data.event.timezone})`,
+    where: data.venue ? [data.venue.name, data.venue.addressLine1, data.venue.city].filter(Boolean).join(", ") : "",
+    reference: data.reference, ticketUrl: link, calendarUrl: `${link}/calendar.ics`,
+    minAge: data.event.minAge, identity, attendeeName: data.attendeeName,
+  }) : brandShell("Your ticket", rows);
   await enqueue({
     template: "ticket_resend",
     recipient: bundle.reg.email,
     subject: `Your ticket — ${bundle.event.title}`,
-    html: brandShell("Your ticket", familyTile(identity) + rows),
+    html,
     textBody: text,
     businessId: bundle.reg.businessId,
     eventId: bundle.event.id,
