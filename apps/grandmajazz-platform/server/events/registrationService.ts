@@ -27,6 +27,8 @@ export type RegistrationInput = {
   privateFerryKey?: string;
   /** Set only by the verified public route, never copied from the request. */
   familyEmailVerified?: boolean;
+  /** Dedicated name-and-email route. It must never expose the returned ticket credentials. */
+  familyIdentityBooking?: boolean;
 };
 
 export type RegistrationResult =
@@ -42,8 +44,8 @@ export type RegistrationResult =
 export async function registerAttendee(input: RegistrationInput): Promise<RegistrationResult> {
   const emailNorm = normalizeEmail(input.email);
   const phoneNorm = normalizePhone(input.phone);
-  if (!input.fullName.trim() || !emailNorm.includes("@") || !input.phone.trim()) {
-    return { ok: false, code: "invalid", message: "Name, email and phone are required" };
+  if (!input.fullName.trim() || !emailNorm.includes("@") || (!input.familyIdentityBooking && !input.phone.trim())) {
+    return { ok: false, code: "invalid", message: input.familyIdentityBooking ? "Enter your Family name and email." : "Name, email and phone are required" };
   }
   if (!input.termsAccepted) {
     return { ok: false, code: "invalid", message: "You must accept the event terms" };
@@ -61,6 +63,11 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       [input.eventId],
     );
     const ferry = event?.slug === FERRY_SLUG;
+    const enforceFamily = !ferry && event?.business_slug === "grandma-jazz" && familyReservationsEnabled();
+    if (input.familyIdentityBooking && (!enforceFamily || input.source !== "public" || event.status !== "published")) {
+      await client.query("ROLLBACK");
+      return { ok: false, code:"event_not_open", message:"Family reservations aren’t available for this event." };
+    }
     let familyIdentity: import("@shared/events-familyIdentity").EventFamilyIdentity | null = null;
     if (ferry) {
       if (!ferryAuthorized(input.privateFerryKey) || event.status !== "draft" || event.capacity !== FERRY_CAPACITY || Date.now() >= FERRY_CLOSES_AT || ferryEmailMode() === "disabled" || !quizHostConfig().enabled || (process.env.NODE_ENV === "production" && quizHostConfig().mode !== "smtp") || !phoneNorm || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(emailNorm) || !input.ageConfirmed) {
@@ -93,13 +100,12 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       const {rows:[cancelled]}=await client.query("SELECT id FROM ev_registrations WHERE event_id=$1 AND email_normalized=$2 AND status='cancelled' LIMIT 1",[event.id,emailNorm]);
       if(cancelled) {await client.query("ROLLBACK");return {ok:false,code:"invalid",message:"Please contact AC to reconcile your previous reservation."};}
     }
-    const enforceFamily = !ferry && event?.business_slug === "grandma-jazz" && familyReservationsEnabled();
-    if (enforceFamily && input.source === "public" && input.familyEmailVerified !== true) {
+    if (enforceFamily && input.source === "public" && input.familyEmailVerified !== true && !input.familyIdentityBooking) {
       await client.query("ROLLBACK");
       return { ok: false, code: "verification_required", message: "Enter the code sent to your email to reserve." };
     }
     // Private retries are resolved only against valid confirmed seats above.
-    if (!ferry && input.idempotencyKey) {
+    if (!ferry && !input.familyIdentityBooking && input.idempotencyKey) {
       const existing = await findByIdempotency(client, input.eventId, input.idempotencyKey, emailNorm);
       if (existing) { await client.query("COMMIT"); return existing; }
     }
@@ -132,9 +138,11 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
       const { rows } = await client.query(`SELECT f.id,f.title,f.name,f.email,f.created_at AS "createdAt"
         FROM family_members f LEFT JOIN family_member_moderation m ON m.member_id=f.id WHERE m.member_id IS NULL`);
       const family = selectFamilyRecordForEmail(emailNorm, rows);
-      if (!family) {
+      if (!family || (input.familyIdentityBooking && !ferryIdentityMatches(family, input.fullName))) {
         await client.query("ROLLBACK");
-        return { ok: false, code: "family_required", message: "Every attendee needs their own Family name. Please join the Family or use your existing Family email." };
+        return { ok: false, code: "family_required", message: input.familyIdentityBooking
+          ? "We couldn’t match that pair. Try the Family name on your brick and the email you joined with."
+          : "Every attendee needs their own Family name. Please join the Family or use your existing Family email." };
       }
       familyMemberId = family.id;
       if (!validReservationEmail(emailNorm)) {
@@ -142,6 +150,22 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
         return {ok:false,code:"invalid",message:"Use a valid Family email address."};
       }
       familyIdentity = family;
+    }
+
+    // The simpler path checks both details even on a retry. Only a confirmed,
+    // valid seat can be reported back; the public response never includes its ticket.
+    if (input.familyIdentityBooking) {
+      const { rows: [existing] } = await client.query(
+        `SELECT r.id AS registration_id, t.id AS ticket_id, t.reference
+         FROM ev_registrations r JOIN ev_tickets t ON t.registration_id=r.id
+         WHERE r.event_id=$1 AND r.email_normalized=$2 AND r.status='confirmed' AND t.status='valid'`,
+        [event.id,emailNorm],
+      );
+      if (existing) {
+        await client.query("COMMIT");
+        return {ok:true,registrationId:existing.registration_id,ticketId:existing.ticket_id,
+          ticketReference:existing.reference,ticketToken:ticketToken(existing.ticket_id),duplicate:true};
+      }
     }
 
     if (event.capacity != null) {

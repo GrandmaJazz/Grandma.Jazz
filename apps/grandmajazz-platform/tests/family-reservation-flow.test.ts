@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { createBusinessWithOwner, createPublishedEvent, getApp, pool, registrationPayload, resetDb } from "./helpers";
 import { makeFamilyReservationCode, validateFamilyReservationCode } from "../server/events/familyReservationProof";
 import { drainOutbox } from "../server/events/outboxWorker";
+import { resetRateLimits } from "../server/events/security";
 import { eventsConfig } from "../server/events/config";
 import request from "supertest";
 
@@ -67,4 +68,47 @@ test("across public events, only verified members reserve, their brick email is 
     expect((await pool.query("SELECT status FROM ev_email_outbox WHERE dedupe_key='confirmation:historical-fixture'")).rows[0].status).toBe("pending");
     expect((await api.post("/events/api/v1/events/ferry-christmas/family-code").send(member)).status).toBe(404);
   } finally { eventsConfig.emailMode = oldMode; }
+});
+
+test("name-and-email booking confirms immediately without exposing ticket details or weakening the old endpoint", async () => {
+  await resetDb();
+  process.env.FAMILY_RESERVATION_EMAIL_MODE="capture";
+  const owner=await createBusinessWithOwner({name:"Fixture streamlined bookings"});
+  await pool.query("UPDATE ev_businesses SET slug='seed-family-test' WHERE slug='grandma-jazz'");
+  await pool.query("UPDATE ev_businesses SET slug='grandma-jazz' WHERE id=$1",[owner.businessId]);
+  const a=await createPublishedEvent(owner,{title:"Family Quiz V2",capacity:3});
+  const b=await createPublishedEvent(owner,{title:"Other V2",capacity:3});
+  await pool.query(`INSERT INTO family_members(id,title,name,email)
+    VALUES('stream-existing','Sister','Casey',$1),('stream-new','Cousin','Robin',$2),('stream-removed','Our','Removed',$3)
+    ON CONFLICT(id) DO NOTHING`,[
+       Buffer.from('stream-existing@example.invalid').toString('base64'),
+       'stream-new@example.invalid','stream-removed@example.invalid']);
+  await pool.query("INSERT INTO family_member_moderation(member_id) VALUES('stream-removed') ON CONFLICT DO NOTHING");
+  const http=request(await getApp());
+  const path=(slug:string)=>"/events/api/v1/events/"+slug;
+  const body={familyName:"Sister Casey",email:"stream-existing@example.invalid",
+    termsAccepted:true,ageConfirmed:true,idempotencyKey:"fixture-stream-submit",website:""};
+  expect((await http.get(path(a.slug))).body.event.familyIdentityBooking).toBe(true);
+  const register=(payload:object)=>http.post(path(a.slug)+"/family-reserve").send({...body,...payload});
+  expect((await register({familyName:"Sister Not Casey"})).status).toBe(403);
+  expect((await register({email:"stream-unknown@example.invalid"})).status).toBe(403);
+  expect((await register({familyName:"Our Removed",email:"stream-removed@example.invalid"})).status).toBe(403);
+  expect((await register({termsAccepted:false})).status).toBe(400);
+  expect((await pool.query("SELECT count(*)::int n FROM ev_registrations")).rows[0].n).toBe(0);
+  resetRateLimits();
+  const first=await register({});
+  expect(first.status).toBe(201);
+  expect(first.body).toEqual({ok:true});
+  expect((await register({familyName:"Sister Wrong"})).status).toBe(403);
+  expect((await register({idempotencyKey:"fixture-second-tab"})).body).toEqual({ok:true});
+  expect((await http.post(path(a.slug)+"/register").send({...body,fullName:"Sister Casey",phone:"0000"})).body.code).toBe("verification_required");
+  const second=await http.post(path(b.slug)+"/family-reserve").send({...body,familyName:"Cousin Robin",email:"stream-new@example.invalid"});
+  expect(second.status).toBe(201);
+  expect(second.body).toEqual({ok:true});
+  const {rows}=await pool.query("SELECT full_name, family_member_id, phone FROM ev_registrations ORDER BY full_name");
+  expect(rows).toEqual([{full_name:"Cousin Robin",family_member_id:"stream-new",phone:""},{full_name:"Sister Casey",family_member_id:"stream-existing",phone:""}]);
+  const {rows:mail}=await pool.query("SELECT recipient,html FROM ev_email_outbox WHERE dedupe_key LIKE 'family-reservation-confirmation:%'");
+  expect(mail).toHaveLength(2);
+  expect(mail.every(row=>row.html.includes('/events/t/')&&row.html.includes('artwork=badge-v1'))).toBe(true);
+  expect((await http.post(path("ferry-christmas")+"/family-reserve").send(body)).status).toBe(404);
 });

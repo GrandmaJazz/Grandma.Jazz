@@ -7,6 +7,7 @@ import { Link, useLocation, useRoute } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { api, ApiError, fmtDateTime } from "../api";
 import { useEventDetail } from "./EventDetail";
+import { FamilyReservation } from "./FamilyReservation";
 import {
   BrickButton, BrickTile, CheckboxRow, EmptyState, EventsLayout, Field,
   MicroLabel, Spinner, StateBanner, TextArea, TextInput,
@@ -96,6 +97,7 @@ export default function Register() {
     );
   }
   const event = data.event;
+  if (event.familyRequired && event.familyIdentityBooking) return <FamilyReservation key={event.slug} event={event} />;
   const open = event.registration.state === "open" || event.registration.state === "limited";
 
   const validate = (): boolean => {

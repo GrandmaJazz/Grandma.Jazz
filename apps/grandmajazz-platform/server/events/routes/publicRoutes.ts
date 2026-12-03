@@ -85,6 +85,35 @@ export function publicRouter(): Router {
     } catch (err) { next(err); }
   });
 
+  // No inbox detour: match the same private email and exact chosen name used
+  // for Family bookings. A matching pair is not proof of inbox ownership, so
+  // return no ticket token, QR, reference, personal data or duplicate metadata.
+  r.post("/events/:slug/family-reserve", rateLimit("family-reserve", 5, 1 / 30), async (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      if (req.params.slug === FERRY_SLUG || !familyReservationsEnabled()) { res.status(404).json({error:"Event not found"}); return; }
+      const [event] = await db.select().from(events)
+        .where(and(eq(events.slug, req.params.slug),eq(events.status,"published"))).limit(1);
+      if (!event || !await requiresFamily(event.businessId)) { res.status(404).json({error:"Event not found"}); return; }
+      const name = typeof req.body?.familyName === "string" ? req.body.familyName.trim() : "";
+      const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const idempotencyKey = sanitizeIdempotencyKey(req.body?.idempotencyKey);
+      if (!name || name.length > 100 || /[\x00-\x1f\x7f]/.test(name) ||
+          !validReservationEmail(email) || !idempotencyKey || String(req.body?.website || "").trim() ||
+          req.body?.termsAccepted !== true || (event.minAge != null && req.body?.ageConfirmed !== true)) {
+        res.status(400).json({error:"Enter your Family name and email and confirm the booking details."}); return;
+      }
+      const result = await registerAttendee({eventId:event.id,fullName:name,email,phone:"",
+        termsAccepted:true,ageConfirmed:req.body.ageConfirmed === true,marketingConsent:false,
+        idempotencyKey,source:"public",familyIdentityBooking:true});
+      if (!result.ok) {
+        const status = result.code === "family_required" ? 403 : result.code === "invalid" ? 400 : 409;
+        res.status(status).json({error:result.message,code:result.code}); return;
+      }
+      res.status(201).json({ok:true});
+    } catch (error) { next(error); }
+  });
+
   r.post("/events/:slug/register", rateLimit("register", 8, 1 / 20), async (req, res, next) => {
     try {
       if (req.params.slug === FERRY_SLUG) { res.status(404).json({error:"Event not found"}); return; }
@@ -309,6 +338,7 @@ function publicEventDetail(event: typeof events.$inferSelect, venue: typeof venu
     status: event.status,
     canonicalUrl: `${eventsConfig.publicUrl}/events/${event.slug}`,
     familyRequired,
+    familyIdentityBooking: familyRequired,
     emailAvailable: familyRequired || eventsConfig.emailMode === "resend",
     registration: {
       state: reg.state,
