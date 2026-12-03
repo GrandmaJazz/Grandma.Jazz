@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, BookOpen, RotateCcw, X } from "lucide-react";
 import { shelfRails, shelfReadingOrder, shelfDriftDirection } from "./navigation";
+import { FitSizingNote, GARMENTS_INSTAGRAM_PROFILE } from "../../../../../shared/site/GarmentsFitSizingNote";
 import { InstagramButtonLogo } from "../../../../../shared/site/InstagramButtonLogo";
 import { useReaderChrome } from "./useReaderChrome";
 import { buildMasterArchive, parseManifest, type GarmentsManifest, type GarmentsIssue } from "./issues";
@@ -19,7 +20,6 @@ import { loadGarmentsManifest, loadGarmentsScene } from "./loading";
 
 const Scene = lazy(loadGarmentsScene);
 const browsing: ReaderStatus = { mode: "browsing", slug: null, page: 0, count: 0, zoom: 1, error: null };
-const garmentsInstagram = "https://www.instagram.com/garments_grandmajazz/";
 export default function GarmentsPage({ archive = false }: { archive?: boolean }) {
   const [location, navigate] = useLocation();
   const base = archive ? "/garments/archive" : "/garments";
@@ -138,6 +138,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
       {immersive && <ReaderBackdrop snapshot={backdrop} returning={status.mode === "returning"} />}
       {immersive && issue && <div className="garments-reader-top">
         {!fallback && <EditionStatus edition={issue} />}
+        <FitSizingDisclosure inReader />
         {control("Close magazine", <X />, () => fallback ? closeFallback() : scene.current?.command("close"), ["closing", "returning"].includes(status.mode))}
         <span className="garments-sr-only" aria-live="polite">Issue {issue.issueNumber}, {status.pageType === "cover" ? "cover" : `page ${status.page}`}</span>
       </div>}
@@ -187,7 +188,8 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
               </section>}
             <div className="garments-under-shelves">
               <div className="garments-discovery-actions">
-              <a className="gj-cta garments-social-cta" href={garmentsInstagram} target="_blank" rel="noopener noreferrer"><InstagramButtonLogo size={16} strokeWidth={2} /><span>Garments on Instagram</span><ArrowUpRight aria-hidden="true" /></a>
+              <a className="gj-cta garments-social-cta" href={GARMENTS_INSTAGRAM_PROFILE} target="_blank" rel="noopener noreferrer"><InstagramButtonLogo size={16} strokeWidth={2} /><span>Garments on Instagram</span><ArrowUpRight aria-hidden="true" /></a>
+              <FitSizingDisclosure />
               <details ref={editionsMenu} className="garments-edition-details"><summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control">Editions</summary>
                 <div className="garments-edition-panel">
                 {!status.slug && <nav className="garments-tabs" aria-label="Publication collection"><Link className="gj-cta gj-cta--compact garments-text-control" href="/garments" aria-current={!archive ? "page" : undefined}>Newsstand</Link><Link className="gj-cta gj-cta--compact garments-text-control" href="/garments/archive" aria-current={archive ? "page" : undefined}>Archive</Link></nav>}
@@ -197,7 +199,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
                   <output className="garments-position" aria-live="polite">{issue ? status.pageType === "cover" ? "Cover" : `${status.page} / ${Math.max(1, status.count - 1)}` : "Newsstand"}</output>
                   {control("Next page", <ChevronRight />, () => scene.current?.command("next"), !issue || busy || (status.globalPage ?? 0) >= (status.globalCount ?? 1) - 1 || status.zoom > 1)}
                   {control("Accessible reader", <BookOpen />, openAccessibleReader)}
-                  <a className="gj-cta gj-cta--icon garments-control" aria-label="Garments on Instagram" title="Garments on Instagram" target="_blank" rel="noopener noreferrer" href={garmentsInstagram}><InstagramButtonLogo strokeWidth={2} /></a>
+                  <a className="gj-cta gj-cta--icon garments-control" aria-label="Garments on Instagram" title="Garments on Instagram" target="_blank" rel="noopener noreferrer" href={GARMENTS_INSTAGRAM_PROFILE}><InstagramButtonLogo strokeWidth={2} /></a>
                 </div>}
                 {fallback && !immersive && <div className="garments-controls garments-reader-tools"><button className="gj-cta gj-cta--compact garments-text-control" onClick={() => { setFallbackReason(""); setStatus(browsing); setReaderArrived(false); setFallback(false); }}><RotateCcw /> 3D reader</button></div>}
                 {!fallback && <div className="garments-issue-list" aria-label="Issues">
@@ -216,6 +218,17 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
       <PublicSiteFooter />
     </div>
   );
+}
+function FitSizingDisclosure({ inReader = false }: { inReader?: boolean }) {
+  return <details className={`garments-fit-sizing${inReader ? " garments-fit-sizing-reader" : ""}`} onKeyDown={event => {
+    if (event.key !== "Escape" || !event.currentTarget.open) return;
+    event.stopPropagation();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector("summary")?.focus();
+  }}>
+    <summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control">Fit &amp; sizing</summary>
+    <FitSizingNote className="garments-fit-panel" />
+  </details>;
 }
 function EditionStatus({ edition }: { edition: GarmentsIssue }) {
   const status = editionSaleStatus(edition);

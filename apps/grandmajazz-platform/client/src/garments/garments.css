@@ -347,3 +347,24 @@ body:has(.garments-newsstand) { overflow: hidden; }
 
 /* Keep neighbouring editions close, with room for individual selection. */
 .garments-newsstand .garments-fallback-list{gap:8px;scroll-behavior:auto}.garments-fallback-shelves{gap:8px}.garments-discovery-actions{flex-wrap:wrap}
+
+/* Editorial guidance stays in the controls, never on a magazine page. */
+.garments-fit-sizing { pointer-events: auto; }
+.garments-fit-sizing > summary { list-style: none; min-height: 44px; white-space: nowrap; cursor: pointer; }
+.garments-fit-sizing > summary::-webkit-details-marker { display: none; }
+.garments-fit-panel {
+  position: fixed; z-index: 13;
+  inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: 360px; max-height: 55dvh; overflow: auto;
+  margin-inline: auto; padding: 14px 16px; border: 1px solid #686153; border-radius: 8px;
+  background: #121110; color: #f5f1e6; font: 400 13px/1.55 "Garments Sans", sans-serif;
+}
+.garments-fit-sizing-reader > summary { --gj-button-bg: #121110; }
+.garments-fit-sizing-reader .garments-fit-panel {
+  top: calc(var(--reader-top, 0px) + env(safe-area-inset-top, 0px) + 64px); bottom: auto;
+  max-height: min(55dvh, calc(var(--reader-height, 100dvh) - 74px));
+}
+.garments-fit-panel p { margin: 0 0 8px; }
+.garments-fit-panel a { display: block; width: fit-content; padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.garments-fit-panel .garments-fit-message { color: var(--garments-accent); font-weight: 600; }
+.garments-fit-panel .garments-fit-profile { font-size: 12px; }

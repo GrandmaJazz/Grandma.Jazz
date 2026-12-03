@@ -1,3 +1,4 @@
+import { FitSizingNote } from '../../../../shared/site/GarmentsFitSizingNote';
 import PlatformPublicationFrame from '@/components/PlatformPublicationFrame';
 import type { Metadata } from 'next';
 import { sectionIconMetadata } from '@/lib/sectionIcons';
@@ -56,6 +57,10 @@ async function PublicationDetails({ params }: Props) {
         {edition.publicationDate && <p>Published <time dateTime={edition.publicationDate}>{edition.publicationDate}</time></p>}
         {[edition.cover, ...(edition.pages || [])].map((page, index) => page.text ? <p key={index}>{page.text}</p> : null)}
       </> : <nav aria-label="Garments editions"><ul>{editions.map(issue => <li key={issue.slug}><Link href={`/garments/${issue.slug}/`}>{issue.title}</Link></li>)}</ul></nav>}
+      <details className="my-3">
+        <summary>Fit &amp; sizing</summary>
+        <FitSizingNote className="space-y-2 [&_a]:block [&_a]:underline" />
+      </details>
       <nav aria-label="Explore Grandma Jazz">
         <Link href="/garments/">Garments newsstand</Link>{' · '}
         <Link href="/garments/archive/">Earlier editions</Link>{' · '}
