@@ -450,7 +450,7 @@ export default function CheckoutPage() {
                   {pilotCurrencies.map(code => <option value={code} key={code}>{code}</option>)}
                 </select>
               </label>
-              {quote && currency !== 'THB' && <p className="text-xs text-[#e3dcd4]/70">The total shown is the amount you’ll pay in {currency}.</p>}
+              {quote && currency !== 'THB' && <p className="text-xs text-[#e3dcd4]/70">We use the latest published exchange rates. The total shown is what you’ll pay in {currency}.</p>}
             </div>}
             {/* Destination Country */}
             {!hasGarment && <div className="mb-6">
