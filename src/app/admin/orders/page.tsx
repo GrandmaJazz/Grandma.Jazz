@@ -38,16 +38,16 @@ export default function AdminOrdersPage() {
     searchParams?.get('status') || 'all'
   );
   
-  const [pilot, setPilot] = useState<{ enabled: boolean; available: boolean; sold: boolean } | null>(null);
+  const [pilot, setPilot] = useState<Awaited<ReturnType<typeof OrderAPI.garmentPreflight>> | null>(null);
   const [stockUpdate, setStockUpdate] = useState(false);
-  useEffect(() => { let active = true; void OrderAPI.garmentPilot().then(stock => { if (active) setPilot(stock); }).catch(() => {});
+  useEffect(() => { let active = true; void OrderAPI.garmentPreflight().then(stock => { if (active) setPilot(stock); }).catch(() => {});
     return () => { active = false; }; }, []);
   async function changeGarmentStock(state: 'available' | 'withdrawn' | 'sold') {
     if (stockUpdate || (state === 'sold' && !window.confirm('Mark Edition 013 sold at the café? This can’t be undone here.'))) return;
     setStockUpdate(true);
     try {
       const result = await OrderAPI.setGarmentPilot(state);
-      setPilot({ enabled:true, available: result.state === 'available', sold: result.state === 'sold' });
+      setPilot(previous => previous ? { ...previous, stock: result.state as typeof state } : null);
       toast.success('Edition 013 stock updated.');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not update stock.'); }
     finally { setStockUpdate(false); }
@@ -126,11 +126,12 @@ export default function AdminOrdersPage() {
         </h1>
       </div>
       
-      {pilot?.enabled && <section aria-label="GARMENTS stock" className="mb-6 rounded-box border border-[#7c4d33]/30 p-4">
-        <h2 className="text-[#F5F1E6]">GARMENTS 013 · {pilot.sold ? 'Sold' : pilot.available ? 'Available' : 'Unavailable'}</h2>
+      {pilot?.stockReady && <section aria-label="GARMENTS stock" className="mb-6 rounded-box border border-[#7c4d33]/30 p-4">
+        <h2 className="text-[#F5F1E6]">GARMENTS 013 · {pilot.stock === 'sold' ? 'Sold' : pilot.stock === 'available' ? 'Available' : pilot.stock === 'held' ? 'Held in checkout' : 'Unavailable'}</h2>
+        <p className="my-2 text-sm text-[#e3dcd4]">{pilot.enabled ? 'Checkout is on.' : 'Checkout is off.'} {pilot.merchant?.liveKey && pilot.merchant?.chargesEnabled ? 'Live card payments ready.' : 'Live card payments not verified.'} {pilot.ratesReady ? 'Reference rates ready.' : 'Reference rates unavailable.'}</p>
         <p className="my-2 text-sm text-[#e3dcd4]">Record a café sale here before handing over the shirt. A held or sold piece can’t be sold again.</p>
-        {!pilot.sold && <div className="flex flex-wrap gap-2">
-          <button type="button" className="gj-cta gj-cta--compact" disabled={stockUpdate || pilot.available} onClick={() => void changeGarmentStock('available')}>Confirm available</button>
+        {pilot.stock !== 'sold' && pilot.stock !== 'held' && <div className="flex flex-wrap gap-2">
+          <button type="button" className="gj-cta gj-cta--compact" disabled={stockUpdate || pilot.stock === 'available'} onClick={() => void changeGarmentStock('available')}>Confirm available</button>
           <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" disabled={stockUpdate} onClick={() => void changeGarmentStock('withdrawn')}>Take off sale</button>
           <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" disabled={stockUpdate} onClick={() => void changeGarmentStock('sold')}>Mark sold at café</button>
         </div>}
