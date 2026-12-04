@@ -9,7 +9,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { OrderAPI } from '@/lib/api';
 import { toast } from 'react-hot-toast';
-import { formatPrice } from '@/utils/helpers';
+import { checkoutMoney, type CartCurrency } from '@/lib/garmentsPilot';
 
 interface OrderItem {
   _id: string;
@@ -25,6 +25,8 @@ interface OrderItem {
 }
 
 interface Order {
+  currency?: CartCurrency;
+  fulfillment?: 'shipping' | 'cafe_pickup';
   _id: string;
   user: {
     _id: string;
@@ -226,9 +228,9 @@ export default function AdminOrderDetailPage() {
                             height={64}
                             className="w-full h-full object-cover"
                           />
-                        ) : item.product.images && item.product.images.length > 0 ? (
+                        ) : item.product?.images && item.product?.images.length > 0 ? (
                           <Image
-                            src={item.product.images[0]}
+                            src={item.product?.images[0]}
                             alt={item.product.name || `Product ${index + 1}`}
                             width={64}
                             height={64}
@@ -253,7 +255,7 @@ export default function AdminOrderDetailPage() {
                         </div>
                       </div>
                       <div className="text-[#B49B73] font-suisse-intl-mono mt-2 sm:mt-0">
-                        ${formatPrice(item.price)}
+                        {checkoutMoney(item.price, order.currency)}
                       </div>
                     </div>
                   ))}
@@ -267,7 +269,7 @@ export default function AdminOrderDetailPage() {
                       <>
                         <div className="flex justify-between items-center">
                           <span className="text-[#e3dcd4]">Subtotal</span>
-                          <span className="text-[#F5F1E6]">${formatPrice(subtotal)}</span>
+                          <span className="text-[#F5F1E6]">{checkoutMoney(subtotal, order.currency)}</span>
                         </div>
                         {order.discountCode && order.discountAmount && order.discountAmount > 0 && (
                           <div className="flex justify-between items-center mt-2">
@@ -278,16 +280,16 @@ export default function AdminOrderDetailPage() {
                               </svg>
                               Discount ({order.discountCode})
                             </span>
-                            <span className="text-[#7eb47e]">-${formatPrice(order.discountAmount)}</span>
+                            <span className="text-[#7eb47e]">-{checkoutMoney(order.discountAmount, order.currency)}</span>
                           </div>
                         )}
                         <div className="flex justify-between items-center mt-2">
                           <span className="text-[#e3dcd4]">Shipping to {order.destinationCountry || 'Thailand'}</span>
-                          <span className="text-[#F5F1E6]">${formatPrice(order.shippingCost || 0)}</span>
+                          <span className="text-[#F5F1E6]">{checkoutMoney(order.shippingCost || 0, order.currency)}</span>
                         </div>
                         <div className="flex justify-between items-center mt-4 pt-4 border-t border-[#7c4d33]/30">
                           <span className="text-[#F5F1E6] font-medium">Total</span>
-                          <span className="text-[#B49B73] font-suisse-intl-mono text-xl">${formatPrice(order.totalAmount)}</span>
+                          <span className="text-[#B49B73] font-suisse-intl-mono text-xl">{checkoutMoney(order.totalAmount, order.currency)}</span>
                         </div>
                       </>
                     );
@@ -333,6 +335,8 @@ export default function AdminOrderDetailPage() {
                       <span className="text-[#e3dcd4] text-xs uppercase font-suisse-intl-mono">Name</span>
                       <p className="text-[#F5F1E6] mt-1">{order.user.name || 'N/A'}</p>
                     </div>
+                    {order.fulfillment === 'shipping' && <p className="text-[#B49B73] text-sm">GARMENTS pilot: weigh the finished parcel at drop-off before dispatch and record its tracking number.</p>}
+                    {order.fulfillment === 'cafe_pickup' && <p className="text-[#B49B73] text-sm">Hold this order for collection at the café.</p>}
                     {/* Shipping Address */}
                     <div>
                       <span className="text-[#e3dcd4] text-xs uppercase font-suisse-intl-mono">Address</span>

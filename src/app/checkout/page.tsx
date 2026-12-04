@@ -14,20 +14,24 @@ import { Button } from '@/components/ui/Button';
 import Image from '@/components/ResponsiveImage';
 import { toast } from 'react-hot-toast';
 import type { CheckoutQuote, CheckoutRequest } from '@/lib/checkout';
-import { formatPrice } from '@/utils/helpers';
+import { checkoutMoney, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
 import Link from 'next/link';
 import { cartItemKey, productColours } from '@/lib/productOptions';
 import { trackBeginCheckout } from '@/lib/ecommerceAnalytics';
 
 export default function CheckoutPage() {
   const { user, isAuthenticated, isAuthLoading } = useAuth();
-  const { items, totalItems, loadCartDetails, isCartReady, setItemColour } = useCart();
+  const { items, totalItems, loadCartDetails, isCartReady, setItemColour, garmentCurrency } = useCart();
   const router = useRouter();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [shippingAddress, setShippingAddress] = useState('');
   const [addressError, setAddressError] = useState('');
   const [destinationCountry, setDestinationCountry] = useState('Thailand');
+  const hasGarment = items.some(item => item.garment);
+  const [currencyChoice, setCurrencyChoice] = useState<CartCurrency | null>(null);
+  const [fulfillment, setFulfillment] = useState<'shipping' | 'cafe_pickup'>('shipping');
+  const pickup = hasGarment && fulfillment === 'cafe_pickup';
   const [shirtSize, setShirtSize] = useState('');
   const missingColour = items.some(item => productColours[item.productId] && !item.colour);
   const hasShirt = items.some(item => item.productId === '6aaa37d4af0110889be25e6c');
@@ -39,13 +43,17 @@ export default function CheckoutPage() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [discountCode, setDiscountCode] = useState('');
   const [selectedDiscountCode, setSelectedDiscountCode] = useState<string | null>(null);
-  const quoteKey = JSON.stringify({ orderItems: items.map(item => ({ product: item.productId, quantity: item.quantity, ...(item.colour ? { colour: item.colour } : {}), ...(item.productId === '6aaa37d4af0110889be25e6c' && shirtSize ? { size: shirtSize } : {}) })),
-    destinationCountry, discountCode: selectedDiscountCode });
+  const destinationAllowed = hasGarment || (!countriesError && countries.includes(destinationCountry));
+  const quoteKey = JSON.stringify({ orderItems: items.map(item => item.garment ? ({ garment: item.garment, quantity: 1 }) : ({ product: item.productId, quantity: item.quantity, ...(item.colour ? { colour: item.colour } : {}), ...(item.productId === '6aaa37d4af0110889be25e6c' && shirtSize ? { size: shirtSize } : {}) })),
+    destinationCountry: hasGarment ? 'Thailand' : destinationCountry, discountCode: selectedDiscountCode,
+    ...(hasGarment ? { currency: currencyChoice || garmentCurrency, fulfillment, ...(pickup ? {} : { shippingAddress: shippingAddress.trim() }) } : {}) });
   const quote = quoteResult?.key === quoteKey ? quoteResult.quote : null;
+  const currency = quote?.currency || (hasGarment ? currencyChoice || garmentCurrency : 'USD');
+  const money = (amount: number) => checkoutMoney(amount, currency);
   const shippingCost = quote ? quote.shipping.shippingCents / 100 : 0;
   const appliedDiscount = quote?.discountCode ? { code: quote.discountCode, discountAmount: quote.discountCents / 100 } : null;
   const isValidatingDiscount = !!selectedDiscountCode && !quote && !quoteError;
-  const catalogueSubtotal = items.every(item => typeof item.price === 'number' && Number.isFinite(item.price))
+  const catalogueSubtotal = !hasGarment && items.every(item => typeof item.price === 'number' && Number.isFinite(item.price))
     ? items.reduce((sum, item) => sum + (item.price as number) * item.quantity, 0) : null;
 
   useEffect(() => {
@@ -121,19 +129,24 @@ export default function CheckoutPage() {
     setQuoteError('');
     setShowConfirmModal(false);
     document.body.style.overflow = '';
-    OrderAPI.quote(JSON.parse(quoteKey) as CheckoutRequest, controller.signal).then(result => {
+    const request = JSON.parse(quoteKey) as CheckoutRequest;
+    if (request.fulfillment === 'shipping' && !request.shippingAddress) {
+      clearTimeout(timeout);
+      return;
+    }
+    const debounce = setTimeout(() => OrderAPI.quote(request, controller.signal).then(result => {
       if (active) setQuoteResult({ key: quoteKey, quote: result.quote });
     }).catch((error: unknown) => {
       if (active) setQuoteError(error instanceof Error ? error.message : 'Unable to calculate shipping. Please retry.');
-    }).finally(() => clearTimeout(timeout));
-    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+    }).finally(() => clearTimeout(timeout)), request.fulfillment ? 350 : 0);
+    return () => { active = false; clearTimeout(debounce); clearTimeout(timeout); controller.abort(); };
   }, [quoteKey, isAuthenticated, items.length, quoteRevision, hasShirt, shirtSize, missingColour]);
 
   // Validate form
   const validateForm = () => {
     let isValid = true;
 
-    if (!shippingAddress.trim()) {
+    if (!pickup && !shippingAddress.trim()) {
       setAddressError('Shipping address is required');
       isValid = false;
     } else {
@@ -156,12 +169,12 @@ export default function CheckoutPage() {
     }
 
     if (hasShirt && !shirtSize) { toast.error('Choose your T-shirt size before payment.'); return; }
-    if (!quote || quoteError || countriesError || !countries.includes(destinationCountry)) {
+    if (!quote || quoteError || !destinationAllowed) {
       toast.error('Wait for a valid shipping quote before payment.');
       return;
     }
 
-    trackBeginCheckout(quote);
+    if (!hasGarment) trackBeginCheckout(quote);
     // แสดง confirmation modal
     setShowConfirmModal(true);
     document.body.style.overflow = 'hidden';
@@ -183,7 +196,7 @@ export default function CheckoutPage() {
 
   // Handle checkout หลังจากยืนยันแล้ว
   const confirmCheckout = async () => {
-    if (!quote || quoteError || countriesError || !countries.includes(destinationCountry) || !validateForm() || isSubmitting) return;
+    if (!quote || quoteError || !destinationAllowed || !validateForm() || isSubmitting) return;
     setIsSubmitting(true);
     try {
       const result = await OrderAPI.create({
@@ -265,7 +278,7 @@ export default function CheckoutPage() {
             </h2>
 
             <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2 mb-6 hide-scrollbar">
-              {(quote?.orderItems.map(item => ({ ...item, productId: item.product })) || items).map((item, index) => (
+              {(quote?.orderItems.map(item => ({ ...item, productId: item.garment || item.product || '', price: item.unitMinor === undefined ? item.price : item.unitMinor / 100 })) || items).map((item, index) => (
                 <div
                   key={cartItemKey(item)}
                   className="flex border-b border-[#7c4d33]/20 pb-6 last:border-0"
@@ -285,13 +298,13 @@ export default function CheckoutPage() {
                       <h3 className="font-suisse-intl text-[#F5F1E6]">{item.name || 'Product'}</h3>
                       <span className="text-[#B49B73] font-suisse-intl-mono">
                         {typeof item.price === 'number' && Number.isFinite(item.price)
-                          ? `$${formatPrice(item.price * item.quantity)}` : 'Loading price…'}
+                          ? `${money(item.price * item.quantity)}` : 'Loading price…'}
                       </span>
                     </div>
 
                     <div className="text-[#e3dcd4]/80 font-suisse-intl">
                       {typeof item.price === 'number' && Number.isFinite(item.price)
-                        ? `$${formatPrice(item.price)} × ${item.quantity}` : `Quantity: ${item.quantity}`}
+                        ? `${money(item.price)} × ${item.quantity}` : `Quantity: ${item.quantity}`}
                     </div>
                   </div>
                 </div>
@@ -301,16 +314,16 @@ export default function CheckoutPage() {
             <div className="border-t border-[#7c4d33]/30 pt-6 space-y-3">
               <div className="flex justify-between text-[#e3dcd4]/80 font-suisse-intl">
                 <span>Subtotal</span>
-                <span>{quote ? `$${formatPrice(quote.subtotalCents / 100)}`
-                  : catalogueSubtotal !== null ? `$${formatPrice(catalogueSubtotal)}` : 'Loading prices…'}</span>
+                <span>{quote ? `${money(quote.subtotalCents / 100)}`
+                  : catalogueSubtotal !== null ? `${money(catalogueSubtotal)}` : 'Loading prices…'}</span>
               </div>
               <div className="flex justify-between text-[#e3dcd4]/80 font-suisse-intl">
                 <span>Shipping to {destinationCountry}</span>
-                <span>{quote ? `$${formatPrice(shippingCost)}` : missingColour ? 'Choose item colour' : hasShirt && !shirtSize ? 'Choose T-shirt size' : quoteError ? 'Unavailable' : 'Calculating…'}</span>
+                <span>{quote ? `${money(shippingCost)}` : missingColour ? 'Choose item colour' : hasShirt && !shirtSize ? 'Choose T-shirt size' : quoteError ? 'Unavailable' : 'Calculating…'}</span>
               </div>
               {quote && <p className="text-xs text-[#e3dcd4]/70">
-                {quote.shipping.service} · {(quote.shipping.packedWeightGrams / 1000).toFixed(3)} kg estimated packed weight,
-                including {quote.shipping.packagingGrams} g packing allowance. Charged once per order.
+                {quote.shipping.service}{quote.fulfillment ? (pickup ? ' · Pick up at Grandma Jazz, Kamala.' : ' · One charge for the whole order.') :
+                  ` · ${((quote.shipping.packedWeightGrams || 0) / 1000).toFixed(3)} kg estimated packed weight, including ${quote.shipping.packagingGrams} g packing allowance. Charged once per order.`}
               </p>}
               {quoteError && <div role="alert" className="text-[#E67373] text-sm">
                 {quoteError}
@@ -320,13 +333,13 @@ export default function CheckoutPage() {
               {appliedDiscount && (
                 <div className="flex justify-between text-green-400 font-suisse-intl">
                   <span>Discount ({appliedDiscount.code})</span>
-                  <span>-${formatPrice(appliedDiscount.discountAmount)}</span>
+                  <span>-{money(appliedDiscount.discountAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-[#F5F1E6] font-suisse-intl-mono text-lg pt-3 border-t border-[#7c4d33]/20">
                 <span>Total</span>
                 <span className="text-[#B49B73]">
-                  {quote ? `$${formatPrice(quote.totalCents / 100)}` : 'Awaiting shipping quote'}
+                  {quote ? `${money(quote.totalCents / 100)}` : (hasGarment && !pickup && !shippingAddress.trim() ? 'Enter a Thailand delivery address' : 'Awaiting order total')}
                 </span>
               </div>
             </div>
@@ -409,7 +422,7 @@ export default function CheckoutPage() {
                     </svg>
                     <span className="break-all font-suisse-intl-mono">{selectedDiscountCode}</span>
                     <span className="font-suisse-intl text-sm">
-                      {appliedDiscount ? `-$${formatPrice(appliedDiscount.discountAmount)} discount applied` : quoteError ? 'Discount not applied' : 'Checking discount…'}
+                      {appliedDiscount ? `-${money(appliedDiscount.discountAmount)} discount applied` : quoteError ? 'Discount not applied' : 'Checking discount…'}
                     </span>
                   </div>
                   <button
@@ -426,8 +439,21 @@ export default function CheckoutPage() {
               )}
             </div>
 
+            {hasGarment && <div className="mb-6 space-y-3">
+              <label className="block">Get your order
+                <select className="ml-2 bg-[#181818] text-[#F5F1E6]" value={fulfillment} onChange={event => setFulfillment(event.currentTarget.value === 'cafe_pickup' ? 'cafe_pickup' : 'shipping')}>
+                  <option value="shipping">Ship within Thailand</option><option value="cafe_pickup">Pick up at the café</option>
+                </select>
+              </label>
+              <label className="block">Pay in
+                <select className="ml-2 bg-[#181818] text-[#F5F1E6]" value={currency} onChange={event => setCurrencyChoice(pilotCurrencies.find(code => code === event.currentTarget.value) || 'THB')}>
+                  {pilotCurrencies.map(code => <option value={code} key={code}>{code}</option>)}
+                </select>
+              </label>
+              {quote && currency !== 'THB' && <p className="text-xs text-[#e3dcd4]/70">The total shown is the amount you’ll pay in {currency}.</p>}
+            </div>}
             {/* Destination Country */}
-            <div className="mb-6">
+            {!hasGarment && <div className="mb-6">
               <label htmlFor="shipping-country" className="block text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Destination Country</label>
               <select
                 id="shipping-country"
@@ -444,10 +470,10 @@ export default function CheckoutPage() {
               {countriesError && <p role="alert" className="mt-2 text-sm text-[#E67373]">
                 {countriesError} <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" onClick={() => setQuoteRevision(value => value + 1)}>Retry destinations</button>
               </p>}
-            </div>
+            </div>}
 
             {/* Shipping address */}
-            <div className="mb-6">
+            {!pickup && <div className="mb-6">
               <label htmlFor="shipping-address" className="block text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Shipping Address</label>
               <textarea
                 id="shipping-address"
@@ -470,7 +496,7 @@ export default function CheckoutPage() {
                   {addressError}
                 </p>
               )}
-            </div>
+            </div>}
 
             {items.filter(item => productColours[item.productId] && !item.colour).map(item => <div key={item.productId} className="mb-6">
               <label htmlFor={`colour-${item.productId}`} className="mb-2 block text-sm text-[#B49B73]">{item.name} colour</label>
@@ -491,7 +517,7 @@ export default function CheckoutPage() {
             <div className="space-y-3 mt-8">
               <Button
                 onClick={handleProceedToPayment}
-                disabled={!quote || !!quoteError || !!countriesError || !countries.includes(destinationCountry) || isSubmitting}
+                disabled={!quote || !!quoteError || !destinationAllowed || isSubmitting}
                 fullWidth
                 rounded="default"
                 className="bg-[#B49B73] hover:bg-[#B49B73]/90 text-[#0A0A0A] font-suisse-intl-mono shadow-lg"
@@ -550,9 +576,10 @@ export default function CheckoutPage() {
 
             {/* Message */}
             <p className="text-[#F5F1E6] text-center font-suisse-intl mb-8 leading-relaxed">
-              Check your items, address and delivery total before paying. You can notify us of a change-of-mind return within 14 days of delivery; your legal rights for wrong, damaged or faulty items always apply.
+              {pickup ? 'Check your items and café pickup total before paying.' : 'Check your items, address and delivery total before paying.'} You can notify us of a change-of-mind return within 14 days of delivery; your legal rights for wrong, damaged or faulty items always apply.
             </p>
 
+            {quote && <p className="text-center text-[#B49B73] mb-4">Total: {money(quote.totalCents / 100)}</p>}
             {/* Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
               <Button
@@ -560,7 +587,7 @@ export default function CheckoutPage() {
                 rounded="default"
                 onClick={confirmCheckout}
                 loading={isSubmitting}
-                disabled={!quote || !!quoteError || !!countriesError || !countries.includes(destinationCountry) || isSubmitting}
+                disabled={!quote || !!quoteError || !destinationAllowed || isSubmitting}
                 className="bg-[#B49B73] hover:bg-[#B49B73]/90 text-[#0A0A0A] font-suisse-intl-mono"
               >
                 {isSubmitting ? 'Processing...' : 'OK, I Understand'}

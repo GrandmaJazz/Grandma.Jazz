@@ -9,9 +9,11 @@ import { AnimatedSection } from '@/components/AnimatedSection';
 import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
-import { formatPrice } from '@/utils/helpers';
+import { checkoutMoney, type CartCurrency } from '@/lib/garmentsPilot';
 
 interface Order {
+  currency?: CartCurrency;
+  fulfillment?: 'shipping' | 'cafe_pickup';
   _id: string;
   user: {
     _id: string;
@@ -36,6 +38,21 @@ export default function AdminOrdersPage() {
     searchParams?.get('status') || 'all'
   );
   
+  const [pilot, setPilot] = useState<{ enabled: boolean; available: boolean; sold: boolean } | null>(null);
+  const [stockUpdate, setStockUpdate] = useState(false);
+  useEffect(() => { let active = true; void OrderAPI.garmentPilot().then(stock => { if (active) setPilot(stock); }).catch(() => {});
+    return () => { active = false; }; }, []);
+  async function changeGarmentStock(state: 'available' | 'withdrawn' | 'sold') {
+    if (stockUpdate || (state === 'sold' && !window.confirm('Mark Edition 013 sold at the café? This can’t be undone here.'))) return;
+    setStockUpdate(true);
+    try {
+      const result = await OrderAPI.setGarmentPilot(state);
+      setPilot({ enabled:true, available: result.state === 'available', sold: result.state === 'sold' });
+      toast.success('Edition 013 stock updated.');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not update stock.'); }
+    finally { setStockUpdate(false); }
+  }
+
   const statuses = [
     { id: 'all', name: 'All Orders' },
     { id: 'pending', name: 'Pending' },
@@ -109,6 +126,15 @@ export default function AdminOrdersPage() {
         </h1>
       </div>
       
+      {pilot?.enabled && <section aria-label="GARMENTS stock" className="mb-6 rounded-box border border-[#7c4d33]/30 p-4">
+        <h2 className="text-[#F5F1E6]">GARMENTS 013 · {pilot.sold ? 'Sold' : pilot.available ? 'Available' : 'Unavailable'}</h2>
+        <p className="my-2 text-sm text-[#e3dcd4]">Record a café sale here before handing over the shirt. A held or sold piece can’t be sold again.</p>
+        {!pilot.sold && <div className="flex flex-wrap gap-2">
+          <button type="button" className="gj-cta gj-cta--compact" disabled={stockUpdate || pilot.available} onClick={() => void changeGarmentStock('available')}>Confirm available</button>
+          <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" disabled={stockUpdate} onClick={() => void changeGarmentStock('withdrawn')}>Take off sale</button>
+          <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" disabled={stockUpdate} onClick={() => void changeGarmentStock('sold')}>Mark sold at café</button>
+        </div>}
+      </section>}
       {/* Status Filter */}
       <AnimatedSection animation="fadeIn" className="mb-6">
         <div className="bg-[#181818] p-4 sm:p-5 rounded-box border border-[#7c4d33]/30">
@@ -182,7 +208,7 @@ export default function AdminOrdersPage() {
                           {order.orderItems.length}
                         </td>
                         <td className="px-6 py-4 text-[#B49B73] font-suisse-intl-mono">
-                          ${formatPrice(order.totalAmount)}
+                          {checkoutMoney(order.totalAmount, order.currency)}
                         </td>
                         <td className="px-6 py-4">
                           <span className={`px-2 py-1 rounded-full text-xs font-suisse-intl-mono uppercase ${getStatusColor(order.status)}`}>
@@ -216,7 +242,7 @@ export default function AdminOrdersPage() {
                           <div className="text-[#e3dcd4] text-xs mt-1">{order.user.email}</div>
                         </div>
                         <div className="text-[#B49B73] font-suisse-intl-mono font-medium">
-                          ${formatPrice(order.totalAmount)}
+                          {checkoutMoney(order.totalAmount, order.currency)}
                         </div>
                       </div>
 

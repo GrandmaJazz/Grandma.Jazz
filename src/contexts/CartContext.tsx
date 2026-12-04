@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { getCartProduct } from '@/lib/cartProducts';
 import { cartItemKey, productColours } from '@/lib/productOptions';
 import { safeStorage } from '@/lib/safeStorage';
+import { garmentPilot, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
 import { trackAddToCart } from '@/lib/ecommerceAnalytics';
 
 // เพิ่ม interface สำหรับข้อมูลที่เพิ่มเติมในหน้า checkout
@@ -18,6 +19,7 @@ export interface CartItemWithDetails extends CartItem {
 // Define types - เก็บเฉพาะ ID และจำนวนเท่านั้น
 export interface CartItem {
   productId: string;
+  garment?: typeof garmentPilot;
   quantity: number;
   colour?: string;
 }
@@ -29,6 +31,8 @@ interface CartContextType {
   totalPrice: number; // เพิ่ม totalPrice
   isCartOpen: boolean;
   setIsCartOpen: (isOpen: boolean) => void;
+  garmentCurrency: CartCurrency;
+  addGarment: (currency: CartCurrency) => void;
   addItem: (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour'>) => void;
   removeItem: (productId: string, colour?: string) => void;
   updateQuantity: (productId: string, quantity: number, colour?: string) => void;
@@ -49,10 +53,11 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 // Create provider
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItemWithDetails[]>([]);
+  const [garmentCurrency, setGarmentCurrency] = useState<CartCurrency>('THB');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<ToastMessage | null>(null);
   const [isCartReady, setIsCartReady] = useState(false);
-  const totalPrice = items.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0); // เพิ่ม state สำหรับราคารวม
+  const totalPrice = items.reduce((sum, item) => sum + (item.garment ? 0 : (item.price || 0) * item.quantity), 0); // เพิ่ม state สำหรับราคารวม
   
   // สร้าง ref เพื่อป้องกันการโหลดข้อมูลสินค้าซ้ำ
   const loadedProductsRef = useRef<Record<string, boolean>>({});
@@ -62,11 +67,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const storedCart = safeStorage.get('cart');
     if (storedCart) {
       try {
-        setItems(JSON.parse(storedCart));
+        const parsed = JSON.parse(storedCart);
+        if (Array.isArray(parsed)) setItems(parsed.flatMap(item => {
+          if (item?.garment === garmentPilot) return [{ productId: garmentPilot, garment: garmentPilot, quantity: 1, name: 'GARMENTS 013 · Light-blue shirt' }];
+          return typeof item?.productId === 'string' && /^[a-f\d]{24}$/i.test(item.productId) ? [item] : [];
+        }).filter((item, index, all) => !item.garment || all.findIndex(line => line.garment === item.garment) === index));
       } catch (error) {
         console.error('Error parsing stored cart:', error);
       }
     }
+    const currency = pilotCurrencies.find(code => code === safeStorage.get('garmentCurrency'));
+    if (currency) setGarmentCurrency(currency);
     setIsCartReady(true);
   }, []);
 
@@ -100,7 +111,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       // กรองเฉพาะสินค้าที่ยังไม่มีข้อมูลหรือยังไม่เคยโหลด
       const itemsToLoad = items.filter(item => 
-        (!item.name || !item.price) && !loadedProductsRef.current[item.productId]
+        !item.garment && (!item.name || !item.price) && !loadedProductsRef.current[item.productId]
       );
       
       // ถ้าไม่มีสินค้าที่ต้องโหลดข้อมูลเพิ่ม ให้ข้ามไป
@@ -156,6 +167,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items]); // มี items เป็น dependency เพราะต้องตรวจสอบว่ามีสินค้าใดที่ยังไม่มีรายละเอียด
 
+  const addGarment = useCallback((currency: CartCurrency) => {
+    if (!pilotCurrencies.includes(currency)) return;
+    setGarmentCurrency(currency);
+    safeStorage.set('garmentCurrency', currency);
+    setItems(previous => previous.some(item => item.garment === garmentPilot) ? previous
+      : [...previous, { garment: garmentPilot, productId: garmentPilot, quantity: 1, name: 'GARMENTS 013 · Light-blue shirt' }]);
+    setIsCartOpen(true);
+  }, []);
+
   // Add item to cart - เปลี่ยนเป็นรับแค่ productId และ quantity
   const addItem = (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour'>) => {
     if (!/^[a-f\d]{24}$/i.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1) return;
@@ -199,7 +219,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems(prevItems =>
       prevItems.map(item =>
         cartItemKey(item) === cartItemKey({ productId, colour })
-          ? { ...item, quantity }
+          ? { ...item, quantity: item.garment ? 1 : quantity }
           : item
       )
     );
@@ -230,6 +250,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     isCartOpen,
     setIsCartOpen,
     addItem,
+    addGarment,
+    garmentCurrency,
     removeItem,
     updateQuantity,
     clearCart,

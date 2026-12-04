@@ -37,7 +37,8 @@ export function CartDrawer() {
   const [cartProducts, setCartProducts] = useState<{[key: string]: ProductDetails}>({});
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const totalPrice = items.reduce((sum, item) => sum + (cartProducts[item.productId]?.price ?? item.price ?? 0) * item.quantity, 0);
-  const hasCompleteProducts = items.every(item => !!cartProducts[item.productId]);
+  const hasGarment = items.some(item => item.garment);
+  const hasCompleteProducts = items.every(item => item.garment || !!cartProducts[item.productId]);
 
   // Handle click outside to close drawer - แก้ไขเพื่อให้คลิกได้เฉพาะ backdrop
   useEffect(() => {
@@ -82,7 +83,7 @@ export function CartDrawer() {
   }, [isCartOpen, setIsCartOpen]);
 
   const [priceRevision, setPriceRevision] = useState(0);
-  const productIds = [...new Set(items.map(item => item.productId))].sort().join(',');
+  const productIds = [...new Set(items.filter(item => !item.garment).map(item => item.productId))].sort().join(',');
   useEffect(() => {
     if (!isCartOpen || !productIds) return;
     let active = true;
@@ -231,6 +232,11 @@ export function CartDrawer() {
             ) : (
               <>
                 {items.map((item) => {
+                  if (item.garment) return <div key={item.productId} className="flex items-center justify-between gap-4 border-b border-[#7c4d33]/30 pb-4">
+                    <div><h3 className="text-[#F5F1E6]">GARMENTS 013 · Light-blue shirt</h3>
+                      <p className="text-sm text-[#B49B73]">฿1,000 · One of a kind</p></div>
+                    <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" onClick={event => handleRemoveItem(event, item.productId)}>Remove<span className="sr-only"> Edition 013</span></button>
+                  </div>;
                   // ดึงข้อมูลสินค้าจาก cartProducts
                   const product = getProductDetails(item.productId) || (item.name && typeof item.price === 'number' ? { _id: item.productId, name: item.name, price: item.price, images: [item.image || ''], isOutOfStock: false } : null);
 
@@ -339,10 +345,10 @@ export function CartDrawer() {
               <div className="flex justify-between mb-4">
                 <span className="font-suisse-intl text-[#F5F1E6]">Subtotal</span>
                 <span className="font-suisse-intl-mono text-[#B49B73]">
-                  {hasCompleteProducts ? `$${formatPrice(totalPrice)} USD` : isLoadingProducts ? 'Loading prices…' : 'Prices unavailable'}
+                  {hasGarment ? 'Shown at checkout' : hasCompleteProducts ? `$${formatPrice(totalPrice)} USD` : isLoadingProducts ? 'Loading prices…' : 'Prices unavailable'}
                 </span>
               </div>
-              <p className="text-xs text-[#e3dcd4]/70 mb-4">Shipping and discounts are calculated at checkout. Prices are in USD.</p>
+              <p className="text-xs text-[#e3dcd4]/70 mb-4">{hasGarment ? 'Choose baht, US dollars or pounds for your whole order at checkout.' : 'Shipping and discounts are calculated at checkout. Prices are in USD.'}</p>
               {!hasCompleteProducts && !isLoadingProducts && <p role="alert" className="text-sm text-[#e3dcd4]/80 mb-4">
                 We couldn&apos;t load every item&apos;s current price.{' '}
                 <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" onClick={() => setPriceRevision(value => value + 1)}>Retry prices</button>

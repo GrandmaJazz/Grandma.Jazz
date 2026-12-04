@@ -137,6 +137,13 @@ export const ProductAPI = {
 
 // Orders API
 export const OrderAPI = {
+  garmentPilot: async (): Promise<{ enabled: boolean; available: boolean; sold: boolean }> => {
+    const response = await fetch(`${API_URL}/api/orders/garments-pilot`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return { enabled: false, available: false, sold: false };
+    return response.json();
+  },
+  setGarmentPilot: async (state: 'available' | 'withdrawn' | 'sold'): Promise<{ state: string }> =>
+    fetchWithAuth('/api/orders/garments-pilot', { method: 'PUT', body: JSON.stringify({ state }) }),
   shippingConfig: async (): Promise<{ countries: string[] }> => {
     return fetchWithAuth('/api/orders/shipping-config', { signal: AbortSignal.timeout(20000) });
   },

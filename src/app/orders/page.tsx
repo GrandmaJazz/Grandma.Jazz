@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
-import { formatPrice } from '@/utils/helpers';
+import { checkoutMoney, type CartCurrency } from '@/lib/garmentsPilot';
 
 interface OrderItem {
   product: string;
@@ -24,6 +24,8 @@ interface OrderItem {
 }
 
 interface Order {
+  currency?: CartCurrency;
+  fulfillment?: 'shipping' | 'cafe_pickup';
   _id: string;
   orderItems: OrderItem[];
   totalAmount: number;
@@ -212,12 +214,12 @@ export default function OrdersPage() {
                           <div className="flex justify-between mb-2">
                             <h3 className="font-suisse-intl text-base text-[#F5F1E6]">{item.name}</h3>
                             <span className="text-[#B49B73] text-base font-suisse-intl-mono">
-                              ${formatPrice(item.price * item.quantity)}
+                              {checkoutMoney(item.price * item.quantity, order.currency)}
                             </span>
                           </div>
                           
                           <div className="text-[#e3dcd4]/80 text-sm font-suisse-intl">
-                            ${formatPrice(item.price)} × {item.quantity}
+                            {checkoutMoney(item.price, order.currency)} × {item.quantity}
                           </div>
                         </div>
                       </div>
@@ -234,7 +236,7 @@ export default function OrdersPage() {
                   {/* Order footer */}
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-t border-[#7c4d33]/20 pt-5">
                     <div className="text-[#F5F1E6] font-suisse-intl-mono mb-4 sm:mb-0">
-                      Total: <span className="text-[#B49B73] text-lg">${formatPrice(order.totalAmount)}</span>
+                      Total: <span className="text-[#B49B73] text-lg">{checkoutMoney(order.totalAmount, order.currency)}</span>
                     </div>
                     
                     <Link href={`/orders/${order._id}`}>

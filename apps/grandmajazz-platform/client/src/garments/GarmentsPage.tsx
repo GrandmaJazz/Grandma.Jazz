@@ -220,11 +220,60 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     </div>
   );
 }
+function EditionPurchase() {
+  const [state, setState] = useState("hidden");
+  const [currency, setCurrency] = useState("THB");
+  const slug = "edition-141715bd";
+  const field = useId();
+  useEffect(() => {
+    if (window.parent === window) return;
+    const receive = (event: MessageEvent) => {
+      if (event.origin === window.location.origin && event.source === window.parent &&
+          event.data?.type === "gj:garments-result" && event.data.slug === slug)
+        setState(event.data.state);
+    };
+    window.addEventListener("message", receive);
+    window.parent.postMessage({ type: "gj:garments-status", slug }, window.location.origin);
+    const focus = () => window.parent.postMessage({ type: "gj:garments-status", slug }, window.location.origin);
+    window.addEventListener("focus", focus);
+    return () => { window.removeEventListener("message", receive); window.removeEventListener("focus", focus); };
+  }, [slug]);
+  if (state === "hidden") return null;
+  if (state === "sold") return <p role="status">This piece has found a home.</p>;
+  return <section className="garments-purchase-cue">
+    <p><strong>Happy with the fit?</strong> Use how it fits on Joy as your guide. If you’re happy to take this one-of-a-kind piece as it is, add it to your Grandma Jazz cart.</p>
+    <p>Pick up at the café or ship within Thailand for ฿50 per order.</p>
+    <label htmlFor={field}>Pay in </label><select id={field} value={currency} onChange={event => setCurrency(event.currentTarget.value)}>
+      <option value="THB">Thai baht</option><option value="USD">US dollars</option><option value="GBP">British pounds</option>
+    </select>
+    <button type="button" className="gj-cta gj-cta--compact" disabled={state !== "ready" && state !== "added"} onClick={() => {
+      setState("adding");
+      window.parent.postMessage({ type: "gj:garments-add", slug, currency }, window.location.origin);
+    }}>{state === "added" ? "Open cart" : state === "adding" ? "Adding…" : "Add to cart"}</button>
+    <p aria-live="polite">{state === "unavailable" ? "Not available to add right now. Ask Joy if you have a question." : state === "added" ? "Added to your Grandma Jazz cart." : ""}</p>
+  </section>;
+}
 function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssue; showStaticStatus: boolean }) {
   const details = useRef<HTMLDetailsElement>(null);
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
+  const [liveSold, setLiveSold] = useState(false);
+  useEffect(() => {
+    const slug = edition.slug;
+    if (slug !== "edition-141715bd" || window.parent === window) return;
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent ||
+          event.data?.type !== "gj:garments-result" || event.data.slug !== slug) return;
+      if (event.data.state === "sold") setLiveSold(true);
+    };
+    const refresh = () => window.parent.postMessage({ type: "gj:garments-status", slug }, window.location.origin);
+    window.addEventListener("message", receive);
+    window.addEventListener("focus", refresh);
+    refresh();
+    return () => { window.removeEventListener("message", receive); window.removeEventListener("focus", refresh); };
+  }, [edition.slug]);
   const pickup = garmentsPickup(edition);
+  if (liveSold) return <span className="garments-edition-status" data-sale-status="sold">Found a home</span>;
   if (!pickup) return showStaticStatus ? <EditionStatus edition={edition} /> : null;
   return <>
     <button type="button" className="garments-edition-status garments-pickup-status" data-sale-status="not-sold"
@@ -252,7 +301,7 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
       });
     }}>
       <summary className="gj-cta gj-cta--compact" aria-label={`${pickup.price}, pickup details for Edition ${edition.issueNumber}`} aria-controls={panelId}>{pickup.price}</summary>
-      <div id={panelId} className="garments-pickup-panel"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
+      <div id={panelId} className="garments-pickup-panel">{edition.slug === "edition-141715bd" && expanded ? <EditionPurchase /> : null}<GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
     </details>
   </>;
 }

@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
 import { useUI } from '@/contexts/UIContext';
+import { OrderAPI } from '@/lib/api';
+import { garmentPilot, pilotCurrencies } from '@/lib/garmentsPilot';
 import './platform-publication.css';
 
 // The publication keeps its independent renderer, while the surrounding site
@@ -11,7 +13,7 @@ import './platform-publication.css';
 export default function PlatformPublicationFrame({ section }: { section: 'garments' | 'events' }) {
   const pathname = usePathname() || `/${section}/`;
   const router = useRouter();
-  const { setIsCartOpen } = useCart();
+  const { setIsCartOpen, addGarment } = useCart();
   const { openLoginModal } = useUI();
   const frame = useRef<HTMLIFrameElement>(null);
   const initialPath = useRef(pathname);
@@ -21,6 +23,7 @@ export default function PlatformPublicationFrame({ section }: { section: 'garmen
 
   useEffect(() => { sync(); }, [pathname]);
   useEffect(() => {
+    let active = true;
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
       const message = event.data;
@@ -31,12 +34,30 @@ export default function PlatformPublicationFrame({ section }: { section: 'garmen
         if (normalize(message.path) !== normalize(path.current)) window.history.replaceState(null, '', message.path);
       }
       if (message?.type === 'gj:site-navigation' && typeof message.path === 'string' && /^\/(?!\/|api\/|_next\/)/.test(message.path)) router.push(message.path);
+      if (section === 'garments' && message?.slug === garmentPilot &&
+          (message.type === 'gj:garments-status' || message.type === 'gj:garments-add')) {
+        const source = frame.current?.contentWindow;
+        const respond = (state: string) => {
+          if (active && frame.current?.contentWindow === source)
+            source?.postMessage({ type: 'gj:garments-result', slug: garmentPilot, state }, window.location.origin);
+        };
+        const adding = message.type === 'gj:garments-add';
+        const choice = pilotCurrencies.find(code => code === message.currency);
+        if (adding && (!choice || normalize(path.current) !== `/garments/${garmentPilot}`)) { respond('unavailable'); return; }
+        void OrderAPI.garmentPilot().then(stock => {
+          if (!active || frame.current?.contentWindow !== source) return;
+          if (adding && stock.enabled && stock.available && choice && normalize(path.current) === `/garments/${garmentPilot}`) {
+            addGarment(choice);
+            respond('added');
+          } else respond(stock.enabled ? (stock.sold ? 'sold' : stock.available ? 'ready' : 'unavailable') : 'hidden');
+        }).catch(() => respond(adding ? 'unavailable' : 'hidden'));
+      }
       if (message?.type === 'gj:site-cart') setIsCartOpen(true);
       if (message?.type === 'gj:site-login') openLoginModal();
     };
     window.addEventListener('message', receive);
-    return () => window.removeEventListener('message', receive);
-  }, [section, router, setIsCartOpen, openLoginModal]);
+    return () => { active = false; window.removeEventListener('message', receive); };
+  }, [section, router, setIsCartOpen, openLoginModal, addGarment]);
 
   return <section className="gj-publication-screen" data-publication-section={section} aria-label={section === 'garments' ? 'Garments magazine archive' : 'Grandma Jazz event'}>
     <iframe ref={frame} data-gj-publication="true" src={`${initialPath.current}?embedded=1`} title={section === 'garments' ? 'Garments newsstand and continuous magazine reader' : 'Event details and booking'} className="gj-publication-frame" onLoad={() => { sync(); window.dispatchEvent(new Event('gj:content-layout')); }} />

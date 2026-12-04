@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { InstagramButtonLogo } from '../../../../shared/site/InstagramButtonLogo';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
-import { formatPrice } from '@/utils/helpers';
+import { checkoutMoney, type CartCurrency } from '@/lib/garmentsPilot';
 
 interface OrderItem {
   product: string;
@@ -23,6 +23,8 @@ interface OrderItem {
 }
 
 interface Order {
+  currency?: CartCurrency;
+  fulfillment?: 'shipping' | 'cafe_pickup';
   _id: string;
   orderItems: OrderItem[];
   shippingAddress: string;
@@ -451,12 +453,12 @@ export default function OrderDetailsPage() {
                       <div className="flex justify-between mb-2">
                         <h3 className="font-suisse-intl text-lg text-[#F5F1E6]">{item.name}</h3>
                         <span className="text-[#B49B73] font-suisse-intl-mono">
-                          ${formatPrice(item.price * item.quantity)}
+                          {checkoutMoney(item.price * item.quantity, order.currency)}
                         </span>
                       </div>
                       
                       <div className="text-[#e3dcd4]/80 font-suisse-intl">
-                        ${formatPrice(item.price)} × {item.quantity}
+                        {checkoutMoney(item.price, order.currency)} × {item.quantity}
                       </div>
                     </div>
                   </div>
@@ -471,7 +473,7 @@ export default function OrderDetailsPage() {
                     <>
                       <div className="flex justify-between text-[#e3dcd4] font-suisse-intl">
                         <span>Subtotal</span>
-                        <span>${formatPrice(subtotal)}</span>
+                        <span>{checkoutMoney(subtotal, order.currency)}</span>
                       </div>
                       {order.discountCode && order.discountAmount && order.discountAmount > 0 && (
                         <div className="flex justify-between text-[#7eb47e] font-suisse-intl">
@@ -482,16 +484,16 @@ export default function OrderDetailsPage() {
                             </svg>
                             Discount ({order.discountCode})
                           </span>
-                          <span>-${formatPrice(order.discountAmount)}</span>
+                          <span>-{checkoutMoney(order.discountAmount, order.currency)}</span>
                         </div>
                       )}
                       <div className="flex justify-between text-[#e3dcd4] font-suisse-intl">
                         <span>Shipping to {order.destinationCountry || 'Thailand'}</span>
-                        <span>${formatPrice(order.shippingCost || 0)}</span>
+                        <span>{checkoutMoney(order.shippingCost || 0, order.currency)}</span>
                       </div>
                       <div className="flex justify-between text-[#F5F1E6] font-suisse-intl-mono text-lg pt-3 border-t border-[#7c4d33]/20">
                         <span>Total</span>
-                        <span className="text-[#B49B73]">${formatPrice(order.totalAmount)}</span>
+                        <span className="text-[#B49B73]">{checkoutMoney(order.totalAmount, order.currency)}</span>
                       </div>
                     </>
                   );
@@ -652,7 +654,7 @@ export default function OrderDetailsPage() {
                   <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Address</div>
                   <div 
                     className="text-[#F5F1E6] font-suisse-intl bg-[#181818]/50 p-4 rounded-box cursor-pointer hover:bg-[#181818]/70 transition-colors"
-                    onClick={() => showPopup('Shipping Address', order.shippingAddress)}
+                    onClick={() => showPopup(order.fulfillment === 'cafe_pickup' ? 'Café pickup' : 'Shipping Address', order.shippingAddress)}
                     title="Click to view full address"
                   >
                     {/* ตัดข้อความและแสดงแค่ 3 บรรทัดแรก */}

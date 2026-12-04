@@ -1,14 +1,19 @@
-export interface CheckoutItem { product: string; quantity: number; size?: string; colour?: string }
+import type { CartCurrency } from './garmentsPilot';
+export interface CheckoutItem { product?: string; garment?: string; quantity: number; size?: string; colour?: string }
 export interface CheckoutRequest {
   orderItems: CheckoutItem[];
   destinationCountry: string;
+  shippingAddress?: string;
+  currency?: CartCurrency;
+  fulfillment?: 'shipping' | 'cafe_pickup';
   discountCode?: string | null;
 }
 export interface CheckoutQuote {
   quoteId: string;
-  currency: 'USD';
+  currency: CartCurrency;
+  fulfillment?: 'shipping' | 'cafe_pickup';
   destinationCountry: string;
-  orderItems: Array<CheckoutItem & { name: string; price: number; weight: number; image: string }>;
+  orderItems: Array<CheckoutItem & { name: string; price?: number; unitMinor?: number; weight?: number; image?: string }>;
   subtotalCents: number;
   discountCents: number;
   discountCode: string | null;
@@ -17,8 +22,9 @@ export interface CheckoutQuote {
     service: string;
     rateVersion: string;
     productWeightGrams: number;
-    packagingGrams: number;
-    packedWeightGrams: number;
+    packagingGrams?: number;
+    packedWeightGrams: number | null;
+    requiresDispatchWeight?: boolean;
     shippingCents: number;
   };
 }
