@@ -53,6 +53,16 @@ export default function AdminOrdersPage() {
     finally { setStockUpdate(false); }
   }
 
+  async function changeGarmentCheckout(enabled: boolean) {
+    if (stockUpdate || (enabled && !window.confirm('Open Edition 013 checkout to customers now?'))) return;
+    setStockUpdate(true);
+    try {
+      const result = await OrderAPI.setGarmentCheckout(enabled);
+      setPilot(previous => previous ? { ...previous, enabled: result.enabled } : null);
+      toast.success(result.enabled ? 'Edition 013 checkout is open.' : 'Edition 013 checkout is paused.');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not change checkout.'); }
+    finally { setStockUpdate(false); }
+  }
   const statuses = [
     { id: 'all', name: 'All Orders' },
     { id: 'pending', name: 'Pending' },
@@ -135,6 +145,8 @@ export default function AdminOrdersPage() {
           <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" disabled={stockUpdate} onClick={() => void changeGarmentStock('withdrawn')}>Take off sale</button>
           <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" disabled={stockUpdate} onClick={() => void changeGarmentStock('sold')}>Mark sold at café</button>
         </div>}
+      <button type="button" className="gj-cta gj-cta--compact mt-4" disabled={stockUpdate || (!pilot.enabled && (pilot.stock !== 'available' || !pilot.ratesReady || !pilot.merchant?.chargesEnabled || pilot.merchant.merchantCountry !== 'TH'))}
+          onClick={() => void changeGarmentCheckout(!pilot.enabled)}>{pilot.enabled ? 'Pause checkout' : 'Open checkout for Edition 013'}</button>
       </section>}
       {/* Status Filter */}
       <AnimatedSection animation="fadeIn" className="mb-6">

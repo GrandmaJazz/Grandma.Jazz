@@ -145,6 +145,8 @@ export const OrderAPI = {
   garmentPreflight: async (): Promise<{ merchant: { liveKey:boolean; chargesEnabled:boolean; merchantCountry?:string } | null; ratesReady:boolean;
     stockReady:boolean; enabled:boolean; stock:'available' | 'withdrawn' | 'held' | 'sold' | 'unconfirmed' | null }> =>
     fetchWithAuth('/api/orders/garments-pilot/preflight', { signal:AbortSignal.timeout(8000) }),
+  setGarmentCheckout: async (enabled: boolean): Promise<{ enabled:boolean }> =>
+    fetchWithAuth('/api/orders/garments-pilot/checkout', { method:'PUT', body:JSON.stringify({enabled}) }),
   setGarmentPilot: async (state: 'available' | 'withdrawn' | 'sold'): Promise<{ state: string }> =>
     fetchWithAuth('/api/orders/garments-pilot', { method: 'PUT', body: JSON.stringify({ state }) }),
   shippingConfig: async (): Promise<{ countries: string[] }> => {
