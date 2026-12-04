@@ -5,6 +5,9 @@ import { SITE_CHROME_CSS } from './chromeStyles';
 
 import { useState, useEffect, useRef, useCallback, type ElementType } from 'react';
 import "./site-chrome.css";
+import { LanguageSelect } from './LanguageSelect';
+import { useSiteLanguage } from './useSiteLanguage';
+import { navigationLabels } from './siteLocale';
 
 type HeaderProps = {
   pathname: string;
@@ -24,6 +27,9 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
   onCart = () => { window.location.href = '/products/?cart=open'; },
   onLogin = () => { window.location.href = '/login/'; },
 }: HeaderProps) {
+  const { language } = useSiteLanguage();
+  const labels = navigationLabels(language);
+  const showLanguages = !/^\/(admin|private)(\/|$)/.test(pathname);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isMenuTransitioning, setIsMenuTransitioning] = useState(false);
@@ -281,25 +287,25 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
               <nav className="flex items-center gap-4">
                 <NavigationLink href="/products/" className="group relative">
                   <span className="text-sm font-roboto-light uppercase tracking-wider text-[#F5F1E6] transition-all duration-300 group-hover:text-[#B49B73]">
-                    Shop All
+                    <span lang={language}>{labels.shop}</span>
                   </span>
                   <div className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#B49B73] to-[#F5D76E] transition-all duration-300 group-hover:w-full"></div>
                 </NavigationLink>
                 <NavigationLink href={EVENTS_BOOKING_URL} className="group relative">
                   <span className="text-sm font-roboto-light uppercase tracking-wider text-[#F5F1E6] transition-all duration-300 group-hover:text-[#B49B73]">
-                    EVENTS
+                    <span lang={language}>{labels.events}</span>
                   </span>
                   <div className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#B49B73] to-[#F5D76E] transition-all duration-300 group-hover:w-full"></div>
                 </NavigationLink>
                 <NavigationLink href="/family/" className="group relative">
                   <span className="text-sm font-roboto-light uppercase tracking-wider text-[#F5F1E6] transition-all duration-300 group-hover:text-[#B49B73]">
-                    Family
+                    <span lang={language}>{labels.family}</span>
                   </span>
                   <div className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#B49B73] to-[#F5D76E] transition-all duration-300 group-hover:w-full"></div>
                 </NavigationLink>
                 <NavigationLink href="/blogs/" className="group relative">
                   <span className="text-sm font-roboto-light uppercase tracking-wider text-[#F5F1E6] transition-all duration-300 group-hover:text-[#B49B73]">
-                    Blogs
+                    <span lang={language}>{labels.journal}</span>
                   </span>
                   <div className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#B49B73] to-[#F5D76E] transition-all duration-300 group-hover:w-full"></div>
                 </NavigationLink>
@@ -321,6 +327,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
 
               {/* Desktop Right Nav */}
               <div className="flex items-center gap-4">
+                {showLanguages && <LanguageSelect />}
                 <NavigationLink href="/garments/" aria-label="Garments magazine" className="group shrink-0">
                   <img src="/images/garments.png" alt="Garments" width={1031} height={218}
                     className="h-6 w-auto max-w-28 object-contain transition-transform duration-300 group-hover:scale-105" />
@@ -473,10 +480,10 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
             {/* Menu Items at Top */}
             <nav className="flex flex-col items-center space-y-6 mb-8">
               {[
-                { title: 'SHOP ALL', href: '/products/',  },
-                { title: 'EVENTS', href: EVENTS_BOOKING_URL,  },
-                { title: 'FAMILY', href: '/family/',  },
-                { title: 'BLOGS', href: '/blogs/',  }
+                { title: labels.shop, href: '/products/',  },
+                { title: labels.events, href: EVENTS_BOOKING_URL,  },
+                { title: labels.family, href: '/family/',  },
+                { title: labels.journal, href: '/blogs/',  }
               ].map((item, index) => {
                 const linkClass = `group relative uppercase text-lg font-roboto-light tracking-wider transition-all duration-500 ease-out transform hover:text-[#B49B73] hover:scale-110 ${
                   isMenuTransitioning ? 'opacity-0 translate-y-[-20px]' : 'opacity-100 translate-y-0'
@@ -492,11 +499,12 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
                     style={{ transitionDelay: `${index * 0.1}s` }}
                     onClick={handleToggleMenu}
                   >
-                    {item.title}
+                    <span lang={language}>{item.title}</span>
                     {underline}
                   </NavigationLink>
                 );
               })}
+              {showLanguages && <LanguageSelect />}
               <NavigationLink href="/garments/" aria-label="Garments magazine" onClick={handleToggleMenu}
                 className="group py-1 transition-transform duration-300 hover:scale-105">
                 <img src="/images/garments.png" alt="Garments" width={1031} height={218}
