@@ -47,7 +47,7 @@ export default function VisitPage() {
             <address className="mt-5 not-italic leading-relaxed text-[#F5F1E6]/80">
               Grandma Jazz<br />13/20 Moo 6<br />Kamala, Kathu, Phuket 83150<br />Thailand
             </address>
-            <p className="mt-6 text-[#F5F1E6]/80">{BUSINESS_HOURS.display}</p>
+            <p className="mt-6 text-[#F5F1E6]/80"><VisitTranslation text="hours">{BUSINESS_HOURS.display}</VisitTranslation></p>
             <p className="mt-2 text-sm text-[#F5F1E6]/60"><VisitTranslation text="holidays" /></p>
             <a
               href={GOOGLE_MAPS_URL}

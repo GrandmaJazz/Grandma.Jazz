@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useCallback, type ElementType } from 'reac
 import "./site-chrome.css";
 import { LanguageSelect } from './LanguageSelect';
 import { useSiteLanguage } from './useSiteLanguage';
-import { navigationLabels } from './siteLocale';
+import { allowPublicLanguageTools, navigationLabels } from './siteLocale';
 
 type HeaderProps = {
   pathname: string;
@@ -29,7 +29,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
 }: HeaderProps) {
   const { language } = useSiteLanguage();
   const labels = navigationLabels(language);
-  const showLanguages = !/^\/(admin|private)(\/|$)/.test(pathname);
+  const showLanguages = allowPublicLanguageTools(pathname);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isMenuTransitioning, setIsMenuTransitioning] = useState(false);

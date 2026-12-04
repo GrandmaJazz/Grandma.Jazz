@@ -1,9 +1,9 @@
 'use client';
 
-import { useId, type ElementType } from 'react';
+import { useEffect, useState, useId, type ElementType } from 'react';
 import { LanguageSelect } from './LanguageSelect';
 import { useSiteLanguage } from './useSiteLanguage';
-import { navigationLabels } from './siteLocale';
+import { allowPublicLanguageTools, navigationLabels } from './siteLocale';
 
 import "./site-chrome.css";
 import { useLogoPulse } from "./useLogoPulse";
@@ -80,8 +80,12 @@ function MapsIcon({ pulse }: { pulse: string | undefined }) {
   );
 }
 
-export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = false }: { linkComponent?: ElementType; homepage?: boolean } = {}) => {
+export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = false, pathname }: { linkComponent?: ElementType; homepage?: boolean; pathname?: string } = {}) => {
   const { language } = useSiteLanguage();
+  const [showLanguages, setShowLanguages] = useState(false);
+  useEffect(() => {
+    setShowLanguages(allowPublicLanguageTools(pathname ?? window.location.pathname));
+  }, [pathname]);
   const labels = navigationLabels(language);
   const { group, phase } = useLogoPulse(6);
   return (
@@ -242,7 +246,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                 <h3 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#F5F1E6]/45 mb-5 text-center lg:text-left">
                   Explore
                 </h3>
-                <div className="mb-4 flex justify-center lg:justify-start"><LanguageSelect /></div>
+                {showLanguages && <div className="mb-4 flex justify-center lg:justify-start"><LanguageSelect /></div>}
                 <ul className="flex flex-wrap gap-x-6 gap-y-3 justify-center lg:justify-start max-w-md mx-auto lg:mx-0 list-none p-0 m-0">
                   <li><NavigationLink href="/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Home</NavigationLink></li>
                   <li><NavigationLink href="/visit/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Visit' : labels.visit}</span></NavigationLink></li>
