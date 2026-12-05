@@ -28,7 +28,7 @@ export default function HostListEntry() {
     const controller = new AbortController();
     fetch('/events/api/v1/auth/me', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
       .then(response => {
-        if (!controller.signal.aborted && response.ok) router.replace(organizerUrl);
+        if (!controller.signal.aborted && response.ok) window.location.replace(organizerUrl);
       })
       .catch(() => {});
     return () => controller.abort();
@@ -44,7 +44,7 @@ export default function HostListEntry() {
         {isAdmin ? 'Open in Admin Portal' : 'Use my website sign-in'}
       </Link>}
       {isAuthenticated && !isAdmin && <p className="text-sm text-white/75">Your website account doesn’t have admin access.</p>}
-      <Link href={organizerUrl} className={isAuthenticated && !isAdmin ? 'gj-cta' : 'gj-cta gj-cta--quiet'}>Organizer sign-in</Link>
+      <a href={organizerUrl} className={isAuthenticated && !isAdmin ? 'gj-cta' : 'gj-cta gj-cta--quiet'}>Organizer sign-in</a>
     </div>}
   </section>;
 }
