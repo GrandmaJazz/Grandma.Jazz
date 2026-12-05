@@ -108,6 +108,13 @@ const copy = {
     "每周六下午 4:20（普吉当地时间）。问答活动免费，可以和朋友一起来，也可以到店后找队友。座位有限。",
     "Todos los sábados a las 16:20, hora de Phuket. Participar es gratis. Ven con amigos o encuentra a tu equipo aquí. Las plazas son limitadas."
   ],
+  "quizTickets": [
+    "Each person needs their own free ticket under their Family name. Not part of the Family yet? You can join on the booking page.",
+    "แต่ละคนต้องจองบัตรฟรีของตัวเองโดยใช้ชื่อ Family ของตัวเอง ยังไม่ได้เป็นสมาชิก Family ใช่ไหม? สมัครได้ในหน้าจองเลย",
+    "Каждому нужен свой бесплатный билет, оформленный на своё имя в Семье. Если вы ещё не в Семье, присоединиться можно прямо при бронировании.",
+    "每位来宾都需要用自己的 Family 昵称预订一张免费票。还没加入 Family？可以直接在订票页面加入。",
+    "Cada persona necesita su propia entrada gratuita, reservada con su nombre de Familia. ¿Todavía no eres parte de la Familia? Puedes unirte en la página de reservas."
+  ],
   "events": [
     "See upcoming quiz sessions",
     "ดูวันจัดควิซครั้งถัดไป",

@@ -82,6 +82,7 @@ export default function VisitPage() {
             <div>
               <h3 className="gj-section-title"><VisitTranslation text="quizQ"><AccentText text="When is the weekly quiz?" /></VisitTranslation></h3>
               <p className="gj-section-copy mt-3"><VisitTranslation text="quizA">Every Saturday at 4:20 pm, Phuket time. Our Quiz Session is <strong className="gj-copy-highlight">free to join</strong>. Come with friends or meet your team here. Seating is limited.</VisitTranslation></p>
+              <p className="gj-section-copy mt-3"><VisitTranslation text="quizTickets"><strong className="gj-copy-highlight">Each person needs their own free ticket</strong> under their Family name. Not part of the Family yet? You can join on the booking page.</VisitTranslation></p>
               <Link href="/events/" className="gj-cta mt-4"><VisitTranslation text="events" /> <span aria-hidden="true">→</span></Link>
             </div>
             <div>
