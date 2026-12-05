@@ -3,7 +3,7 @@
 
 import { AccentText } from '@/components/AccentText';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import LogoLoadingSpinner from '@/components/LogoLoadingSpinner';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -48,6 +48,7 @@ export default function CheckoutPage() {
   const [quoteError, setQuoteError] = useState('');
   const [quoteRevision, setQuoteRevision] = useState(0);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const confirmDialog = useRef<HTMLDivElement>(null);
   const [discountCode, setDiscountCode] = useState('');
   const [selectedDiscountCode, setSelectedDiscountCode] = useState<string | null>(null);
   const destinationAllowed = hasGarment || (!countriesError && countries.includes(destinationCountry));
@@ -148,6 +149,40 @@ export default function CheckoutPage() {
     }).finally(() => clearTimeout(timeout)), request.fulfillment ? 350 : 0);
     return () => { active = false; clearTimeout(debounce); clearTimeout(timeout); controller.abort(); };
   }, [quoteKey, isAuthenticated, items.length, quoteRevision, hasShirt, shirtSize, missingColour]);
+
+  useEffect(() => {
+    if (!showConfirmModal) return;
+    const panel = confirmDialog.current;
+    if (!panel) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.focus({ preventScroll: true });
+    const keepFocusInDialog = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowConfirmModal(false);
+        document.body.style.overflow = '';
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const buttons = [...panel.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      if (!buttons.includes(active as HTMLElement) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener('keydown', keepFocusInDialog);
+    return () => {
+      document.removeEventListener('keydown', keepFocusInDialog);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [showConfirmModal]);
 
   // Validate form
   const validateForm = () => {
@@ -567,12 +602,18 @@ export default function CheckoutPage() {
       {/* Confirmation Modal */}
       {showConfirmModal && (
         <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[10001] p-4"
           style={{ animation: 'fadeIn 0.2s ease-out forwards' }}
           onClick={closeConfirmModal}
         >
           <div
-            className="bg-[#181818] border border-[#B49B73]/30 rounded-box p-8 max-w-lg w-full shadow-2xl"
+            ref={confirmDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="checkout-confirmation-title"
+            aria-describedby="checkout-confirmation-summary"
+            tabIndex={-1}
+            className="max-h-[calc(100dvh-2rem)] overflow-auto bg-[#181818] border border-[#B49B73]/30 rounded-box p-8 max-w-lg w-full shadow-2xl"
             style={{ animation: 'scaleIn 0.3s ease-out forwards' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -587,12 +628,12 @@ export default function CheckoutPage() {
             </div>
 
             {/* Title */}
-            <h3 className="text-2xl font-editorial-ultralight text-[#B49B73] text-center mb-2">
+            <h3 id="checkout-confirmation-title" className="text-2xl font-editorial-ultralight text-[#B49B73] text-center mb-2">
               Grandma Says
             </h3>
 
             {/* Message */}
-            <p className="text-[#F5F1E6] text-center font-suisse-intl mb-8 leading-relaxed">
+            <p id="checkout-confirmation-summary" className="text-[#F5F1E6] text-center font-suisse-intl mb-8 leading-relaxed">
               {pickup ? 'Check your items and café pickup total before paying.' : 'Check your items, address and delivery total before paying.'} You can notify us of a change-of-mind return within 14 days of delivery; your legal rights for wrong, damaged or faulty items always apply.
             </p>
 
