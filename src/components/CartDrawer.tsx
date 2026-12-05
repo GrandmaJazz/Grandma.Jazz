@@ -1,5 +1,6 @@
 //src/components/CartDrawer.tsx
 'use client';
+import { garmentCartPiece } from '../../shared/site/GarmentsPickup';
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -232,10 +233,11 @@ export function CartDrawer() {
             ) : (
               <>
                 {items.map((item) => {
-                  if (item.garment) return <div key={item.productId} className="flex items-center justify-between gap-4 border-b border-[#7c4d33]/30 pb-4">
-                    <div><h3 className="text-[#F5F1E6]">GARMENTS 013 · Light-blue shirt</h3>
-                      <p className="text-sm text-[#B49B73]">฿1,000 · One of a kind</p></div>
-                    <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" onClick={event => handleRemoveItem(event, item.productId)}>Remove<span className="sr-only"> Edition 013</span></button>
+                  const garment = garmentCartPiece(item.garment);
+                  if (garment) return <div key={item.productId} className="flex items-center justify-between gap-4 border-b border-[#7c4d33]/30 pb-4">
+                    <div><h3 className="text-[#F5F1E6]">{garment.name}</h3>
+                      <p className="text-sm text-[#B49B73]">{garment.price} · One of a kind</p></div>
+                    <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" onClick={event => handleRemoveItem(event, item.productId)}>Remove<span className="sr-only"> Edition {garment.issue}</span></button>
                   </div>;
                   // ดึงข้อมูลสินค้าจาก cartProducts
                   const product = getProductDetails(item.productId) || (item.name && typeof item.price === 'number' ? { _id: item.productId, name: item.name, price: item.price, images: [item.image || ''], isOutOfStock: false } : null);

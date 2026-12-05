@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { checkoutMoney, type CartCurrency } from '@/lib/garmentsPilot';
+import GarmentsCatalogStock from '@/components/admin/GarmentsCatalogStock';
 
 interface Order {
   currency?: CartCurrency;
@@ -148,6 +149,7 @@ export default function AdminOrdersPage() {
       <button type="button" className="gj-cta gj-cta--compact mt-4" disabled={stockUpdate || (!pilot.enabled && (pilot.stock !== 'available' || !pilot.ratesReady || !pilot.merchant?.chargesEnabled || pilot.merchant.merchantCountry !== 'TH'))}
           onClick={() => void changeGarmentCheckout(!pilot.enabled)}>{pilot.enabled ? 'Pause checkout' : 'Open checkout for Edition 013'}</button>
       </section>}
+      <GarmentsCatalogStock />
       {/* Status Filter */}
       <AnimatedSection animation="fadeIn" className="mb-6">
         <div className="bg-[#181818] p-4 sm:p-5 rounded-box border border-[#7c4d33]/30">

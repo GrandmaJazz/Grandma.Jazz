@@ -223,11 +223,11 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
     </div>
   );
 }
-function EditionPurchase() {
+const domesticPilotSlug = "edition-141715bd";
+function EditionPurchase({ slug }: { slug:string }) {
   const { language } = useSiteLanguage();
   const [state, setState] = useState("hidden");
   const [currency, setCurrency] = useState("THB");
-  const slug = "edition-141715bd";
   const field = useId();
   useEffect(() => {
     if (window.parent === window) return;
@@ -246,7 +246,7 @@ function EditionPurchase() {
   if (state === "sold") return <p role="status" lang={language}>{garmentsText(language, "soldNotice")}</p>;
   return <section className="garments-purchase-cue" lang={language}>
     <p><strong>{garmentsText(language, "happy")}</strong> {garmentsText(language, "happyDetails")}</p>
-    <p>{garmentsText(language, "shipping")}</p>
+    <p>{garmentsText(language, slug === domesticPilotSlug ? "shipping" : "studio")}</p>
     <label htmlFor={field}>{garmentsText(language, "payIn")} </label><select id={field} value={currency} onChange={event => setCurrency(event.currentTarget.value)}>
       {checkoutCurrencies.map(([code]) => <option key={code} value={code}>{garmentsCurrencyLabel(language, code)}</option>)}
     </select>
@@ -263,9 +263,10 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
   const [liveSold, setLiveSold] = useState(false);
+  const pickup = garmentsPickup(edition);
   useEffect(() => {
     const slug = edition.slug;
-    if (slug !== "edition-141715bd" || window.parent === window) return;
+    if (!pickup || window.parent === window) return;
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent ||
           event.data?.type !== "gj:garments-result" || event.data.slug !== slug) return;
@@ -276,8 +277,7 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
     window.addEventListener("focus", refresh);
     refresh();
     return () => { window.removeEventListener("message", receive); window.removeEventListener("focus", refresh); };
-  }, [edition.slug]);
-  const pickup = garmentsPickup(edition);
+  }, [edition.slug, Boolean(pickup)]);
   if (liveSold) return <span className="garments-edition-status" data-sale-status="sold" lang={language}>{garmentsText(language, "sold")}</span>;
   if (!pickup) return showStaticStatus ? <EditionStatus edition={edition} /> : null;
   return <>
@@ -306,7 +306,7 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
       });
     }}>
       <summary className="gj-cta gj-cta--compact" lang={language} aria-label={`${pickup.price} · ${garmentsText(language, "pickupDetails")} · ${garmentsEditionLabel(language, edition.issueNumber)}`} aria-controls={panelId}>{pickup.price}</summary>
-      <div id={panelId} className="garments-pickup-panel">{edition.slug === "edition-141715bd" && expanded ? <EditionPurchase /> : null}<GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
+      <div id={panelId} className="garments-pickup-panel">{expanded ? <EditionPurchase slug={edition.slug} /> : null}<GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
     </details>
   </>;
 }

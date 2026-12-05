@@ -15,6 +15,12 @@ const pieces = new Map<string, readonly [string, string, 1000 | 1500 | 2000]>([
   ["edition-141715bd", ["013", "Light-blue short-sleeve shirt", 1000]],
 ]);
 
+export function garmentCartPiece(slug: unknown) {
+  const item = typeof slug === "string" ? pieces.get(slug) : undefined;
+  return item && { issue: item[0], name: `GARMENTS ${item[0]} · ${item[1]}`, price: `฿${item[2].toLocaleString("en-US")}` };
+}
+export const garmentCartSlugs = Array.from(pieces.keys());
+
 export function garmentsPickup(edition: { id?: string; slug: string; issueNumber: string; isDevelopmentFixture?: boolean }) {
   const item = pieces.get(edition.slug);
   if (!item || !edition.id || item[0] !== edition.issueNumber || editionSaleStatus({ ...edition, id: edition.id }) !== "not-sold") return;

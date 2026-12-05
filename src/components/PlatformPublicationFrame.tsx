@@ -6,6 +6,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useUI } from '@/contexts/UIContext';
 import { OrderAPI } from '@/lib/api';
 import { garmentPilot, pilotCurrencies } from '@/lib/garmentsPilot';
+import { garmentCartPiece } from '../../shared/site/GarmentsPickup';
 import './platform-publication.css';
 
 // The publication keeps its independent renderer, while the surrounding site
@@ -34,22 +35,23 @@ export default function PlatformPublicationFrame({ section }: { section: 'garmen
         if (normalize(message.path) !== normalize(path.current)) window.history.replaceState(null, '', message.path);
       }
       if (message?.type === 'gj:site-navigation' && typeof message.path === 'string' && /^\/(?!\/|api\/|_next\/)/.test(message.path)) router.push(message.path);
-      if (section === 'garments' && message?.slug === garmentPilot &&
+      if (section === 'garments' && garmentCartPiece(message?.slug) &&
           (message.type === 'gj:garments-status' || message.type === 'gj:garments-add')) {
+        const slug: string = message.slug;
         const source = frame.current?.contentWindow;
         const respond = (state: string) => {
           if (active && frame.current?.contentWindow === source)
-            source?.postMessage({ type: 'gj:garments-result', slug: garmentPilot, state }, window.location.origin);
+            source?.postMessage({ type: 'gj:garments-result', slug, state }, window.location.origin);
         };
         const adding = message.type === 'gj:garments-add';
         const choice = pilotCurrencies.find(code => code === message.currency);
-        if (adding && (!choice || normalize(path.current) !== `/garments/${garmentPilot}`)) { respond('unavailable'); return; }
-        void OrderAPI.garmentPilot().then(stock => {
+        if (adding && (!choice || normalize(path.current) !== `/garments/${slug}`)) { respond('unavailable'); return; }
+        void (slug === garmentPilot ? OrderAPI.garmentPilot() : OrderAPI.garmentStock(slug)).then(stock => {
           if (!active || frame.current?.contentWindow !== source) return;
-          if (adding && stock.enabled && stock.available && choice && normalize(path.current) === `/garments/${garmentPilot}`) {
-            addGarment(choice);
+          if (adding && stock.enabled && stock.available && choice && normalize(path.current) === `/garments/${slug}`) {
+            addGarment(choice, slug);
             respond('added');
-          } else respond(stock.enabled ? (stock.sold ? 'sold' : stock.available ? 'ready' : 'unavailable') : 'hidden');
+          } else respond(stock.sold ? 'sold' : stock.enabled ? (stock.available ? 'ready' : 'unavailable') : 'hidden');
         }).catch(() => respond(adding ? 'unavailable' : 'hidden'));
       }
       if (message?.type === 'gj:site-cart') setIsCartOpen(true);

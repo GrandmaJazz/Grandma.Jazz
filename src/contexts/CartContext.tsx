@@ -6,7 +6,8 @@ import { toast } from 'react-hot-toast';
 import { getCartProduct } from '@/lib/cartProducts';
 import { cartItemKey, productColours } from '@/lib/productOptions';
 import { safeStorage } from '@/lib/safeStorage';
-import { garmentPilot, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
+import { pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
+import { garmentCartPiece } from "../../shared/site/GarmentsPickup";
 import { trackAddToCart } from '@/lib/ecommerceAnalytics';
 
 // เพิ่ม interface สำหรับข้อมูลที่เพิ่มเติมในหน้า checkout
@@ -19,7 +20,7 @@ export interface CartItemWithDetails extends CartItem {
 // Define types - เก็บเฉพาะ ID และจำนวนเท่านั้น
 export interface CartItem {
   productId: string;
-  garment?: typeof garmentPilot;
+  garment?: string;
   quantity: number;
   colour?: string;
 }
@@ -32,7 +33,7 @@ interface CartContextType {
   isCartOpen: boolean;
   setIsCartOpen: (isOpen: boolean) => void;
   garmentCurrency: CartCurrency;
-  addGarment: (currency: CartCurrency) => void;
+  addGarment: (currency: CartCurrency, slug: string) => void;
   addItem: (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour'>) => void;
   removeItem: (productId: string, colour?: string) => void;
   updateQuantity: (productId: string, quantity: number, colour?: string) => void;
@@ -69,7 +70,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         const parsed = JSON.parse(storedCart);
         if (Array.isArray(parsed)) setItems(parsed.flatMap(item => {
-          if (item?.garment === garmentPilot) return [{ productId: garmentPilot, garment: garmentPilot, quantity: 1, name: 'GARMENTS 013 · Light-blue shirt' }];
+          const piece = garmentCartPiece(item?.garment);
+          if (piece) return [{ productId:item.garment,garment:item.garment,quantity:1,name:piece.name }];
           return typeof item?.productId === 'string' && /^[a-f\d]{24}$/i.test(item.productId) ? [item] : [];
         }).filter((item, index, all) => !item.garment || all.findIndex(line => line.garment === item.garment) === index));
       } catch (error) {
@@ -167,12 +169,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items]); // มี items เป็น dependency เพราะต้องตรวจสอบว่ามีสินค้าใดที่ยังไม่มีรายละเอียด
 
-  const addGarment = useCallback((currency: CartCurrency) => {
-    if (!pilotCurrencies.includes(currency)) return;
+  const addGarment = useCallback((currency: CartCurrency, slug: string) => {
+    const piece = garmentCartPiece(slug);
+    if (!piece || !pilotCurrencies.includes(currency)) return;
     setGarmentCurrency(currency);
     safeStorage.set('garmentCurrency', currency);
-    setItems(previous => previous.some(item => item.garment === garmentPilot) ? previous
-      : [...previous, { garment: garmentPilot, productId: garmentPilot, quantity: 1, name: 'GARMENTS 013 · Light-blue shirt' }]);
+    setItems(previous => previous.some(item => item.garment === slug) ? previous
+      : [...previous,{garment:slug,productId:slug,quantity:1,name:piece.name}]);
     setIsCartOpen(true);
   }, []);
 

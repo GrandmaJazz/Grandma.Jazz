@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import Image from '@/components/ResponsiveImage';
 import { toast } from 'react-hot-toast';
 import type { CheckoutQuote, CheckoutRequest } from '@/lib/checkout';
-import { checkoutMoney, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
+import { checkoutMoney, garmentPilot, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
 import Link from 'next/link';
 import { checkoutLanguages, checkoutLabel, resolveCheckoutLanguage, type CheckoutLanguage } from '@/lib/checkoutLanguage';
 import { cartItemKey, productColours } from '@/lib/productOptions';
@@ -38,7 +38,9 @@ export default function CheckoutPage() {
   const t = (key: Parameters<typeof checkoutLabel>[1]) => checkoutLabel(language, key);
   const [currencyChoice, setCurrencyChoice] = useState<CartCurrency | null>(null);
   const [fulfillment, setFulfillment] = useState<'shipping' | 'cafe_pickup'>('shipping');
-  const pickup = hasGarment && fulfillment === 'cafe_pickup';
+  const pickupOnly = items.some(item => item.garment && item.garment !== garmentPilot);
+  const activeFulfillment = pickupOnly ? 'cafe_pickup' : fulfillment;
+  const pickup = hasGarment && activeFulfillment === 'cafe_pickup';
   const [shirtSize, setShirtSize] = useState('');
   const missingColour = items.some(item => productColours[item.productId] && !item.colour);
   const hasShirt = items.some(item => item.productId === '6aaa37d4af0110889be25e6c');
@@ -54,7 +56,7 @@ export default function CheckoutPage() {
   const destinationAllowed = hasGarment || (!countriesError && countries.includes(destinationCountry));
   const quoteKey = JSON.stringify({ orderItems: items.map(item => item.garment ? ({ garment: item.garment, quantity: 1 }) : ({ product: item.productId, quantity: item.quantity, ...(item.colour ? { colour: item.colour } : {}), ...(item.productId === '6aaa37d4af0110889be25e6c' && shirtSize ? { size: shirtSize } : {}) })),
     destinationCountry: hasGarment ? 'Thailand' : destinationCountry, discountCode: selectedDiscountCode,
-    ...(hasGarment ? { currency: currencyChoice || garmentCurrency, fulfillment, ...(showRubleEstimate ? { showRubleEstimate: true } : {}), ...(language === 'en' ? {} : { language }), ...(pickup ? {} : { shippingAddress: shippingAddress.trim() }) } : {}) });
+    ...(hasGarment ? { currency: currencyChoice || garmentCurrency, fulfillment:activeFulfillment, ...(showRubleEstimate ? { showRubleEstimate: true } : {}), ...(language === 'en' ? {} : { language }), ...(pickup ? {} : { shippingAddress: shippingAddress.trim() }) } : {}) });
   const quote = quoteResult?.key === quoteKey ? quoteResult.quote : null;
   const currency = quote?.currency || (hasGarment ? currencyChoice || garmentCurrency : 'USD');
   const money = (amount: number) => checkoutMoney(amount, currency, language);
@@ -489,8 +491,8 @@ export default function CheckoutPage() {
 
             {hasGarment && <div className="mb-6 space-y-3">
               <label className="block">{t('fulfillment')}
-                <select className="ml-2 bg-[#181818] text-[#F5F1E6]" value={fulfillment} onChange={event => setFulfillment(event.currentTarget.value === 'cafe_pickup' ? 'cafe_pickup' : 'shipping')}>
-                  <option value="shipping">{t('shipping')}</option><option value="cafe_pickup">{t('pickup')}</option>
+                <select className="ml-2 bg-[#181818] text-[#F5F1E6]" value={activeFulfillment} onChange={event => setFulfillment(event.currentTarget.value === 'cafe_pickup' ? 'cafe_pickup' : 'shipping')}>
+                  {!pickupOnly && <option value="shipping">{t('shipping')}</option>}<option value="cafe_pickup">{t('pickup')}</option>
                 </select>
               </label>
               <label className="block">{t('payIn')}

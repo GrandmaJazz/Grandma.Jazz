@@ -142,6 +142,17 @@ export const OrderAPI = {
     if (!response.ok) return { enabled: false, available: false, sold: false };
     return response.json();
   },
+  garmentStock: async (slug: string): Promise<{enabled:boolean;available:boolean;sold:boolean}> => {
+    const response=await fetch(`${API_URL}/api/orders/garments-stock/${encodeURIComponent(slug)}`,{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!response.ok)return {enabled:false,available:false,sold:false};
+    return response.json();
+  },
+  garmentStockAdmin: (slug:string): Promise<{state:'unconfirmed'|'available'|'held'|'sold'|'withdrawn';enabled:boolean;catalogReady:boolean}> =>
+    fetchWithAuth(`/api/orders/garments-stock/${encodeURIComponent(slug)}/admin`),
+  setGarmentStock: (slug:string,state:'available'|'withdrawn'|'sold') =>
+    fetchWithAuth(`/api/orders/garments-stock/${encodeURIComponent(slug)}`,{method:'PUT',body:JSON.stringify({state})}),
+  setGarmentStockCheckout: (slug:string,enabled:boolean) =>
+    fetchWithAuth(`/api/orders/garments-stock/${encodeURIComponent(slug)}/checkout`,{method:'PUT',body:JSON.stringify({enabled})}),
   garmentPreflight: async (): Promise<{ merchant: { liveKey:boolean; chargesEnabled:boolean; merchantCountry?:string } | null; ratesReady:boolean;
     stockReady:boolean; enabled:boolean; stock:'available' | 'withdrawn' | 'held' | 'sold' | 'unconfirmed' | null }> =>
     fetchWithAuth('/api/orders/garments-pilot/preflight', { signal:AbortSignal.timeout(8000) }),
