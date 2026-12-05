@@ -40,9 +40,17 @@ function wallHarness() {
   }
   const document=Object.assign(new Target(),{hidden:false,createElement:()=>new Element()});
   const window=Object.assign(new Target(),{innerWidth:390});
+  const memberDates={};
+  const sharedDateSource=fs.readFileSync('apps/grandmajazz-platform/shared/family-original/memberDates.ts','utf8');
+  const cjs={module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022};
+  vm.runInNewContext(ts.transpileModule(sharedDateSource,{compilerOptions:cjs}).outputText,{exports:memberDates});
   const exports={};
+  const requireSharedDate=(id)=>{
+    assert.equal(id,'@shared/family-original/memberDates');
+    return memberDates;
+  };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('apps/grandmajazz-platform/client/src/family-original/components/wallMotion.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
-    exports,window,document,Element,performance:{now:()=>now},
+    exports,require:requireSharedDate,window,document,Element,performance:{now:()=>now},
     requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id),
   });
   const advance=(duration,interval=16)=>{const end=now+duration;while(now<end){now=Math.min(end,now+interval);const batch=[...frames.values()];frames.clear();for(const fn of batch)fn(now);}};
