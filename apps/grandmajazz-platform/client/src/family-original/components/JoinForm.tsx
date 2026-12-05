@@ -1,7 +1,7 @@
 import { FAMILY_MARKETING_COPY, FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "@shared/family-original/marketingChoice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { TITLES, type FamilyMember } from '@/family-original/lib/mockData';
-import { apiUrl } from '@/family-original/lib/api';
+import { FamilyAccessError } from '@/family-original/lib/memberAccess';
 import { familyNicknameSchema } from '@shared/family-original/familyValidation';
 import { BRICK_FRAME, BRICK_LETTER_STROKE, BRICK_LAYOUT as L, BRAND_TITLE_PATHS, brickTextLine, brickTextScale } from '@shared/family-original/brickArtwork';
 import { useId } from 'react';
@@ -19,7 +19,7 @@ function readDraft():Values|null {
 }
 interface JoinFormProps {
   onJoin:(member:Omit<FamilyMember,'id'> & FamilyMarketingChoice)=>Promise<void>;
-  onExistingMember:(member:FamilyMember)=>void;
+  onExistingMember:(email?:string)=>void;
   onWallOnly:()=>void;
   onSubmitStart:()=>void;
   onSubmitError:()=>void;
@@ -114,14 +114,13 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
     locked.current=true;setSubmitting(true);setErrors({});
     const payload:Omit<FamilyMember,'id'> & FamilyMarketingChoice={title:values.title,name:parsed.data,email:values.email.trim(),marketingConsent,marketingConsentVersion:FAMILY_MARKETING_VERSION};
     try{
-      // Preserve existing email lookup and creation workflow; no animation values enter it.
-      let existing:FamilyMember|undefined;
-      try{const res=await fetch(apiUrl('/api/members/check-email'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:payload.email})});
-        if(res.ok){const result=await res.json();if(result.exists)existing=result.member;}
-      }catch{/* The existing API remains authoritative if lookup is unavailable. */}
-      if(existing)onExistingMember(existing);else await onJoin(payload);
+      await onJoin(payload);
       clearSession(T.draftKey);
-    }catch{onSubmitError();setErrors({root:'We couldn’t add your brick. Please try again.'});}
+    }catch(error){
+      onSubmitError();
+      if(error instanceof FamilyAccessError && error.code === 'family_return_required') onExistingMember(payload.email);
+      else setErrors({root:error instanceof FamilyAccessError ? error.message : 'We couldn’t add your brick. Please try again.'});
+    }
     finally{locked.current=false;setSubmitting(false);}
   }
   // A CSS line box and the SVG share the bundled font's ascent/descent and baseline.
@@ -196,7 +195,7 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
         {errors.name&&<p className="brick-error" id={`name-error-${id}`} role="alert">{errors.name}</p>}
         {emailStep&&<div className="brick-email-step">
           <label htmlFor={`email-${id}`}>Email address</label>
-          <p id={`email-help-${id}`}>Your email helps you find your brick again. You can save your brick here after joining.</p>
+          <p id={`email-help-${id}`}>You can use this email to find your brick later. Already joined? Go back to the Wall and open your existing brick.</p>
           <input ref={email} id={`email-${id}`} type="email" autoComplete="email" value={values.email} onChange={e=>update('email',e.target.value)} disabled={pending} aria-describedby={`email-help-${id}${errors.email?` email-error-${id}`:''}`} aria-invalid={!!errors.email}/>
           <label className="brick-marketing-choice">
             <input type="checkbox" checked={marketingConsent} onChange={event=>setMarketingConsent(event.target.checked)} disabled={pending} />

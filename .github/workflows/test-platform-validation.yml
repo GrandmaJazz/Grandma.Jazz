@@ -62,6 +62,7 @@ jobs:
           tests/family-signup.test.ts
           tests/family-signup-lock.test.ts
           tests/family-display-name-uniqueness.test.ts
+          tests/family-member-access.test.ts
           tests/family-marketing-choice.test.ts
           tests/family-email-identity.test.ts
           tests/family-signup-storage.test.ts

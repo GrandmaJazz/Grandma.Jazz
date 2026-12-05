@@ -15,8 +15,8 @@ import CarouselSpeedControl from '../../../../../../src/components/CarouselSpeed
 const normalise = (angle: number) => ((angle % 360) + 360) % 360;
 const ease = (t: number) => t*t*t*(t*(6*t-15)+10);
 
-export function WelcomeBrick({ member, existing, onSave, saving, error, saveHint, publicRecords, dataReady, loadFreshRecords, playCelebration=true, onCelebrationComplete, visible=true, isolating=false, autoIntegrate=false, onAutoIntegrate }: {
-  member: FamilyMember; existing: boolean; onSave: () => void; saving: boolean; error: string; saveHint?: string;
+export function WelcomeBrick({ member, existing, onSave, onChangeTitle, saving, error, saveHint, publicRecords, dataReady, loadFreshRecords, playCelebration=true, onCelebrationComplete, visible=true, isolating=false, autoIntegrate=false, onAutoIntegrate }: {
+  member: FamilyMember; existing: boolean; onSave: () => void; onChangeTitle?: () => void; saving: boolean; error: string; saveHint?: string;
   publicRecords: FamilyMember[]; dataReady: boolean; loadFreshRecords:()=>Promise<FamilyMember[]>;
   playCelebration?:boolean; onCelebrationComplete?:()=>void; visible?:boolean; isolating?:boolean;
   autoIntegrate?:boolean; onAutoIntegrate?:()=>boolean;
@@ -260,7 +260,7 @@ export function WelcomeBrick({ member, existing, onSave, saving, error, saveHint
       </div>
       <button type="button" className="welcome-spinner" data-testid="brick-welcome-display"
         disabled={!ready} data-ready={ready}
-        aria-label={back?'Turn to the front of your brick':'Turn to reveal your 10% discount'}
+        aria-label={back?'Turn to the front of your brick':existing ? 'Turn to the back of your brick' : 'Turn to reveal your 10% discount'}
         aria-describedby="welcome-spin-help">
         <svg className="welcome-depth-shell" viewBox="0 0 5000 1630" aria-hidden="true"><defs><path ref={outline} d={BRICK_BODY.path}/></defs><path ref={shell} fill="#fff"/></svg>
         <div ref={rotor} className="welcome-rotor" data-side={back?'back':'front'} data-spinning="false">
@@ -269,10 +269,15 @@ export function WelcomeBrick({ member, existing, onSave, saving, error, saveHint
             <svg viewBox="0 0 5000 1630" className="welcome-discount">
               <g dangerouslySetInnerHTML={{__html:BRICK_FRAME}}/>
               <g textAnchor="middle" fill="#fff" fontFamily="Roboto, Arial, sans-serif" fontWeight="300">
+                {existing ? <>
+                  <text x="2500" y="695" fontSize="300" fill="#B49B73">Already part of the Family</text>
+                  <text x="2500" y="1065" fontSize="215">Your original brick, still yours.</text>
+                </> : <>
                 <text x="2500" y="425" fontSize="265" fill="#B49B73">Your 10% discount</text>
                 <text x="2500" y="765" fontSize="210">1. Walk up to the Budtender.</text>
                 <text x="2500" y="1040" fontSize="210">2. Say “Thanks Grandma”.</text>
                 <text x="2500" y="1315" fontSize="210">3. Wink with one eye.</text>
+                </>}
               </g>
             </svg>
           </div>
@@ -283,7 +288,7 @@ export function WelcomeBrick({ member, existing, onSave, saving, error, saveHint
         onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}>
         <CarouselSpeedControl
           name="Spin your family brick"
-          label={back?'Hold and slide · tap brick to return':'Hold and slide · tap brick for your 10%'}
+          label={back?'Hold and slide · tap brick to return':existing ? 'Hold and slide · tap to turn your brick' : 'Hold and slide · tap brick for your 10%'}
           disabled={!ready}
           onDrive={driveRail}
           onStep={direction=>coast(direction*360)}
@@ -291,10 +296,11 @@ export function WelcomeBrick({ member, existing, onSave, saving, error, saveHint
       </div>
       </div>
       <div className="welcome-actions" inert={!ready}>
-      <p role="status" className="sr-only">{back?'Your 10% discount: 1. Walk up to the Budtender. 2. Say “Thanks Grandma”. 3. Wink with one eye.':`${member.title} ${member.name}`}</p>
+      <p role="status" className="sr-only">{back?existing?'Already part of the Family. Your original brick, still yours.':'Your 10% discount: 1. Walk up to the Budtender. 2. Say “Thanks Grandma”. 3. Wink with one eye.':`${member.title} ${member.name}`}</p>
       <button type="button" className="gj-cta family-primary-action welcome-save" onClick={onSave} disabled={saving} data-testid="button-save-brick">
         <span className="brick-button-label">{saving?'Saving…':'Save your brick'}</span>
       </button>
+      {onChangeTitle && <button type="button" className="gj-cta gj-cta--quiet" onClick={onChangeTitle}>Change my title</button>}
       {error&&<p role="alert" className="welcome-error">{error}</p>}
       {saveHint&&<p role="status" className="welcome-error">{saveHint}</p>}
       <nav className="welcome-links" aria-label="Grandma Jazz links">

@@ -1,4 +1,7 @@
 import { familySignupRouter } from "./familySignup";
+import { familyMemberAccessRouter } from "./familyMemberAccess";
+import { familyMemberAccessStore } from "./familyMemberAccessStore";
+import { sendQuizHostSmtp } from "./events/quizHostSmtp";
 import { withFamilyMemberEmailLock } from "./familySignupLock";
 import { getFamilyMarketingPermission, recordFamilyMarketingChoice } from "./familyMarketing";
 import { renderOriginalFamilyBrick } from "./familyBrickImage";
@@ -470,6 +473,12 @@ export async function registerRoutes(): Promise<Router> {
     res.set("Content-Disposition", `attachment; filename="grandmajazz-mailchimp-${new Date().toISOString().slice(0, 10)}.pdf"`);
     res.send(pdf);
   });
+
+  app.use("/api/members/access", familyMemberAccessRouter({
+    repository: familyMemberAccessStore,
+    enabled: () => process.env.FAMILY_MEMBER_ACCESS_MODE === "smtp",
+    send: sendQuizHostSmtp,
+  }));
 
   app.use(familySignupRouter({
     storage,
