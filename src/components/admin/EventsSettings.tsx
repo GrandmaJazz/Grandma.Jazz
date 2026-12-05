@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Router, Route, Switch } from 'wouter';
+import { organizerAttendeesPath } from '@/lib/hostListRoute.cjs';
 import { control } from './SettingsUI';
 import Dashboard from './events/manage/Dashboard';
 import EventsList from './events/manage/EventsList';
@@ -9,9 +10,9 @@ import EventEdit from './events/manage/EventEdit';
 import Attendees from './events/manage/Attendees';
 import CheckIn from './events/manage/CheckIn';
 import { SettingsPage, TeamPage } from './events/manage/TeamSettings';
-export default function EventsSettings() {
+export default function EventsSettings({ attendeeEventId }: { attendeeEventId?: string }) {
  const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:1,refetchOnWindowFocus:false}}}));
- const [path,setPath]=useState('/events/manage/settings');
+ const [path,setPath]=useState(() => organizerAttendeesPath(attendeeEventId) || '/events/manage/settings');
  const usePanelLocation=():[string,(to:string)=>void]=>[path,setPath];
  return <QueryClientProvider client={client}><Router hook={usePanelLocation}><div className="native-events space-y-5">
  <nav aria-label="Event management" className="flex flex-wrap gap-2">{[
