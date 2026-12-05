@@ -550,7 +550,7 @@ export default function CheckoutPage() {
       {/* Confirmation Modal */}
       {showConfirmModal && (
         <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[10001] p-4"
           style={{ animation: 'fadeIn 0.2s ease-out forwards' }}
           onClick={closeConfirmModal}
         >
