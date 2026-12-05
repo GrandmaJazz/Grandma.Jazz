@@ -5,6 +5,7 @@ import {
   familyMarketingChoiceSchema, hasRecordedMarketingPermission,
   type FamilyMarketingChoice, type RecordedMarketingPermission,
 } from "../shared/family-original/marketingChoice";
+import { FAMILY_DISPLAY_NAME_TAKEN, FamilyDisplayNameTakenError } from "./familyDisplayNameUniqueness";
 import type { AdmissionResult } from "./mailchimpAdmission";
 
 export type FamilySignupStore = {
@@ -30,21 +31,14 @@ const emailSchema = z.string().trim().email().transform(email => email.toLowerCa
 export function familySignupRouter(dependencies: SignupDependencies) {
   const app = Router();
 
-  // Returning-member lookup is read-only. It never retries an old welcome,
-  // changes consent, updates a provider profile, or re-enrols an opt-out.
-  app.post("/api/members/check-email", async (req, res) => {
-    const email = emailSchema.safeParse(req.body?.email);
-    if (!email.success) { res.status(400).json({ error: "A valid email is required" }); return; }
-    try {
-      const member = await dependencies.storage.findMemberByEmail(email.data);
-      res.set("Cache-Control", "no-store");
-      res.json(member ? {
-        exists: true, emailSent: false, emailQueued: false,
-        member: { id: member.id, title: member.title, name: member.name },
-      } : { exists: false });
-    } catch {
-      res.status(500).json({ error: "Failed to check email" });
+  // Legacy clients may still call this during rollout. Give the same reply for
+  // every valid address; proving inbox ownership happens in the returning flow.
+  app.post("/api/members/check-email", (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!emailSchema.safeParse(req.body?.email).success) {
+      res.status(400).json({ error: "A valid email is required" }); return;
     }
+    res.json({ ok: true });
   });
 
   app.post("/api/members", async (req, res) => {
@@ -64,7 +58,7 @@ export function familySignupRouter(dependencies: SignupDependencies) {
       const member = selection.member;
       if (!selection.created) {
         res.set("Cache-Control", "no-store");
-        res.json({ ...member, emailSent: false, emailQueued: false });
+        res.status(409).json({ code: "family_return_required", error: "Already part of the Family? Open your existing brick to continue." });
         return;
       }
 
@@ -91,7 +85,12 @@ export function familySignupRouter(dependencies: SignupDependencies) {
       // on-screen brick. No independent email transport runs in this path.
       res.set("Cache-Control", "no-store");
       res.status(201).json({ ...member, mailchimpAdded, emailSent: false, emailQueued });
-    } catch {
+    } catch (error) {
+      res.set("Cache-Control", "private, no-store");
+      if (error instanceof FamilyDisplayNameTakenError) {
+        res.status(409).json({ code: FAMILY_DISPLAY_NAME_TAKEN, error: error.message });
+        return;
+      }
       res.status(500).json({ error: "Failed to create member" });
     }
   });

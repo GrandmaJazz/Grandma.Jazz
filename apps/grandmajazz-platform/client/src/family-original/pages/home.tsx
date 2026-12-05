@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { WelcomeBrick } from "@/family-original/components/WelcomeBrick";
 import { Badge } from "@/family-original/components/Brick";
 import { JoinForm } from "@/family-original/components/JoinForm";
+import { ReturningFamilyDialog, type FamilyDialogMode } from "@/family-original/components/ReturningFamilyDialog";
+import { currentFamilySession, endFamilySession, FamilyAccessError } from "@/family-original/lib/memberAccess";
 import { FamilyMember } from "@/family-original/lib/mockData";
 import { apiUrl } from "@/family-original/lib/api";
 
@@ -23,7 +25,14 @@ async function addMember(member: Omit<FamilyMember, "id">): Promise<FamilyMember
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(member),
   });
-  if (!res.ok) throw new Error("Failed to add member");
+  if (!res.ok) {
+    const result = await res.json().catch(() => null);
+    const code = result?.code;
+    throw new FamilyAccessError(
+      code === "family_name_taken" ? "That Family name is already on the Wall. Try another title or nickname." : "We couldn’t add your brick. Please try again.",
+      code === "family_return_required" || code === "family_name_taken" ? code : undefined,
+    );
+  }
   return res.json();
 }
 
@@ -130,6 +139,24 @@ export default function Home() {
   }, [arrival]);
   const [highlightedMemberId, setHighlightedMemberId] = useState<string | null>(null);
   const [isExistingMember, setIsExistingMember] = useState(false);
+  const [showOwnWallBrick, setShowOwnWallBrick] = useState(false);
+  const [familyAccessEnabled, setFamilyAccessEnabled] = useState(false);
+  const [accessStatus, setAccessStatus] = useState("");
+  const [dialog, setDialog] = useState<FamilyDialogMode | null>(() => {
+    const token = new URLSearchParams(location.hash.slice(1)).get("brick-access");
+    return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? {kind: "verify", token} : null;
+  });
+  const [hasLink] = useState(dialog?.kind === "verify");
+  useEffect(() => {
+    if (new URLSearchParams(location.hash.slice(1)).has("brick-access")) {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+  }, []);
+  useEffect(() => {
+    if (!showOwnWallBrick || !showWallOnly) return;
+    const timer = window.setTimeout(() => setShowOwnWallBrick(false), FAMILY_PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [showOwnWallBrick, showWallOnly]);
   const [celebrationPlayed,setCelebrationPlayed] = useState(false);
   const handleCelebrationComplete=useCallback(()=>setCelebrationPlayed(true),[]);
   const handoff=useJoinHandoff();
@@ -182,14 +209,69 @@ export default function Home() {
     await addMemberMutation.mutateAsync(member);
   };
 
-  const handleExistingMember = (member: FamilyMember) => {
+  const handleExistingMember = useCallback((member: FamilyMember) => {
+    // Returning guests go straight to the real Wall. No welcome animation,
+    // signup mutation, marketing update, promotion or artificial insertion.
     setLatestMember(member);
     setIsExistingMember(true);
     setHasSubmitted(true);
     setHighlightedMemberId(member.id);
-    setShowInstagramInvitation(true);
-    handoff.begin();
+    setShowWallOnly(true);
+    setShowOwnWallBrick(true);
+    setCelebrationPlayed(true);
+    integrationPlayed.current = true;
+    setFamilyAccessEnabled(true);
+    setAccessStatus("");
+    setDialog(null);
+    requestAnimationFrame(() => pageRef.current?.querySelector<HTMLElement>(".family-wall-intro h1")?.focus({preventScroll:true}));
+  }, []);
+  useEffect(() => {
+    let active = true;
+    void currentFamilySession().then(result => {
+      if (!active) return;
+      setFamilyAccessEnabled(result.enabled);
+      if (!hasLink && result.member) handleExistingMember(result.member);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [handleExistingMember, hasLink]);
+
+  const recoverExisting = (email?: string) => {
+    if (!familyAccessEnabled) {
+      setAccessStatus("Already part of the Family? Brick links aren’t available right now. Please ask us at the café.");
+      if (email) setShowWallOnly(true);
+      return;
+    }
+    setAccessStatus("");
+    setDialog({ kind: "request", email });
   };
+  const resetReturningMember = () => {
+    setIsExistingMember(false); setHasSubmitted(false); setLatestMember(null);
+    setShowWallOnly(true); setShowOwnWallBrick(false); setHighlightedMemberId(null);
+    setShowInstagramInvitation(false); setCelebrationPlayed(false);
+    integrationPlayed.current = false;
+    setDownloadError(""); setSaveHint("");
+    handoff.restore();
+  };
+  const signOut = async () => {
+    setAccessStatus("");
+    try { await endFamilySession(); resetReturningMember(); setAccessStatus("You’ve signed out on this device."); }
+    catch { setAccessStatus("Couldn’t sign you out. Please try again."); }
+  };
+  const handleTitleChanged = (member: FamilyMember) => {
+    setLatestMember(member); setDialog(null);
+    setDownloadError(""); setSaveHint("");
+    const update = (records: FamilyMember[]) => records.map(record => record.id === member.id ? { ...record, title: member.title } : record);
+    queryClient.setQueryData<FamilyMember[]>(["members"], records => records && update(records));
+    setWallMembers(update);
+    void queryClient.invalidateQueries({ queryKey: ["members"] });
+  };
+  const refreshTitle = async () => {
+    const { member } = await currentFamilySession();
+    if (!member) { resetReturningMember(); recoverExisting(); return; }
+    handleTitleChanged(member);
+    setAccessStatus("Your title changed in another session. Your brick is up to date.");
+  };
+  const showingWelcome = isExistingMember || handoff.phase === "welcome";
 
   // Prepare the original PNG ahead of the tap so iOS can open its native
   // share sheet within the user gesture's activation window.
@@ -268,13 +350,15 @@ export default function Home() {
           highlightedMemberId={highlightedMemberId}
           paused={arrivalPhase==="isolate"||arrivalPhase==="flight"||(hasSubmitted&&!showWallOnly)}
           browsable={showWallOnly&&!arrivalActive}
-          arrivalMember={arrivalMember}
-          arrivalHold={arrivalActive}
+          arrivalMember={arrivalMember ?? (isExistingMember && showWallOnly && showOwnWallBrick ? latestMember : null)}
+          arrivalHold={arrivalActive || (isExistingMember && showWallOnly && showOwnWallBrick)}
         />
 
       {/* Foreground Content */}
       <div className="family-foreground relative z-10 w-full min-h-dvh flex flex-col items-center pointer-events-none">
-        {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The family <span>wall.</span></h1><p>Real Family names. Your brick belongs here too. Swipe to browse; tap a brick to see when they joined.</p></header>}
+        {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The family <span>wall.</span></h1><p>{isExistingMember && latestMember
+          ? "Welcome back, " + latestMember.title + " " + latestMember.name + ". Find your place on the Wall, then open your brick whenever you’re ready."
+          : "Real Family names. Your brick belongs here too. Swipe to browse; tap a brick to see when they joined."}</p></header>}
         {showWallOnly && !arrivalActive && familyMembers.length===0 && (
           <main className="family-wall-status pointer-events-auto" role="status">
             <p>{isPending?'Loading the family…':isError?'The wall couldn’t load.':'The wall is ready for its first brick.'}</p>
@@ -282,28 +366,29 @@ export default function Home() {
           </main>
         )}
         {/* Main Interaction Area */}
-        <div className="family-join-scene" hidden={showWallOnly} inert={showWallOnly||arrivalActive} aria-hidden={showWallOnly||arrivalActive||undefined} data-handoff={handoff.phase} data-celebrated={celebrationPlayed}>
+        <div className="family-join-scene" hidden={showWallOnly} inert={showWallOnly||arrivalActive} aria-hidden={showWallOnly||arrivalActive||undefined} data-handoff={showingWelcome ? "welcome" : handoff.phase} data-celebrated={celebrationPlayed}>
         <div className="family-handoff-shade" aria-hidden="true" />
         {handoff.phase==='submitting' && <p className="sr-only" role="status">Adding your brick…</p>}
-        {handoff.phase!=='welcome' && <div ref={handoff.formLayer} className="family-form-layer" inert={handoff.phase!=='form'} aria-hidden={handoff.phase!=='form'||undefined}>
+        {!showingWelcome && <div ref={handoff.formLayer} className="family-form-layer" inert={handoff.phase!=='form'} aria-hidden={handoff.phase!=='form'||undefined}>
           <main className="brick-stage pointer-events-auto">
-            <JoinForm onJoin={handleJoin} onExistingMember={handleExistingMember} onWallOnly={()=>{setShowWallOnly(true);requestAnimationFrame(()=>document.querySelector<HTMLElement>(".family-wall-intro h1")?.focus({preventScroll:true}));}}
+            <JoinForm onJoin={handleJoin} onExistingMember={recoverExisting} onWallOnly={()=>{setShowWallOnly(true);requestAnimationFrame(()=>document.querySelector<HTMLElement>(".family-wall-intro h1")?.focus({preventScroll:true}));}}
               onSubmitStart={handoff.hold} onSubmitError={handoff.restore} leaving={hasSubmitted}/>
           </main>
         </div>}
 
-        {showInstagramInvitation && latestMember && handoff.phase==='welcome' && (
+        {showInstagramInvitation && latestMember && showingWelcome && (
           <WelcomeBrick member={latestMember} existing={isExistingMember} publicRecords={familyMembers} dataReady={isFetched}
-            playCelebration={!celebrationPlayed} onCelebrationComplete={handleCelebrationComplete} visible={!showWallOnly&&!arrivalActive} isolating={arrivalPhase==="isolate"}
-            autoIntegrate={!showWallOnly && hasSubmitted && celebrationPlayed && handoff.phase === "welcome" && !arrivalActive && !integrationPlayed.current && !savingBrick} onAutoIntegrate={startArrival}
+            playCelebration={!isExistingMember && !celebrationPlayed} onCelebrationComplete={handleCelebrationComplete} visible={!showWallOnly&&!arrivalActive} isolating={arrivalPhase==="isolate"}
+            autoIntegrate={!isExistingMember && !showWallOnly && hasSubmitted && celebrationPlayed && handoff.phase === "welcome" && !arrivalActive && !integrationPlayed.current && !savingBrick} onAutoIntegrate={startArrival}
             loadFreshRecords={() => queryClient.fetchQuery({queryKey:["members"],queryFn:fetchMembers,staleTime:0})}
+            onChangeTitle={isExistingMember ? () => setDialog({kind: "title", member: latestMember}) : undefined}
             onSave={handleExportAndSaveTile} saving={savingBrick} error={downloadError} saveHint={saveHint} />
         )}
         </div>
 
         {/* The chooser owns its side-by-side secondary controls. */}
-        <footer className={`brick-wall-footer mt-auto w-full p-6 text-center pointer-events-auto flex flex-col items-center gap-4 ${!showWallOnly&&!hasSubmitted?"brick-footer-reserved":""} ${!showWallOnly&&hasSubmitted&&handoff.phase!=='welcome'?"brick-footer-entering":""}`} inert={arrivalActive||(!showWallOnly&&hasSubmitted&&handoff.phase!=='welcome')}>
-          {(showWallOnly || (hasSubmitted&&handoff.phase==='welcome')) &&
+        <footer className={`brick-wall-footer mt-auto w-full p-6 text-center pointer-events-auto flex flex-col items-center gap-4 ${!showWallOnly&&!hasSubmitted?"brick-footer-reserved":""} ${!showWallOnly&&hasSubmitted&&!showingWelcome?"brick-footer-entering":""}`} inert={arrivalActive||(!showWallOnly&&hasSubmitted&&!showingWelcome)}>
+          {(showWallOnly || (hasSubmitted&&showingWelcome)) &&
           <button
             onClick={() => {
               if (arrivalLock.current) return;
@@ -314,6 +399,7 @@ export default function Home() {
               const newShowWallOnly = !showWallOnly;
               setShowWallOnly(newShowWallOnly);
               if (!newShowWallOnly && latestMember) setShowInstagramInvitation(true);
+              if (newShowWallOnly && isExistingMember) setShowOwnWallBrick(true);
               requestAnimationFrame(()=>document.querySelector<HTMLElement>(newShowWallOnly ? ".family-wall-intro h1" : hasSubmitted ? ".welcome-content h1" : ".brick-heading h1")?.focus({preventScroll:true}));
             }}
             className={`gj-cta family-secondary-action brick-wall-toggle${hasSubmitted ? " family-wall-invite family-member-wall-action" : " family-primary-action"}`}
@@ -321,8 +407,20 @@ export default function Home() {
           >
             <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Create your brick →") : "See the family"}</span>
           </button>}
+          {showWallOnly && !hasSubmitted && !arrivalActive && (
+            <button type="button" className="family-access-link" onClick={() => recoverExisting()}>Already Family? Find your brick</button>
+          )}
+          {isExistingMember && !arrivalActive && (
+            <button type="button" className="family-access-link" onClick={() => void signOut()}>Sign out on this device</button>
+          )}
+          {accessStatus && <p role="status">{accessStatus}</p>}
         </footer>
       </div>
+      {dialog && (
+        <ReturningFamilyDialog key={dialog.kind} mode={dialog} onClose={() => setDialog(null)} onOpened={handleExistingMember}
+          onChanged={handleTitleChanged} onStale={refreshTitle} onExpired={() => { resetReturningMember(); recoverExisting(); }}
+          onRequest={() => setDialog({kind: "request"})}/>
+      )}
       {arrival && arrivalPhase!=="hold" && <>
         <div className="family-arrival-shade" aria-hidden="true" />
         {flightSource && arrivalPhase!=="isolate" && <div ref={arrivalBrick} className="family-arrival-brick" aria-hidden="true" style={{left:flightSource.left,top:flightSource.top,width:flightSource.width,height:flightSource.height}}><Badge title={arrival.member.title} name={arrival.member.name}/></div>}
