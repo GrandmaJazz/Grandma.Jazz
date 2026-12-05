@@ -2,6 +2,7 @@ import { type FamilyMember, type InsertFamilyMember, familyMembers } from "@shar
 import { db } from "./db";
 import { publicWallMember, type PublicWallMember } from "@shared/family-original/memberDates";
 import { removedFamilyMembers } from "./familyModeration";
+import { verifiedFamilyJoinMonths, verifiedWallRecord } from "./familyVerifiedJoinMonths";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
@@ -50,8 +51,8 @@ export class DatabaseStorage implements IStorage {
         .orderBy(familyMembers.id);
 
       // Compact public records include only the join month, never email or flags.
-      const removed = await removedFamilyMembers();
-      const members = results.filter(m => !removed.has(m.id)).map(publicWallMember);
+      const [removed, verified] = await Promise.all([removedFamilyMembers(), verifiedFamilyJoinMonths()]);
+      const members = results.filter(m => !removed.has(m.id)).map(m => verifiedWallRecord(m, verified));
       await writeMembersCache(members);
       return members;
     } catch (error) {
@@ -65,8 +66,8 @@ export class DatabaseStorage implements IStorage {
       const results = await db.select().from(familyMembers).orderBy(familyMembers.id);
       const members = results.map(toAdminMember);
       await writeFullMembersCache(members);
-      const removed = await removedFamilyMembers();
-      await writeMembersCache(members.filter(member => !removed.has(member.id)).map(publicWallMember));
+      const [removed, verified] = await Promise.all([removedFamilyMembers(), verifiedFamilyJoinMonths()]);
+      await writeMembersCache(members.filter(member => !removed.has(member.id)).map(m => verifiedWallRecord(m, verified)));
       return { source: "database", members };
     } catch (error) {
       console.error("[Storage] Database getAdminMembers failed; using cached export:", error);
