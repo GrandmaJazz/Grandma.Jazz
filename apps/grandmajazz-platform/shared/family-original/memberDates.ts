@@ -13,7 +13,20 @@ export function recordedJoinMonth(value: string | Date | null | undefined): stri
 export function publicWallMember(member: {id: string; title: string; name: string; createdAt?: string | Date | null}): PublicWallMember {
   return [member.id, member.title, member.name, recordedJoinMonth(member.createdAt)];
 }
-export function joinedMonthLabel(month?: string | null): string {
-  if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return "Before records began";
+export function joinedMonthLabel(month?: string | null): string | null {
+  if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
   return new Intl.DateTimeFormat("en", {month:"long", year:"numeric", timeZone:"UTC"}).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+export function wallJoinCopy(month?: string | null) {
+  const date = joinedMonthLabel(month);
+  return date ? {
+    top: "joined the family", bottom: date.toLowerCase(),
+    summary: `Joined the Family in ${date}.`,
+    frontPrompt: "Turn to see when they joined.",
+  } : {
+    top: "part of the", bottom: "family",
+    summary: "Part of the Family.",
+    frontPrompt: "Turn to see the back.",
+  };
 }
