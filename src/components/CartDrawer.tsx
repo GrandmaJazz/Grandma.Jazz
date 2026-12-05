@@ -348,7 +348,7 @@ export function CartDrawer() {
                   {hasGarment ? 'Shown at checkout' : hasCompleteProducts ? `$${formatPrice(totalPrice)} USD` : isLoadingProducts ? 'Loading prices…' : 'Prices unavailable'}
                 </span>
               </div>
-              <p className="text-xs text-[#e3dcd4]/70 mb-4">{hasGarment ? 'Choose baht, US dollars or pounds for your whole order at checkout.' : 'Shipping and discounts are calculated at checkout. Prices are in USD.'}</p>
+              <p className="text-xs text-[#e3dcd4]/70 mb-4">{hasGarment ? 'Choose one payment currency for your whole order at checkout.' : 'Shipping and discounts are calculated at checkout. Prices are in USD.'}</p>
               {!hasCompleteProducts && !isLoadingProducts && <p role="alert" className="text-sm text-[#e3dcd4]/80 mb-4">
                 We couldn&apos;t load every item&apos;s current price.{' '}
                 <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact" onClick={() => setPriceRevision(value => value + 1)}>Retry prices</button>
