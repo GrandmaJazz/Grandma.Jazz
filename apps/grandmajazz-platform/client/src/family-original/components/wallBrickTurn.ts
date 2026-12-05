@@ -1,7 +1,7 @@
 import { WALL_BRICK_WIDTH } from "./wallMotion";
 import { wallAccent } from './brick-experience/wallAccent';
 import { brickSvg } from "@shared/family-original/brickArtwork";
-import { joinedMonthLabel } from "@shared/family-original/memberDates";
+import { wallJoinCopy } from "@shared/family-original/memberDates";
 import { BRICK_EDGE_CONTOUR } from "./brick-experience/brickEdgeContour";
 import { projectBrickDepth } from "./brick-experience/brickDepth";
 
@@ -9,13 +9,13 @@ export interface WallBrickTurn { flip: () => void; destroy: () => void }
 
 /** The same closed, rounded solid as the personal brick, at wall size. */
 export function createWallBrickTurn(node: HTMLElement, member: {title: string; name: string; joinedMonth?: string | null}, frameUrl: string, reduced: () => boolean): WallBrickTurn {
-  const date = joinedMonthLabel(member.joinedMonth);
+  const copy = wallJoinCopy(member.joinedMonth);
   const frontArt = node.firstElementChild!;
   const rotor = document.createElement("div"); rotor.className = "family-wall-rotor";
   const front = document.createElement("div"); front.className = "family-wall-face family-wall-front";
   front.append(frontArt);
   const back = document.createElement("div"); back.className = "family-wall-face family-wall-back";
-  back.innerHTML = wallAccent(brickSvg("joined the family", date.toLowerCase(), frameUrl));
+  back.innerHTML = wallAccent(brickSvg(copy.top, copy.bottom, frameUrl));
   for (const text of Array.from(back.querySelectorAll("text"))) {
     text.setAttribute("fill", "#B49B73");
     text.setAttribute("stroke", "#B49B73");
@@ -42,7 +42,7 @@ export function createWallBrickTurn(node: HTMLElement, member: {title: string; n
       cancelAnimationFrame(frame);
       clearTimeout(returnTimer);
       target = destination;
-      node.setAttribute("aria-label", target ? `${member.title} ${member.name}. Joined the family — ${date}. Turn to the front.` : `${member.title} ${member.name}. Turn to see when they joined.`);
+      node.setAttribute("aria-label", target ? `${member.title} ${member.name}. ${copy.summary} Turn to the front.` : `${member.title} ${member.name}. ${copy.frontPrompt}`);
       if (target === 180) returnTimer = window.setTimeout(() => turnTo(0), (reduced() ? 0 : 600) + 2500);
       if (reduced()) { paint(target); return; }
       const from = angle, start = performance.now();

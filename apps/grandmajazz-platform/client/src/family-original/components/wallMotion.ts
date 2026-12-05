@@ -1,3 +1,5 @@
+import { wallJoinCopy } from "@shared/family-original/memberDates";
+
 export const WALL_BRICK_WIDTH = 160;
 export const WALL_BRICK_GAP = 20;
 export const WALL_BRICK_PITCH = WALL_BRICK_WIDTH + WALL_BRICK_GAP;
@@ -7,7 +9,7 @@ const INPUT_SETTLE_MS = 48; // Only a few display frames when no scrollend is av
 const COAST_DECAY = 600;
 const COAST_STOP = .02; // px/ms, close to the wall's slow automatic drift.
 const DRIFT_RAMP = 240;
-interface WallRecord { id: string; title: string; name: string }
+interface WallRecord { id: string; title: string; name: string; joinedMonth?: string | null }
 interface Controls { paused: boolean; reducedMotion: boolean; browsable?: boolean; highlightedMemberId?: string | null; arrivalHold?: boolean; centerMemberId?: string | null }
 
 /** A fractional, viewport-sized moving layer over the complete member list. */
@@ -42,7 +44,7 @@ export function createWallWindow<T extends WallRecord>(track: HTMLElement, membe
     let svg = artwork.get(member.id);
     if (!svg) { svg = options.artwork(member); artwork.set(member.id, svg); }
     node.innerHTML = svg;
-    if (options.turn) { node.setAttribute("role", "button"); node.setAttribute("aria-label", `${member.title} ${member.name} — see when they joined`); node.tabIndex = options.controls().browsable ? 0 : -1; }
+    if (options.turn) { node.setAttribute("role", "button"); node.setAttribute("aria-label", `${member.title} ${member.name}. ${wallJoinCopy(member.joinedMonth).frontPrompt}`); node.tabIndex = options.controls().browsable ? 0 : -1; }
     node.classList.toggle("family-brick-highlight", member.id === options.controls().highlightedMemberId);
   };
   const paint = () => {
