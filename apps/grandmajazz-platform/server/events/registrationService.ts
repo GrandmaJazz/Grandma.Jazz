@@ -7,6 +7,7 @@ import type { PoolClient } from "pg";
 import { indexFamilyIdentities, selectFamilyRecordForEmail } from "./familyIdentity";
 import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, FERRY_CONFIRM_PREFIX, ferryAuthorized, ferryEmailMode, ferryIdentityMatches, enqueueFerryGuest } from "./ferryBooking";
 import { quizHostConfig } from "./quizHostNotifications";
+import { FAMILY_EVENT_NAME_BOOKED, familyDisplayNameBooked } from "../familyDisplayNameUniqueness";
 import { familyReservationsEnabled, validReservationEmail } from "./familyReservationProof";
 
 export type RegistrationInput = {
@@ -33,7 +34,7 @@ export type RegistrationInput = {
 
 export type RegistrationResult =
   | { ok: true; registrationId: string; ticketId: string; ticketReference: string; ticketToken: string; duplicate: boolean }
-  | { ok: false; code: "event_not_open" | "window_closed" | "window_not_open" | "full" | "duplicate_email" | "family_required" | "verification_required" | "invalid"; message: string };
+  | { ok: false; code: "event_not_open" | "window_closed" | "window_not_open" | "full" | "duplicate_email" | typeof FAMILY_EVENT_NAME_BOOKED | "family_required" | "verification_required" | "invalid"; message: string };
 
 /**
  * Concurrency-safe registration. The event row is locked FOR UPDATE for the
@@ -166,6 +167,12 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
         return {ok:true,registrationId:existing.registration_id,ticketId:existing.ticket_id,
           ticketReference:existing.reference,ticketToken:ticketToken(existing.ticket_id),duplicate:true};
       }
+    }
+
+    if (familyIdentity && await familyDisplayNameBooked(client, event.id, familyIdentity)) {
+      await client.query("ROLLBACK");
+      return { ok:false, code:FAMILY_EVENT_NAME_BOOKED,
+        message:"There’s already a seat under that Family name. Each guest needs a different Family name. If both bricks have the same name, please choose a different title or ask Grandma Jazz to help." };
     }
 
     if (event.capacity != null) {
@@ -367,6 +374,10 @@ export async function restoreRegistration(opts: {
       if (!family) {
         await client.query("ROLLBACK");
         return { ok: false, reason: "The attendee must have an active Family name before restoring their reservation" };
+      }
+      if (await familyDisplayNameBooked(client, reg.event_id, family, reg.id)) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "Another confirmed seat already uses this Family name. Resolve the name before restoring this seat." };
       }
       familyMemberId = family.id;
     }

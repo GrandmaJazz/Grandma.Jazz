@@ -191,6 +191,7 @@ export function renderFamilyTicketEmail(data: {
           <p style="margin:0 0 4px;color:#ffffff;font-size:17px;line-height:1.4;"><strong>${escapeHtml(data.eventTitle)}</strong></p>
           <p style="margin:0 0 4px;color:#eaeaea;font-size:14px;line-height:1.45;">${escapeHtml(data.when)}${data.where ? `<br>${escapeHtml(data.where)}` : ""}</p>
           <p style="margin:0;color:#d4d4d4;font-size:13px;line-height:1.5;">Ticket ${escapeHtml(data.reference)}${fallbackName}</p>
+          <p style="margin:4px 0 0;color:#d4d4d4;font-size:13px;line-height:1.5;">Your ticket reserves one seat.</p>
         </td></tr>
         <tr><td align="center" style="padding:0 0 8px;">
           <a href="${escapeHtml(data.ticketUrl)}" style="display:inline-block;border:1px solid #ffffff;border-radius:9px;background:#000000;color:#ffffff;text-decoration:none;padding:11px 19px;font-size:14px;line-height:1.45;">View your ticket</a>
@@ -258,7 +259,7 @@ export async function enqueueFamilyReservationTicket(client: import("pg").PoolCl
 }) {
   const link = `${eventsConfig.publicUrl}/events/t/${ticketToken(data.ticketId)}`;
   const when = formatEventDateTime(data.startsAt, data.timezone);
-  const plain = `${data.identity.displayName}, your place at ${data.eventTitle} is reserved.\n${when} (${data.timezone})\nTicket ${data.reference}\n${link}`;
+  const plain = `${data.identity.displayName}, your place at ${data.eventTitle} is reserved.\nYour ticket reserves one seat.\n${when} (${data.timezone})\nTicket ${data.reference}\n${link}`;
   const html = renderFamilyTicketEmail({
     heading: "Your place is reserved", eventTitle: data.eventTitle, when, reference: data.reference,
     ticketUrl: link, identity: data.identity,
@@ -295,7 +296,7 @@ export async function enqueueTicketResend(registrationId: string, family = false
     recipient: bundle.reg.email,
     subject: `Your ticket — ${bundle.event.title}`,
     html,
-    textBody: text,
+    textBody: scoped ? `Your ticket reserves one seat.\n${text}` : text,
     businessId: bundle.reg.businessId,
     eventId: bundle.event.id,
     registrationId,

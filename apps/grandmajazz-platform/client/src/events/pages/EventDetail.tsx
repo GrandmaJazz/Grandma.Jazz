@@ -110,7 +110,7 @@ export default function EventDetail() {
 
         {!preview && !cancelled && event.familyRequired && (
           <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#e3dcd4]/85">
-            Seats are reserved for Family members. New here? You can join for free when you go to book and get your own brick on the Family Wall.
+            Each person needs their own ticket under a different Family name. New here? You can join for free when you book and get your own brick on the Family Wall.
           </p>
         )}
 

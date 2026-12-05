@@ -8,19 +8,5 @@ export interface FamilyMember {
 
 export const INITIAL_FAMILY: FamilyMember[] = [];
 
-export const TITLES = [
-  "Grandma",
-  "Grandpa",
-  "Mumma",
-  "Papa",
-  "Sister",
-  "Brother",
-  "Auntie",
-  "Uncle",
-  "Cousin",
-  "Nephew",
-  "Niece",
-  "Little",
-  "Big",
-  "Our",
-];
+import { FAMILY_TITLES } from "@shared/family-original/familyTitles";
+export const TITLES: readonly string[] = FAMILY_TITLES;

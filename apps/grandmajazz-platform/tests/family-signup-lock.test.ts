@@ -33,6 +33,18 @@ describe("cross-process Family signup email lock", () => {
     expect(mocks.query).not.toHaveBeenCalledWith("ROLLBACK");
     expect(mocks.release).toHaveBeenCalledOnce();
   });
+  it("checks the canonical name under a second shared transaction lock, including historical names", async () => {
+    mocks.query.mockImplementation(async (sql: string) => ({rows: sql === "SELECT id, title, name FROM family_members" ?
+      [{id:"already-used",title:"SISTER",name:"Séna"}] : []}));
+    mocks.find.mockResolvedValue(null);
+    await expect(withFamilyMemberEmailLock("new@example.invalid",async members => {
+      await members.findMemberByEmail("new@example.invalid");
+      return members.createMember({title:"Ｓｉｓｔｅｒ",name:"Séna",email:"new@example.invalid"});
+    })).rejects.toMatchObject({name:"FamilyDisplayNameTakenError"});
+    expect(mocks.query).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock($1, hashtext($2))",[714500497,"sister séna"]);
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.query).toHaveBeenCalledWith("ROLLBACK");
+  });
   it("rolls back failed lookup/create work without running post-commit cache updates", async () => {
     const cache = vi.fn();
     mocks.create.mockImplementation(async (_member, context) => { context.afterCommit(cache); throw new Error("fixture failure"); });
@@ -66,7 +78,7 @@ describe("cross-process Family signup email lock", () => {
       const initial = await request(app).post("/api/members").send(body);
       expect(initial.status).toBe(201); expect(initial.body.emailQueued).toBe(true);
       const retry = await request(app).post("/api/members").send(body);
-      expect(retry.status).toBe(200); expect(retry.body.emailQueued).toBe(false);
+      expect(retry.status).toBe(409); expect(retry.body.code).toBe("family_return_required");
       expect(mocks.create).toHaveBeenCalledOnce(); expect(recordChoice).toHaveBeenCalledOnce(); expect(admitSubscriber).toHaveBeenCalledOnce();
       expect(mocks.query).not.toHaveBeenCalledWith("ROLLBACK");
       expect(log).toHaveBeenCalledOnce(); expect(log.mock.calls[0][0]).not.toContain("private");

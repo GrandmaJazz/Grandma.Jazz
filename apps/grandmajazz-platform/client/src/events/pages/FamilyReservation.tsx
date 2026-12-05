@@ -43,8 +43,14 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
           body: JSON.stringify({title, name:familyNicknameSchema.parse(nickname), email:address,
             marketingConsent:news, marketingConsentVersion:FAMILY_MARKETING_VERSION}),
         });
-        if (!response.ok) throw new Error("We couldn’t save your Family name just now. Please try again.");
-        if (response.status === 200) throw new Error("Already have a brick? Choose “I’m already Family” and enter the Family name on it.");
+        const existingMemberMessage = "Already have a brick? Choose “I’m already Family” and enter the Family name on it.";
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          if (error.code === "family_name_taken") throw new Error("That Family name is already on the Wall. Try another title or nickname.");
+          if (error.code === "family_return_required") throw new Error(existingMemberMessage);
+          throw new Error("We couldn’t save your Family name just now. Please try again.");
+        }
+        if (response.status === 200) throw new Error(existingMemberMessage);
         joined.current = `${address}\n${name}`;
       }
       return api<{ok:true}>(`/events/${event.slug}/family-reserve`,{
@@ -75,7 +81,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
       <BrickTile>
         <div role="status">
           <h2 className="gj-display mb-2 text-3xl">You’re on the list.</h2>
-          <p className="text-sm leading-relaxed">Your seat is reserved. We’ll email your ticket and Family brick. No need to check your inbox to finish booking.</p>
+          <p className="text-sm leading-relaxed">Your ticket reserves one seat. We’ll email your ticket and Family brick. No need to check your inbox to finish booking.</p>
         </div>
       </BrickTile>
     ) : !open ? (
@@ -85,7 +91,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
     ) : (
       <BrickTile>
         <h2 className="gj-display mb-2 text-2xl text-white sm:text-3xl">Oh hey, are you <span className="text-[#B49B73]">part of the Family</span> yet?</h2>
-        <p className="mb-4 text-sm leading-relaxed text-[#e3dcd4]/90">Every seat goes under a Family name. Joining is free, with exclusive first peeks and discounts in our online shop.</p>
+        <p className="mb-4 text-sm leading-relaxed text-[#e3dcd4]/90">Each person needs their own ticket under a different Family name. Joining is free, with exclusive first peeks and discounts in our online shop.</p>
         <div className="mb-5 grid gap-2 sm:grid-cols-2" role="group" aria-label="Are you already a Family member?">
           <BrickButton type="button" variant={choice==="member" ? "solid" : "quiet"} disabled={reserve.isPending} aria-pressed={choice==="member"}
             onClick={()=>{setErrors({});reserve.reset();setChoice("member");}}>I’m already Family</BrickButton>
