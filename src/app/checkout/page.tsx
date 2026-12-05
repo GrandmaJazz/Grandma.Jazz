@@ -16,7 +16,9 @@ import { toast } from 'react-hot-toast';
 import type { CheckoutQuote, CheckoutRequest } from '@/lib/checkout';
 import { checkoutMoney, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
 import Link from 'next/link';
+import { checkoutLanguages, checkoutLabel, resolveCheckoutLanguage, type CheckoutLanguage } from '@/lib/checkoutLanguage';
 import { cartItemKey, productColours } from '@/lib/productOptions';
+import { useSiteLanguage } from '../../../shared/site/useSiteLanguage';
 import { trackBeginCheckout } from '@/lib/ecommerceAnalytics';
 
 export default function CheckoutPage() {
@@ -29,6 +31,11 @@ export default function CheckoutPage() {
   const [addressError, setAddressError] = useState('');
   const [destinationCountry, setDestinationCountry] = useState('Thailand');
   const hasGarment = items.some(item => item.garment);
+  const { language: siteLanguage } = useSiteLanguage();
+  const [checkoutLanguageChoice, setCheckoutLanguageChoice] = useState<CheckoutLanguage>();
+  const language = hasGarment ? resolveCheckoutLanguage(siteLanguage, checkoutLanguageChoice) : 'en';
+  const [showRubleEstimate, setShowRubleEstimate] = useState(false);
+  const t = (key: Parameters<typeof checkoutLabel>[1]) => checkoutLabel(language, key);
   const [currencyChoice, setCurrencyChoice] = useState<CartCurrency | null>(null);
   const [fulfillment, setFulfillment] = useState<'shipping' | 'cafe_pickup'>('shipping');
   const pickup = hasGarment && fulfillment === 'cafe_pickup';
@@ -46,14 +53,14 @@ export default function CheckoutPage() {
   const destinationAllowed = hasGarment || (!countriesError && countries.includes(destinationCountry));
   const quoteKey = JSON.stringify({ orderItems: items.map(item => item.garment ? ({ garment: item.garment, quantity: 1 }) : ({ product: item.productId, quantity: item.quantity, ...(item.colour ? { colour: item.colour } : {}), ...(item.productId === '6aaa37d4af0110889be25e6c' && shirtSize ? { size: shirtSize } : {}) })),
     destinationCountry: hasGarment ? 'Thailand' : destinationCountry, discountCode: selectedDiscountCode,
-    ...(hasGarment ? { currency: currencyChoice || garmentCurrency, fulfillment, ...(pickup ? {} : { shippingAddress: shippingAddress.trim() }) } : {}) });
+    ...(hasGarment ? { currency: currencyChoice || garmentCurrency, fulfillment, ...(showRubleEstimate ? { showRubleEstimate: true } : {}), ...(language === 'en' ? {} : { language }), ...(pickup ? {} : { shippingAddress: shippingAddress.trim() }) } : {}) });
   const quote = quoteResult?.key === quoteKey ? quoteResult.quote : null;
   const currency = quote?.currency || (hasGarment ? currencyChoice || garmentCurrency : 'USD');
-  const money = (amount: number) => checkoutMoney(amount, currency);
+  const money = (amount: number) => checkoutMoney(amount, currency, language);
   const shippingCost = quote ? quote.shipping.shippingCents / 100 : 0;
   const appliedDiscount = quote?.discountCode ? { code: quote.discountCode, discountAmount: quote.discountCents / 100 } : null;
   const isValidatingDiscount = !!selectedDiscountCode && !quote && !quoteError;
-  const catalogueSubtotal = !hasGarment && items.every(item => typeof item.price === 'number' && Number.isFinite(item.price))
+  const catalogueSubtotal = !hasGarment && items.every(item => (!hasGarment || !!quote) && typeof item.price === 'number' && Number.isFinite(item.price))
     ? items.reduce((sum, item) => sum + (item.price as number) * item.quantity, 0) : null;
 
   useEffect(() => {
@@ -235,7 +242,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen pt-28 pb-16 bg-[#181818]">
+    <div lang={language} className="min-h-screen pt-28 pb-16 bg-[#181818]">
       {/* Noise texture overlay */}
       <div
         className="fixed inset-0 opacity-15 mix-blend-overlay pointer-events-none"
@@ -250,9 +257,15 @@ export default function CheckoutPage() {
       <AnimatedSection animation="fadeIn" className="max-w-4xl mx-auto px-6">
         <div className="flex items-center mb-8">
           <div className="h-0.5 w-6 bg-[#B49B73]/30 mr-4" />
-          <h1 className="gj-display-title mb-4"><AccentText text="Checkout" /></h1>
+          <h1 className="gj-display-title mb-4"><AccentText text={t('checkout')} /></h1>
         </div>
 
+        {hasGarment && <label className="mb-5 flex items-center gap-2 text-sm" htmlFor="checkout-language">
+          <span>Language / ภาษา / Язык</span>
+          <select id="checkout-language" className="min-h-11 rounded-control border border-[#B49B73]/50 bg-[#181818] px-3" value={language} onChange={event => setCheckoutLanguageChoice(checkoutLanguages.find(([code]) => code === event.currentTarget.value)?.[0] ?? 'en')}>
+            {checkoutLanguages.map(([code, label]) => <option key={code} value={code} lang={code}>{label}</option>)}
+          </select>
+        </label>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Left column - Order summary */}
           <div
@@ -274,7 +287,7 @@ export default function CheckoutPage() {
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
-              Order Summary ({totalItems} {totalItems === 1 ? 'item' : 'items'})
+              {language === 'en' ? `Order Summary (${totalItems} ${totalItems === 1 ? 'item' : 'items'})` : `${t('summary')} (${totalItems})`}
             </h2>
 
             <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2 mb-6 hide-scrollbar">
@@ -297,13 +310,13 @@ export default function CheckoutPage() {
                     <div className="flex flex-wrap justify-between gap-2 mb-1">
                       <h3 className="font-suisse-intl text-[#F5F1E6]">{item.name || 'Product'}</h3>
                       <span className="text-[#B49B73] font-suisse-intl-mono">
-                        {typeof item.price === 'number' && Number.isFinite(item.price)
+                        {(!hasGarment || !!quote) && typeof item.price === 'number' && Number.isFinite(item.price)
                           ? `${money(item.price * item.quantity)}` : 'Loading price…'}
                       </span>
                     </div>
 
                     <div className="text-[#e3dcd4]/80 font-suisse-intl">
-                      {typeof item.price === 'number' && Number.isFinite(item.price)
+                      {(!hasGarment || !!quote) && typeof item.price === 'number' && Number.isFinite(item.price)
                         ? `${money(item.price)} × ${item.quantity}` : `Quantity: ${item.quantity}`}
                     </div>
                   </div>
@@ -313,7 +326,7 @@ export default function CheckoutPage() {
 
             <div className="border-t border-[#7c4d33]/30 pt-6 space-y-3">
               <div className="flex justify-between text-[#e3dcd4]/80 font-suisse-intl">
-                <span>Subtotal</span>
+                <span>{t('subtotal')}</span>
                 <span>{quote ? `${money(quote.subtotalCents / 100)}`
                   : catalogueSubtotal !== null ? `${money(catalogueSubtotal)}` : 'Loading prices…'}</span>
               </div>
@@ -327,7 +340,7 @@ export default function CheckoutPage() {
               </p>}
               {quoteError && <div role="alert" className="text-[#E67373] text-sm">
                 {quoteError}
-                <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact ml-2" onClick={() => setQuoteRevision(value => value + 1)}>Retry quote</button>
+                <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact ml-2" onClick={() => setQuoteRevision(value => value + 1)}>{t('retry')}</button>
                 <Link href="/shipping/" className="block mt-2 text-[#B49B73] underline underline-offset-4">Shipping help and shop contact</Link>
               </div>}
               {appliedDiscount && (
@@ -337,7 +350,7 @@ export default function CheckoutPage() {
                 </div>
               )}
               <div className="flex justify-between text-[#F5F1E6] font-suisse-intl-mono text-lg pt-3 border-t border-[#7c4d33]/20">
-                <span>Total</span>
+                <span>{t('total')}</span>
                 <span className="text-[#B49B73]">
                   {quote ? `${money(quote.totalCents / 100)}` : (hasGarment && !pickup && !shippingAddress.trim() ? 'Enter a Thailand delivery address' : 'Awaiting order total')}
                 </span>
@@ -359,26 +372,26 @@ export default function CheckoutPage() {
               }}
             />
 
-            <h2 className="gj-section-title mb-4"><AccentText text="Payment Details" /></h2>
+            <h2 className="gj-section-title mb-4"><AccentText text={language === 'en' ? 'Payment Details' : t('payment')} /></h2>
 
             {/* Customer info (read-only) */}
             <div className="space-y-4 mb-6">
               <div>
-                <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Customer</div>
+                <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">{t('customer')}</div>
                 <div className="text-[#F5F1E6] font-suisse-intl bg-[#181818]/50 p-3 rounded-box">
                   {`${user?.name || ''} ${user?.surname || ''}`}
                 </div>
               </div>
 
               <div>
-                <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Email</div>
+                <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">{t('email')}</div>
                 <div className="text-[#F5F1E6] font-suisse-intl bg-[#181818]/50 p-3 rounded-box">
                   {user?.email || ''}
                 </div>
               </div>
 
               <div>
-                <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Phone</div>
+                <div className="text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">{t('phone')}</div>
                 <div className="text-[#F5F1E6] font-suisse-intl bg-[#181818]/50 p-3 rounded-box">
                   {user?.phone || ''}
                 </div>
@@ -387,7 +400,7 @@ export default function CheckoutPage() {
 
             {/* Discount Code */}
             <div className="mb-6">
-              <label htmlFor="discount-code" className="block text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Discount Code</label>
+              <label htmlFor="discount-code" className="block text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">{language === 'en' ? 'Discount Code' : t('discountCode')}</label>
               {!selectedDiscountCode ? (
                 <div className="flex gap-2 items-center">
                   <input
@@ -410,7 +423,7 @@ export default function CheckoutPage() {
                     disabled={isValidatingDiscount || !discountCode.trim()}
                     className="bg-[#B49B73] hover:bg-[#B49B73]/90 text-[#0A0A0A] font-suisse-intl-mono whitespace-nowrap"
                   >
-                    {isValidatingDiscount ? 'Applying...' : 'Apply'}
+                    {isValidatingDiscount ? 'Applying...' : t('apply')}
                   </Button>
                 </div>
               ) : (
@@ -440,17 +453,21 @@ export default function CheckoutPage() {
             </div>
 
             {hasGarment && <div className="mb-6 space-y-3">
-              <label className="block">Get your order
+              <label className="block">{t('fulfillment')}
                 <select className="ml-2 bg-[#181818] text-[#F5F1E6]" value={fulfillment} onChange={event => setFulfillment(event.currentTarget.value === 'cafe_pickup' ? 'cafe_pickup' : 'shipping')}>
-                  <option value="shipping">Ship within Thailand</option><option value="cafe_pickup">Pick up at the café</option>
+                  <option value="shipping">{t('shipping')}</option><option value="cafe_pickup">{t('pickup')}</option>
                 </select>
               </label>
-              <label className="block">Pay in
+              <label className="block">{t('payIn')}
                 <select className="ml-2 bg-[#181818] text-[#F5F1E6]" value={currency} onChange={event => setCurrencyChoice(pilotCurrencies.find(code => code === event.currentTarget.value) || 'THB')}>
                   {pilotCurrencies.map(code => <option value={code} key={code}>{code}</option>)}
                 </select>
               </label>
-              {quote && currency !== 'THB' && <p className="text-xs text-[#e3dcd4]/70">We use the latest published exchange rates. The total shown is what you’ll pay in {currency}.</p>}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showRubleEstimate} onChange={event => setShowRubleEstimate(event.currentTarget.checked)} /> {t('rubleToggle')}</label>
+              {showRubleEstimate && quote && <p role="status" className="text-sm text-[#e3dcd4]">{quote.rubleEstimate
+                ? <>{t('rubleEstimate')}: {new Intl.NumberFormat(language, { style: 'currency', currency: 'RUB', currencyDisplay: 'code' }).format(quote.rubleEstimate.amountMinor / 100)}. {t('chargedIn')} {currency}.</>
+                : t('rubleUnavailable')}</p>}
+              {quote && currency !== 'THB' && <p className="text-xs text-[#e3dcd4]/70">{t('exchange')} {t('chargedIn')} {currency}.</p>}
             </div>}
             {/* Destination Country */}
             {!hasGarment && <div className="mb-6">
@@ -474,7 +491,7 @@ export default function CheckoutPage() {
 
             {/* Shipping address */}
             {!pickup && <div className="mb-6">
-              <label htmlFor="shipping-address" className="block text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">Shipping Address</label>
+              <label htmlFor="shipping-address" className="block text-[#B49B73] text-sm font-suisse-intl-mono mb-2 uppercase tracking-wider">{language === 'en' ? 'Shipping Address' : t('address')}</label>
               <textarea
                 id="shipping-address"
                 name="shipping-address"
@@ -522,7 +539,7 @@ export default function CheckoutPage() {
                 rounded="default"
                 className="bg-[#B49B73] hover:bg-[#B49B73]/90 text-[#0A0A0A] font-suisse-intl-mono shadow-lg"
               >
-                Proceed to Payment
+                {language === 'en' ? 'Proceed to Payment' : t('proceed')}
               </Button>
 
               <Button
@@ -532,13 +549,13 @@ export default function CheckoutPage() {
                 rounded="default"
                 className="border-[#B49B73]/50 hover:bg-[#B49B73]/10 hover:border-[#B49B73]"
               >
-                Continue Shopping
+                {language === 'en' ? 'Continue Shopping' : t('continue')}
               </Button>
             </div>
 
             {/* Payment info */}
             <div className="mt-6 text-center text-[#e3dcd4]/60 text-xs font-suisse-intl">
-              <p>Secure payment processing by Stripe</p>
+              <p>{t('security')}</p>
               <p className="mt-2">
                 By proceeding, you agree to our <Link href="/terms/" className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">shopping terms</Link>. Read our <Link href="/returns/" className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">returns policy</Link> and <Link href="/privacy/" className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">privacy notice</Link>.
               </p>
@@ -590,7 +607,7 @@ export default function CheckoutPage() {
                 disabled={!quote || !!quoteError || !destinationAllowed || isSubmitting}
                 className="bg-[#B49B73] hover:bg-[#B49B73]/90 text-[#0A0A0A] font-suisse-intl-mono"
               >
-                {isSubmitting ? 'Processing...' : 'OK, I Understand'}
+                {isSubmitting ? t('processing') : language === 'en' ? 'OK, I Understand' : t('confirm')}
               </Button>
 
               <Button
@@ -601,7 +618,7 @@ export default function CheckoutPage() {
                 disabled={isSubmitting}
                 className="border-[#7c4d33]/50 hover:bg-[#7c4d33]/10 text-[#e3dcd4]"
               >
-                Let Me Check Again
+                {language === 'en' ? 'Let Me Check Again' : t('cancel')}
               </Button>
             </div>
           </div>
