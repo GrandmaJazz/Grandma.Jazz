@@ -35,7 +35,7 @@ describe("cross-process Family signup email lock", () => {
   });
   it("checks the canonical name under a second shared transaction lock, including historical names", async () => {
     mocks.query.mockImplementation(async (sql: string) => ({rows: sql === "SELECT id, title, name FROM family_members" ?
-      [{id:"already-used",title:"SISTER",name:"Se\\u0301na"}] : []}));
+      [{id:"already-used",title:"SISTER",name:"Séna"}] : []}));
     mocks.find.mockResolvedValue(null);
     await expect(withFamilyMemberEmailLock("new@example.invalid",async members => {
       await members.findMemberByEmail("new@example.invalid");
