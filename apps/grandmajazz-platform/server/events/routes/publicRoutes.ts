@@ -146,7 +146,7 @@ export function publicRouter(): Router {
         source: "public",
       });
       if (!result.ok) {
-        const status = result.code === "full" || result.code === "duplicate_email" ? 409
+        const status = result.code === "full" || result.code === "duplicate_email" || result.code === "family_name_booked" ? 409
           : result.code === "invalid" ? 400 : 403;
         res.status(status).json({ error: result.message, code: result.code });
         return;
