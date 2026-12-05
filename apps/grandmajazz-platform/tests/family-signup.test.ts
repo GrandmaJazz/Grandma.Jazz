@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
+import { FamilyDisplayNameTakenError } from "../server/familyDisplayNameUniqueness";
 import { familySignupRouter, type FamilySignupStore } from "../server/familySignup";
 import { FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "../shared/family-original/marketingChoice";
 import type { FamilyMember } from "../shared/schema";
@@ -79,17 +80,18 @@ describe("Mailchimp-only Family signup without provider or database access", () 
     expect(result.status).toBe(201); expect(result.body).toMatchObject({ name: "Séna", emailQueued: false, emailSent: false });
     expect(d.storage.updateMailchimpStatus).not.toHaveBeenCalled();
   });
-  it("returning lookup never retries a welcome, creates or enrols a member, or writes consent", async () => {
+  it("retired returning lookup reveals no membership or identity details and does no writes", async () => {
     const { app, dependencies: d } = fixture(); d.storage.findMemberByEmail.mockResolvedValue(member);
     const result = await request(app).post("/api/members/check-email").send({ email: body.email });
-    expect(result.status).toBe(200); expect(result.body).toMatchObject({ exists: true, emailQueued: false, emailSent: false, member: { name: "Séna" } });
+    expect(result.status).toBe(200); expect(result.body).toEqual({ ok: true });
+    expect(d.storage.findMemberByEmail).not.toHaveBeenCalled();
     expect(d.storage.createMember).not.toHaveBeenCalled(); expect(d.admitSubscriber).not.toHaveBeenCalled();
     expect(d.recordChoice).not.toHaveBeenCalled(); expect(d.storage.updateWelcomeEmailStatus).not.toHaveBeenCalled();
   });
-  it("a repeated create POST returns the existing brick without replacing choice or replaying email", async () => {
+  it("a repeated create POST returns no existing identity and never replays a welcome or rewrites consent", async () => {
     const { app, dependencies: d } = fixture(); d.storage.findMemberByEmail.mockResolvedValue(member);
     const result = await request(app).post("/api/members").send({ ...body, name: "Other" });
-    expect(result.status).toBe(200); expect(result.body).toMatchObject({ name: "Séna", emailQueued: false });
+    expect(result.status).toBe(409); expect(result.body).toEqual({ code:"family_return_required",error:"Already part of the Family? Open your existing brick to continue." });
     expect(d.storage.createMember).not.toHaveBeenCalled(); expect(d.recordChoice).not.toHaveBeenCalled(); expect(d.admitSubscriber).not.toHaveBeenCalled();
   });
 
@@ -129,13 +131,22 @@ describe("Mailchimp-only Family signup without provider or database access", () 
     await secondRequested;
     releaseCreation();
     const results = await Promise.all([first, second]);
-    expect(results.map(result => result.status)).toEqual([201, 200]);
+    expect(results.map(result => result.status)).toEqual([201, 409]);
     expect(results[0].body.emailQueued).toBe(firstConsent);
-    expect(results[1].body.emailQueued).toBe(false);
+    expect(results[1].body).toMatchObject({code:"family_return_required"});
+    expect(results[1].body).not.toHaveProperty("member");
     expect(d.storage.createMember).toHaveBeenCalledOnce();
     expect(d.recordChoice).toHaveBeenCalledOnce();
     expect(d.recordChoice.mock.calls[0][1].marketingConsent).toBe(firstConsent);
     expect(d.admitSubscriber).toHaveBeenCalledTimes(firstConsent ? 1 : 0);
+  });
+  it("returns a usable conflict for a taken Family name without side effects", async () => {
+    const { app, dependencies: d } = fixture();
+    d.storage.createMember.mockRejectedValue(new FamilyDisplayNameTakenError());
+    const result = await request(app).post("/api/members").send(body);
+    expect(result.status).toBe(409); expect(result.body).toMatchObject({code:"family_name_taken"});
+    expect(result.body).not.toHaveProperty("member");
+    expect(d.recordChoice).not.toHaveBeenCalled(); expect(d.admitSubscriber).not.toHaveBeenCalled();
   });
   it("fails closed before creation when the signup email lock is unavailable", async () => {
     const { app, dependencies: d } = fixture();

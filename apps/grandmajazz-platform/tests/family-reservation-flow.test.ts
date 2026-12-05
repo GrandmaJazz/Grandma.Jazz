@@ -112,3 +112,43 @@ test("name-and-email booking confirms immediately without exposing ticket detail
   expect(mail.every(row=>row.html.includes('/events/t/')&&row.html.includes('artwork=badge-v1'))).toBe(true);
   expect((await http.post(path("ferry-christmas")+"/family-reserve").send(body)).status).toBe(404);
 });
+
+test("legacy duplicate Family aliases cannot race to book two seats at one event", async () => {
+  await resetDb();
+  process.env.FAMILY_RESERVATION_EMAIL_MODE = "capture";
+  const owner = await createBusinessWithOwner({name:"Fixture Family name uniqueness"});
+  await pool.query("UPDATE ev_businesses SET slug='seed-family-test' WHERE slug='grandma-jazz'");
+  await pool.query("UPDATE ev_businesses SET slug='grandma-jazz' WHERE id=$1",[owner.businessId]);
+  const event = await createPublishedEvent(owner,{title:"Fixture duplicate names",capacity:10});
+  const other = await createPublishedEvent(owner,{title:"Fixture independent event",capacity:10});
+  await pool.query(`INSERT INTO family_members(id,title,name,email) VALUES
+    ('fixture-alias-a','Sister','Reya','uni-a@example.invalid'),
+    ('fixture-alias-b','sister','REYA','uni-b@example.invalid'),
+    ('fixture-alias-c','Cousin','Reya','uni-c@example.invalid') ON CONFLICT(id) DO NOTHING`);
+  const api = request(await getApp());
+  const register = (slug:string, email:string, familyName:string, idempotencyKey:string) =>
+    api.post("/events/api/v1/events/"+slug+"/family-reserve").send({
+      email,familyName,termsAccepted:true,ageConfirmed:true,idempotencyKey,website:"",
+    });
+  const contenders = [
+    {email:"uni-a@example.invalid",name:"Sister Reya",key:"test-unique-legacy-a"},
+    {email:"uni-b@example.invalid",name:"sister REYA",key:"test-unique-legacy-b"},
+  ];
+  const results = await Promise.all(contenders.map(x=>register(event.slug,x.email,x.name,x.key)));
+  expect(results.map(r=>r.status).sort()).toEqual([201,409]);
+  expect(results.find(r=>r.status===409)?.body).toMatchObject({code:"family_name_booked"});
+  expect(results.find(r=>r.status===409)?.body).not.toHaveProperty("ticketReference");
+  const winner = contenders[results.findIndex(r=>r.status===201)];
+  const loser = contenders[results.findIndex(r=>r.status===409)];
+  expect((await register(event.slug,winner.email,winner.name,"test-unique-retry")).body).toEqual({ok:true});
+  expect((await register(event.slug,"uni-c@example.invalid","Cousin Reya","test-unique-alias-c")).status).toBe(201);
+  expect((await register(other.slug,loser.email,loser.name,"test-different-event")).status).toBe(201);
+  const {rows: [counts]} = await pool.query(`SELECT
+    (SELECT count(*)::int FROM ev_registrations WHERE event_id=$1 AND status='confirmed') seats,
+    (SELECT count(*)::int FROM ev_tickets WHERE event_id=$1 AND status='valid') tickets`,[event.id]);
+  expect(counts).toEqual({seats:2,tickets:2});
+  const {rows: [message]} = await pool.query(`SELECT html,text_body FROM ev_email_outbox
+    WHERE event_id=$1 AND dedupe_key LIKE 'family-reservation-confirmation:%' LIMIT 1`,[event.id]);
+  expect(message.html).toContain("Your ticket reserves one seat.");
+  expect(message.text_body).toContain("Your ticket reserves one seat.");
+});

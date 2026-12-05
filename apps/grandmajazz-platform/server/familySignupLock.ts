@@ -2,6 +2,7 @@ import { enqueueFamilyOwnerJoin } from "./familyOwnerNotifications";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pool } from "./db";
 import { storage, type MemberWriteContext } from "./storage";
+import { assertFamilyDisplayNameAvailable } from "./familyDisplayNameUniqueness";
 import type { FamilySignupStore } from "./familySignup";
 
 export async function withFamilyMemberEmailLock<T>(
@@ -12,7 +13,7 @@ export async function withFamilyMemberEmailLock<T>(
   const afterCommit: Array<() => Promise<void>> = [];
   let committed = false;
   try {
-    await connection.query("BEGIN");
+    await connection.query("BEGIN ISOLATION LEVEL READ COMMITTED");
     await connection.query("SET LOCAL lock_timeout = '5s'");
     await connection.query("SET LOCAL statement_timeout = '10s'");
     // The two-integer advisory-lock namespace is separate from Mailchimp's
@@ -25,6 +26,7 @@ export async function withFamilyMemberEmailLock<T>(
     const result = await work({
       findMemberByEmail: value => storage.findMemberByEmail(value, context),
       createMember: async member => {
+        await assertFamilyDisplayNameAvailable(connection, member);
         const saved = await storage.createMember(member, context);
         await enqueueFamilyOwnerJoin(connection, saved);
         return saved;
