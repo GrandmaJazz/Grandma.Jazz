@@ -5,6 +5,8 @@ export interface CheckoutRequest {
   destinationCountry: string;
   shippingAddress?: string;
   currency?: CartCurrency;
+  showRubleEstimate?: boolean;
+  language?: 'en' | 'th' | 'ru';
   fulfillment?: 'shipping' | 'cafe_pickup';
   discountCode?: string | null;
 }
@@ -18,6 +20,7 @@ export interface CheckoutQuote {
   discountCents: number;
   discountCode: string | null;
   totalCents: number;
+  rubleEstimate?: { amountMinor: number; published: string };
   shipping: {
     service: string;
     rateVersion: string;
