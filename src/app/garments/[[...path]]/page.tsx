@@ -1,4 +1,4 @@
-import { FitSizingNote } from '../../../../shared/site/GarmentsFitSizingNote';
+import { FitSizingLabel, FitSizingNote } from '../../../../shared/site/GarmentsFitSizingNote';
 import { GarmentsPickupDetails, garmentsPickup } from '../../../../shared/site/GarmentsPickup';
 import PlatformPublicationFrame from '@/components/PlatformPublicationFrame';
 import type { Metadata } from 'next';
@@ -61,7 +61,7 @@ async function PublicationDetails({ params }: Props) {
       </> : <nav aria-label="Garments editions"><ul>{editions.map(issue => <li key={issue.slug}><Link href={`/garments/${issue.slug}/`}>{issue.title}</Link></li>)}</ul></nav>}
       {edition && pickup && <div className="my-3 space-y-2 [&_.garments-pickup-price]:text-3xl [&_.garments-pickup-price]:font-bold [&_.garments-pickup-price]:text-[#b49b73] [&_.garments-pickup-accent]:text-[#b49b73] [&_.garments-pickup-profile]:block [&_.garments-pickup-profile]:underline"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>}
       <details className="my-3">
-        <summary>Fit &amp; sizing</summary>
+        <summary><FitSizingLabel /></summary>
         <FitSizingNote className="space-y-2 [&_a]:block [&_a]:underline" />
       </details>
       <nav aria-label="Explore Grandma Jazz">

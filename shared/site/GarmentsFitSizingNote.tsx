@@ -1,14 +1,18 @@
-// Shared by the visual magazine and the document’s accessible edition details.
-export const GARMENTS_INSTAGRAM_PROFILE = "https://www.instagram.com/garments_grandmajazz/";
-const GARMENTS_INSTAGRAM_MESSAGE = "https://ig.me/m/garments_grandmajazz";
+'use client';
+import { GARMENTS_INSTAGRAM_MESSAGE, GARMENTS_INSTAGRAM_PROFILE, garmentsText } from "./garmentsText";
+import { useSiteLanguage } from "./useSiteLanguage";
+export { GARMENTS_INSTAGRAM_PROFILE } from "./garmentsText";
 
+export function FitSizingLabel() {
+  const { language } = useSiteLanguage();
+  return <span lang={language}>{garmentsText(language, "fit")}</span>;
+}
 export function FitSizingNote({ className }: { className?: string }) {
-  return (
-    <div className={className}>
-      <p>Start with how the piece fits on Joy in the edition. Our pre-loved pieces come from around the world. Labels vary by country and maker, including Asian sizing, and some pieces no longer have a label.</p>
-      <p>Want a closer look or a measurement? We’d love to help. Tell Joy which edition or piece caught your eye.</p>
-      <a className="garments-fit-message" href={GARMENTS_INSTAGRAM_MESSAGE} target="_blank" rel="noopener noreferrer">Ask Joy on Instagram</a>
-      <a className="garments-fit-profile" href={GARMENTS_INSTAGRAM_PROFILE} target="_blank" rel="noopener noreferrer">Open the GARMENTS profile instead</a>
-    </div>
-  );
+  const { language } = useSiteLanguage();
+  return <div className={className} lang={language}>
+    <p>{garmentsText(language, "fitHow")}</p>
+    <p>{garmentsText(language, "measurements")}</p>
+    <a className="garments-fit-message" href={GARMENTS_INSTAGRAM_MESSAGE} target="_blank" rel="noopener noreferrer">{garmentsText(language, "ask")}</a>
+    <a className="garments-fit-profile" href={GARMENTS_INSTAGRAM_PROFILE} target="_blank" rel="noopener noreferrer">{garmentsText(language, "profile")}</a>
+  </div>;
 }

@@ -9,7 +9,10 @@ import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, BookOpen, RotateCcw, X } from "lucide-react";
 import { shelfRails, shelfReadingOrder, shelfDriftDirection } from "./navigation";
-import { FitSizingNote, GARMENTS_INSTAGRAM_PROFILE } from "../../../../../shared/site/GarmentsFitSizingNote";
+import { FitSizingLabel, FitSizingNote } from "../../../../../shared/site/GarmentsFitSizingNote";
+import { GARMENTS_INSTAGRAM_PROFILE, garmentsCurrencyLabel, garmentsEditionLabel, garmentsText } from "../../../../../shared/site/garmentsText";
+import { checkoutCurrencies } from "../../../../../shared/site/checkoutCurrencies";
+import { useSiteLanguage } from "../../../../../shared/site/useSiteLanguage";
 import { InstagramButtonLogo } from "../../../../../shared/site/InstagramButtonLogo";
 import { useReaderChrome } from "./useReaderChrome";
 import { buildMasterArchive, parseManifest, type GarmentsManifest, type GarmentsIssue } from "./issues";
@@ -221,6 +224,7 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
   );
 }
 function EditionPurchase() {
+  const { language } = useSiteLanguage();
   const [state, setState] = useState("hidden");
   const [currency, setCurrency] = useState("THB");
   const slug = "edition-141715bd";
@@ -239,21 +243,22 @@ function EditionPurchase() {
     return () => { window.removeEventListener("message", receive); window.removeEventListener("focus", focus); };
   }, [slug]);
   if (state === "hidden") return null;
-  if (state === "sold") return <p role="status">This piece has found a home.</p>;
-  return <section className="garments-purchase-cue">
-    <p><strong>Happy with the fit?</strong> Use how it fits on Joy as your guide. If you’re happy to take this one-of-a-kind piece as it is, add it to your Grandma Jazz cart.</p>
-    <p>Pick up at the café or ship within Thailand for ฿50 per order.</p>
-    <label htmlFor={field}>Pay in </label><select id={field} value={currency} onChange={event => setCurrency(event.currentTarget.value)}>
-      <option value="THB">Thai baht</option><option value="USD">US dollars</option><option value="GBP">British pounds</option>
+  if (state === "sold") return <p role="status" lang={language}>{garmentsText(language, "soldNotice")}</p>;
+  return <section className="garments-purchase-cue" lang={language}>
+    <p><strong>{garmentsText(language, "happy")}</strong> {garmentsText(language, "happyDetails")}</p>
+    <p>{garmentsText(language, "shipping")}</p>
+    <label htmlFor={field}>{garmentsText(language, "payIn")} </label><select id={field} value={currency} onChange={event => setCurrency(event.currentTarget.value)}>
+      {checkoutCurrencies.map(([code]) => <option key={code} value={code}>{garmentsCurrencyLabel(language, code)}</option>)}
     </select>
     <button type="button" className="gj-cta gj-cta--compact" disabled={state !== "ready" && state !== "added"} onClick={() => {
       setState("adding");
       window.parent.postMessage({ type: "gj:garments-add", slug, currency }, window.location.origin);
-    }}>{state === "added" ? "Open cart" : state === "adding" ? "Adding…" : "Add to cart"}</button>
-    <p aria-live="polite">{state === "unavailable" ? "Not available to add right now. Ask Joy if you have a question." : state === "added" ? "Added to your Grandma Jazz cart." : ""}</p>
+    }}>{garmentsText(language, state === "added" ? "open" : state === "adding" ? "adding" : "add")}</button>
+    <p aria-live="polite">{state === "unavailable" ? garmentsText(language, "unavailable") : state === "added" ? garmentsText(language, "added") : ""}</p>
   </section>;
 }
 function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssue; showStaticStatus: boolean }) {
+  const { language } = useSiteLanguage();
   const details = useRef<HTMLDetailsElement>(null);
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -273,11 +278,11 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
     return () => { window.removeEventListener("message", receive); window.removeEventListener("focus", refresh); };
   }, [edition.slug]);
   const pickup = garmentsPickup(edition);
-  if (liveSold) return <span className="garments-edition-status" data-sale-status="sold">Found a home</span>;
+  if (liveSold) return <span className="garments-edition-status" data-sale-status="sold" lang={language}>{garmentsText(language, "sold")}</span>;
   if (!pickup) return showStaticStatus ? <EditionStatus edition={edition} /> : null;
   return <>
     <button type="button" className="garments-edition-status garments-pickup-status" data-sale-status="not-sold"
-      title="See pickup details" aria-expanded={expanded} aria-controls={panelId}
+      lang={language} title={garmentsText(language, "pickupDetails")} aria-expanded={expanded} aria-controls={panelId}
       onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
       onClick={event => {
         event.stopPropagation();
@@ -287,7 +292,7 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
         event.preventDefault();
         event.stopPropagation();
         details.current.open = false;
-      }}>Looking for a home</button>
+      }}>{garmentsText(language, "available")}</button>
     <details ref={details} className="garments-pickup-disclosure" onKeyDown={event => {
       if (event.key !== "Escape" || !event.currentTarget.open) return;
       event.preventDefault();
@@ -300,7 +305,7 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
         if (detail !== event.currentTarget) detail.open = false;
       });
     }}>
-      <summary className="gj-cta gj-cta--compact" aria-label={`${pickup.price}, pickup details for Edition ${edition.issueNumber}`} aria-controls={panelId}>{pickup.price}</summary>
+      <summary className="gj-cta gj-cta--compact" lang={language} aria-label={`${pickup.price} · ${garmentsText(language, "pickupDetails")} · ${garmentsEditionLabel(language, edition.issueNumber)}`} aria-controls={panelId}>{pickup.price}</summary>
       <div id={panelId} className="garments-pickup-panel">{edition.slug === "edition-141715bd" && expanded ? <EditionPurchase /> : null}<GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
     </details>
   </>;
@@ -316,16 +321,17 @@ function FitSizingDisclosure({ inReader = false }: { inReader?: boolean }) {
     const pickup = event.currentTarget.parentElement?.querySelector<HTMLDetailsElement>(".garments-pickup-disclosure");
     if (pickup) pickup.open = false;
   }}>
-    <summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control">Fit &amp; sizing</summary>
+    <summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control"><FitSizingLabel /></summary>
     <FitSizingNote className="garments-fit-panel" />
   </details>;
 }
 function EditionStatus({ edition }: { edition: GarmentsIssue }) {
+  const { language } = useSiteLanguage();
   const status = editionSaleStatus(edition);
   if (!status) return null;
-  return <span className="garments-edition-status" data-sale-status={status}
-    title={status === "not-sold" ? "Ask GARMENTS to confirm availability" : undefined}>
-    {status === "sold" ? "Found a home" : "Looking for a home"}
+  return <span className="garments-edition-status" data-sale-status={status} lang={language}
+    title={status === "not-sold" ? garmentsText(language, "confirmAvailability") : undefined}>
+    {garmentsText(language, status === "sold" ? "sold" : "available")}
   </span>;
 }
 function AccessibleReader({ issue, issues, onSelect, onClose }: { issue?: GarmentsIssue; issues: GarmentsIssue[]; onSelect: (slug: string) => void; onClose: () => void }) {

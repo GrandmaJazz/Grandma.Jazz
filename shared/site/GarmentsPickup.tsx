@@ -1,4 +1,3 @@
-import { GARMENTS_INSTAGRAM_PROFILE } from "./GarmentsFitSizingNote";
 import { editionSaleStatus } from "./garmentsEditionSaleStatus";
 
 // Priced featured garments; never price by shelf order or conflate with shop stock.
@@ -22,13 +21,4 @@ export function garmentsPickup(edition: { id?: string; slug: string; issueNumber
   return { name: item[1], price: `฿${item[2].toLocaleString("en-US")}` };
 }
 
-export function GarmentsPickupDetails({ name, price, issueNumber }: { name: string; price: string; issueNumber: string }) {
-  return <>
-    <p className="garments-pickup-price">{price}</p>
-    <p><strong>{name}</strong> · Edition {issueNumber}<br />Café pickup · Kamala</p>
-    <p>One of a kind. Pre-loved, with small repairs by local aunties where needed. See how it fits on Joy in the edition.</p>
-    <p><strong className="garments-pickup-accent">25% of proceeds</strong> go to the Phuket Social Welfare Development Centre for Older Persons, supporting local grandparents.</p>
-    <a className="gj-cta gj-cta--compact" href="https://ig.me/m/garments_grandmajazz" target="_blank" rel="noopener noreferrer">Ask Joy about pickup</a>
-    <a className="garments-pickup-profile" href={GARMENTS_INSTAGRAM_PROFILE} target="_blank" rel="noopener noreferrer">Open the GARMENTS profile instead</a>
-  </>;
-}
+export { GarmentsPickupDetails } from "./GarmentsPickupCopy";
