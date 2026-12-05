@@ -271,9 +271,9 @@ var m=document.getElementById('gj-boot-msg');if(m)m.className='gj-show'},12000)}
           <main className="flex-1" role="main" aria-label="Main content">
             {children}
           </main>
+          <PrivacyChoices />
           <ConditionalFooter />
           <MusicPlayer />
-          <PrivacyChoices />
           <SectionTabIcon />
         </ClientBody>
       </body>
