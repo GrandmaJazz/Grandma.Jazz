@@ -9,8 +9,8 @@ export const FAMILY_EVENT_NAME_BOOKED = "family_name_booked";
 /** Fold cosmetic variants, but do not strip accents or conflate different alphabets. */
 export function normalizeFamilyDisplayName(value: string): string {
   return value.normalize("NFKC")
-    .replace(/[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu, "")
-    .replace(/\s+/gu, " ").trim().toLowerCase();
+    .replace(/[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
+    .replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 export function familyDisplayNameKey(identity: ChosenFamilyName): string {
