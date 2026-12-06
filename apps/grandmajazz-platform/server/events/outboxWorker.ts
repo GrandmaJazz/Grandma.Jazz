@@ -1,3 +1,4 @@
+import { FAMILY_WELCOME_TEMPLATE, FAMILY_WELCOME_PREFIX, familyWelcomeEnabled } from "../familyWelcome";
 import { FAMILY_OWNER_TEMPLATE, FAMILY_OWNER_RECIPIENT, familyOwnerAlertsEnabled } from "../familyOwnerNotifications";
 import { Resend } from "resend";
 import { pool } from "../db";
@@ -43,15 +44,15 @@ export function stopOutboxWorker(): void {
 /** Process due outbox rows once. Exported for tests and manual draining. */
 export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
   const familyMode = familyReservationEmailMode();
-  if (running || (familyMode === "disabled" && eventsConfig.emailMode === "disabled" && !quizHostConfig().enabled && !familyOwnerAlertsEnabled() && ferryEmailMode() === "disabled")) return { sent: 0, failed: 0 };
+  if (running || (familyMode === "disabled" && eventsConfig.emailMode === "disabled" && !quizHostConfig().enabled && !familyOwnerAlertsEnabled() && !familyWelcomeEnabled() && ferryEmailMode() === "disabled")) return { sent: 0, failed: 0 };
   running = true;
   let sent = 0, failed = 0;
   try {
     // SMTP has no provider idempotency key. A crashed/uncertain send is held
     // for reconciliation rather than risking a duplicate accepted message.
-    if (quizHostConfig().enabled || familyOwnerAlertsEnabled() || ferryEmailMode() !== "disabled" || familyMode !== "disabled") await pool.query(`UPDATE ev_email_outbox SET status='failed', attempts=$1,
+    if (quizHostConfig().enabled || familyOwnerAlertsEnabled() || familyWelcomeEnabled() || ferryEmailMode() !== "disabled" || familyMode !== "disabled") await pool.query(`UPDATE ev_email_outbox SET status='failed', attempts=$1,
       last_error='Host SMTP delivery uncertain after restart; inspect Sent before retrying'
-      WHERE (template IN ('quiz_host_signup','quiz_host_roster','family_owner_join') OR dedupe_key LIKE 'ferry-confirmation:%' OR dedupe_key LIKE 'family-reservation-confirmation:%') AND status='sending'
+      WHERE (template IN ('quiz_host_signup','quiz_host_roster','family_owner_join','family_member_welcome') OR dedupe_key LIKE 'ferry-confirmation:%' OR dedupe_key LIKE 'family-reservation-confirmation:%') AND status='sending'
       AND next_attempt_at < now() - interval '10 minutes'`, [MAX_ATTEMPTS]);
     for (;;) {
       const client = await pool.connect();
@@ -62,15 +63,16 @@ export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
           `SELECT id, template, recipient, subject, html, text_body, attempts, dedupe_key
              FROM ev_email_outbox
             WHERE status IN ('pending','failed') AND attempts < $1 AND next_attempt_at <= now()
-              AND (($2 AND template NOT IN ('quiz_host_signup','quiz_host_roster','family_owner_join') AND COALESCE(dedupe_key,'') NOT LIKE 'ferry-confirmation:%' AND COALESCE(dedupe_key,'') NOT LIKE 'family-reservation-confirmation:%')
+              AND (($2 AND template NOT IN ('quiz_host_signup','quiz_host_roster','family_owner_join','family_member_welcome') AND COALESCE(dedupe_key,'') NOT LIKE 'ferry-confirmation:%' AND COALESCE(dedupe_key,'') NOT LIKE 'family-reservation-confirmation:%')
                 OR ($3 AND template IN ('quiz_host_signup','quiz_host_roster'))
                 OR ($4 AND template = 'family_owner_join')
                 OR ($5 AND template='registration_confirmation' AND dedupe_key LIKE 'ferry-confirmation:%')
-                OR ($6 AND template IN ('registration_confirmation','ticket_resend') AND dedupe_key LIKE 'family-reservation-confirmation:%'))
+                OR ($6 AND template IN ('registration_confirmation','ticket_resend') AND dedupe_key LIKE 'family-reservation-confirmation:%')
+                OR ($7 AND template = 'family_member_welcome'))
             ORDER BY next_attempt_at
             LIMIT 1
             FOR UPDATE SKIP LOCKED`,
-          [MAX_ATTEMPTS, eventsConfig.emailMode !== "disabled", quizHostConfig().enabled, familyOwnerAlertsEnabled(), ferryEmailMode() !== "disabled", familyMode !== "disabled"],
+          [MAX_ATTEMPTS, eventsConfig.emailMode !== "disabled", quizHostConfig().enabled, familyOwnerAlertsEnabled(), ferryEmailMode() !== "disabled", familyMode !== "disabled", familyWelcomeEnabled()],
         );
         row = rows[0];
         if (row) {
@@ -85,15 +87,20 @@ export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
       }
       if (!row) break;
 
+      let accepted = false;
       try {
         const messageId = await deliver(row);
-        await pool.query(
+        accepted = true;
+        if (row.template === FAMILY_WELCOME_TEMPLATE) {
+          await pool.query(`WITH sent AS (UPDATE ev_email_outbox SET status='sent',sent_at=now(),provider_message_id=$2,last_error=NULL WHERE id=$1 RETURNING id)
+            UPDATE family_members SET welcome_email_sent=true WHERE id=$3 AND EXISTS (SELECT 1 FROM sent)`,[row.id,messageId,row.dedupe_key.slice(FAMILY_WELCOME_PREFIX.length)]);
+        } else await pool.query(
           `UPDATE ev_email_outbox SET status = 'sent', sent_at = now(), provider_message_id = $2, last_error = NULL WHERE id = $1`,
           [row.id, messageId],
         );
         sent++;
       } catch (err: any) {
-        const attempts = err instanceof HostDeliveryUncertain ? MAX_ATTEMPTS : row.attempts + 1;
+        const attempts = err instanceof HostDeliveryUncertain || (accepted && row.template === FAMILY_WELCOME_TEMPLATE) ? MAX_ATTEMPTS : row.attempts + 1;
         const backoffMinutes = Math.min(2 ** attempts, 60); // 2,4,8,16,32 min
         const message = redactError(err);
         await pool.query(
@@ -115,6 +122,10 @@ export async function drainOutbox(): Promise<{ sent: number; failed: number }> {
 }
 
 export async function deliver(row: { id: string; template: string; recipient: string; subject: string; html: string; text_body: string; dedupe_key?: string | null }): Promise<string | null> {
+  if (row.template === FAMILY_WELCOME_TEMPLATE) {
+    if (!familyWelcomeEnabled() || !row.dedupe_key?.startsWith(FAMILY_WELCOME_PREFIX)) throw new Error("Family welcome delivery is not configured");
+    return sendQuizHostSmtp(row);
+  }
   if (row.dedupe_key?.startsWith(FAMILY_CONFIRM_PREFIX)) {
     const mode = familyReservationEmailMode();
     if (mode === "disabled" || !["registration_confirmation", "ticket_resend"].includes(row.template) || !validReservationEmail(row.recipient))
