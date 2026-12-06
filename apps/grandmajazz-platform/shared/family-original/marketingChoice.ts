@@ -1,14 +1,15 @@
 import { z } from "zod";
 
 // Keep the exact versioned copy with the recorded choice.
-export const FAMILY_MARKETING_VERSION = "family-updates-2026-10-19";
-export const FAMILY_MARKETING_COPY = "Keep me in the loop with Grandma Jazz emails about music, café news, events and the shop. I can unsubscribe any time.";
+export const FAMILY_MARKETING_VERSION = "family-updates-2026-12-06";
+export const FAMILY_MARKETING_COPY = "Yes, Grandma — email me exclusive merchandise discounts, first looks at YouTube releases, early event invitations and occasional requests for feedback, including an honest Google review. I can unsubscribe at any time.";
 export const FAMILY_MARKETING_COPIES = {
+  "family-updates-2026-12-06": FAMILY_MARKETING_COPY,
   "family-updates-2026-10-19": "Keep me in the loop with Grandma Jazz emails about music, café news, events and the shop. I can unsubscribe any time.",
   "family-updates-2026-10-20": "Email me my personal welcome, then occasional Grandma Jazz updates about music, café news, events and the shop. I can unsubscribe any time.",
   "family-join-email-2026-10-22": "“Join & email my brick” requests your personal welcome, then occasional Grandma Jazz emails about music, café news, events and the shop. Unsubscribe any time.",
 } as const;
-const copyVersionSchema = z.enum(["family-updates-2026-10-19", "family-updates-2026-10-20", "family-join-email-2026-10-22"]);
+const copyVersionSchema = z.enum(["family-updates-2026-12-06", "family-updates-2026-10-19", "family-updates-2026-10-20", "family-join-email-2026-10-22"]);
 export const familyMarketingChoiceSchema = z.object({
   marketingConsent: z.boolean().optional(),
   marketingConsentVersion: copyVersionSchema.optional(),
