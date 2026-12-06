@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { FAMILY_MARKETING_COPY, FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "@shared/family-original/marketingChoice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { TITLES, type FamilyMember } from '@/family-original/lib/mockData';
@@ -32,6 +33,8 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
   const [submitting,setSubmitting]=useState(false);
   // Membership never implies marketing permission; each visitor chooses separately.
   const [marketingConsent,setMarketingConsent]=useState(false);
+  const [emailInvitation,setEmailInvitation]=useState(false);
+  useEffect(()=>{let active=true;fetch(apiUrl("/api/members/welcome-mode"),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(value=>{if(active&&value?.invitation===true)setEmailInvitation(true);}).catch(()=>{});return()=>{active=false;};},[]);
   const pending=submitting||leaving;
   const nextReady = !!values.title && familyNicknameSchema.safeParse(values.name).success && (!emailStep || emailSchema.safeParse(values.email).success);
   const [errors,setErrors]=useState<{name?:string;email?:string;root?:string}>({});
@@ -112,7 +115,7 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
     onSubmitStart();
     if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur();
     locked.current=true;setSubmitting(true);setErrors({});
-    const payload:Omit<FamilyMember,'id'> & FamilyMarketingChoice={title:values.title,name:parsed.data,email:values.email.trim(),marketingConsent,marketingConsentVersion:FAMILY_MARKETING_VERSION};
+    const payload:Omit<FamilyMember,'id'> & FamilyMarketingChoice={title:values.title,name:parsed.data,email:values.email.trim(),...(!emailInvitation?{marketingConsent,marketingConsentVersion:FAMILY_MARKETING_VERSION}:{})};
     try{
       await onJoin(payload);
       clearSession(T.draftKey);
@@ -197,10 +200,10 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
           <label htmlFor={`email-${id}`}>Email address</label>
           <p id={`email-help-${id}`}>You can use this email to find your brick later. Already joined? Go back to the Wall and open your existing brick.</p>
           <input ref={email} id={`email-${id}`} type="email" autoComplete="email" value={values.email} onChange={e=>update('email',e.target.value)} disabled={pending} aria-describedby={`email-help-${id}${errors.email?` email-error-${id}`:''}`} aria-invalid={!!errors.email}/>
-          <label className="brick-marketing-choice">
+          {!emailInvitation&&<label className="brick-marketing-choice">
             <input type="checkbox" checked={marketingConsent} onChange={event=>setMarketingConsent(event.target.checked)} disabled={pending} />
             <span>{FAMILY_MARKETING_COPY} (Optional)</span>
-          </label>
+          </label>}
           {errors.email&&<p id={`email-error-${id}`} className="brick-error" role="alert">{errors.email}</p>}
         </div>}
         {!emailStep && <p id={`next-step-${id}`} className="family-next-step">Happy with your brick? Add your email next.</p>}
