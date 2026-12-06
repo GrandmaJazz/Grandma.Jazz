@@ -368,7 +368,7 @@ export default function CheckoutPage() {
                   : catalogueSubtotal !== null ? `${money(catalogueSubtotal)}` : 'Loading prices…'}</span>
               </div>
               <div className="flex justify-between text-[#e3dcd4]/80 font-suisse-intl">
-                <span>Shipping to {destinationCountry}</span>
+                <span>{pickup ? t('pickup') : <>Shipping to {destinationCountry}</>}</span>
                 <span>{quote ? `${money(shippingCost)}` : missingColour ? 'Choose item colour' : hasShirt && !shirtSize ? 'Choose T-shirt size' : quoteError ? 'Unavailable' : 'Calculating…'}</span>
               </div>
               {quote && <p className="text-xs text-[#e3dcd4]/70">
