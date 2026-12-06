@@ -20,6 +20,8 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
   const [age, setAge] = useState(false);
   const [terms, setTerms] = useState(false);
   const [news, setNews] = useState(false);
+  const [emailInvitation,setEmailInvitation]=useState(false);
+  useEffect(()=>{let active=true;fetch(apiUrl("/api/members/welcome-mode"),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{if(active&&v?.invitation===true)setEmailInvitation(true);}).catch(()=>{});return()=>{active=false;};},[]);
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string,string>>({});
   const first = useRef<HTMLInputElement>(null);
@@ -41,7 +43,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
         const response = await fetch(apiUrl("/api/members"), {
           method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
           body: JSON.stringify({title, name:familyNicknameSchema.parse(nickname), email:address,
-            marketingConsent:news, marketingConsentVersion:FAMILY_MARKETING_VERSION}),
+            ...(!emailInvitation?{marketingConsent:news,marketingConsentVersion:FAMILY_MARKETING_VERSION}:{})}),
         });
         const existingMemberMessage = "Already have a brick? Choose “I’m already Family” and enter the Family name on it.";
         if (!response.ok) {
@@ -135,7 +137,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
               Grandma Jazz can use these details to manage my booking.
               {errors.terms && <span role="alert" className="block text-red-300">{errors.terms}</span>}
             </CheckboxRow>
-            {choice==="join" && <CheckboxRow checked={news} onChange={setNews}>Send me Family news and offers (optional).</CheckboxRow>}
+            {choice==="join" && !emailInvitation && <CheckboxRow checked={news} onChange={setNews}>Send me Family news and offers (optional).</CheckboxRow>}
             <BrickButton type="submit" disabled={reserve.isPending} className="mt-4 w-full sm:w-auto">
               {reserve.isPending ? "Reserving…" : choice==="join" ? "Join & reserve my seat" : "Reserve my seat"}
             </BrickButton>

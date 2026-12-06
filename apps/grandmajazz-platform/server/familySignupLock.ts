@@ -1,3 +1,4 @@
+import { enqueueFamilyWelcome } from "./familyWelcome";
 import { enqueueFamilyOwnerJoin } from "./familyOwnerNotifications";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pool } from "./db";
@@ -29,6 +30,7 @@ export async function withFamilyMemberEmailLock<T>(
         await assertFamilyDisplayNameAvailable(connection, member);
         const saved = await storage.createMember(member, context);
         await enqueueFamilyOwnerJoin(connection, saved);
+        await enqueueFamilyWelcome(connection, saved);
         return saved;
       },
     });

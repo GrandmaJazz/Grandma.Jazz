@@ -1,3 +1,4 @@
+import { familyWelcomeEnabled } from "./familyWelcome";
 import { Router } from "express";
 import { z } from "zod";
 import { insertFamilyMemberSchema, type FamilyMember, type InsertFamilyMember } from "../shared/schema";
@@ -68,7 +69,7 @@ export function familySignupRouter(dependencies: SignupDependencies) {
       try { permission = await dependencies.recordChoice(member.id, choice.data); }
       catch { console.warn("[Family] Email updates held: permission evidence could not be saved."); }
 
-      let emailQueued = false;
+      let emailQueued = familyWelcomeEnabled();
       let mailchimpAdded = false;
       if (permission && hasRecordedMarketingPermission(permission)) {
         const admission = await dependencies.admitSubscriber(validation.data.email, member.title, member.name, permission);
@@ -77,12 +78,11 @@ export function familySignupRouter(dependencies: SignupDependencies) {
           await dependencies.storage.updateMailchimpStatus(member.id, true);
           // This flag is enabled only after the provider welcome is verified
           // active. API admission establishes a trigger, never delivery.
-          emailQueued = admission.created && dependencies.welcomeEnabled();
+          emailQueued = emailQueued || (admission.created && dependencies.welcomeEnabled());
         }
       }
 
-      // Declines, unknown permission and full capacity still receive their
-      // on-screen brick. No independent email transport runs in this path.
+      // Membership and the new transactional welcome are independent of optional marketing.
       res.set("Cache-Control", "no-store");
       res.status(201).json({ ...member, mailchimpAdded, emailSent: false, emailQueued });
     } catch (error) {
