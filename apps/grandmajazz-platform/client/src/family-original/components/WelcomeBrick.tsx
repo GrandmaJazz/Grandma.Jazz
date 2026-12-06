@@ -303,6 +303,8 @@ export function WelcomeBrick({ member, existing, onSave, onChangeTitle, saving, 
       {onChangeTitle && <button type="button" className="gj-cta gj-cta--quiet" onClick={onChangeTitle}>Change my title</button>}
       {error&&<p role="alert" className="welcome-error">{error}</p>}
       {saveHint&&<p role="status" className="welcome-error">{saveHint}</p>}
+      <p className="welcome-review-note">Visited Grandma in Kamala? Your honest review can help the next stranger find us.</p>
+      <a className="gj-cta gj-cta--quiet" href="https://search.google.com/local/writereview?placeid=ChIJ3TSF6sk7UDARzQs68sOWa7s" target="_blank" rel="noopener noreferrer" data-testid="button-google-review">Leave a Google review</a>
       <nav className="welcome-links" aria-label="Grandma Jazz links">
         <a href="https://www.instagram.com/grandmajazzphuket" target="_blank" rel="noopener noreferrer" className="gj-cta gj-cta--quiet gj-cta--icon welcome-instagram" aria-label="Grandma Jazz on Instagram" title="Grandma Jazz on Instagram" data-testid="button-instagram-follow"><InstagramButtonLogo size={30}/></a>
       </nav>
