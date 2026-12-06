@@ -6,9 +6,9 @@ import Link from 'next/link';
 import { BUSINESS_HOURS, GOOGLE_MAPS_URL } from '@/lib/businessDetails';
 
 export const metadata: Metadata = {
-  title: 'Hillside Coffee Café in Kamala, Phuket | Visit Us',
+  title: 'Visit Our Hillside Café in Kamala, Phuket',
   description:
-    'Discover an independent hillside café in Kamala, Phuket, with locally roasted coffee, vintage interiors, piano, music and mountain views. Find opening hours and directions.',
+    'Find Grandma Jazz in the Kamala hills: Phuket-roasted coffee, vintage interiors, mountain views and a free Saturday quiz. Opening hours and directions.',
   alternates: { canonical: '/visit/' },
   openGraph: {
     title: 'Visit Grandma Jazz in Kamala, Phuket',
