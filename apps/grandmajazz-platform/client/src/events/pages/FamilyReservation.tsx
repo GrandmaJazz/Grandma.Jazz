@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { apiUrl } from "@/lib/api";
 import { TITLES } from "@/family-original/lib/mockData";
-import { FAMILY_MARKETING_VERSION } from "@shared/family-original/marketingChoice";
+import { FAMILY_MARKETING_COPY, FAMILY_MARKETING_VERSION } from "@shared/family-original/marketingChoice";
 import { familyNicknameSchema } from "@shared/family-original/familyValidation";
 import { api, fmtDateTime } from "../api";
 import { BrickButton, BrickTile, CheckboxRow, EventsLayout, Field, MicroLabel, StateBanner, TextInput } from "../ui";
@@ -135,7 +135,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
               Grandma Jazz can use these details to manage my booking.
               {errors.terms && <span role="alert" className="block text-red-300">{errors.terms}</span>}
             </CheckboxRow>
-            {choice==="join" && <CheckboxRow checked={news} onChange={setNews}>Send me Family news and offers (optional).</CheckboxRow>}
+            {choice==="join" && <CheckboxRow checked={news} onChange={setNews}>{FAMILY_MARKETING_COPY} (Optional)</CheckboxRow>}
             <BrickButton type="submit" disabled={reserve.isPending} className="mt-4 w-full sm:w-auto">
               {reserve.isPending ? "Reserving…" : choice==="join" ? "Join & reserve my seat" : "Reserve my seat"}
             </BrickButton>
