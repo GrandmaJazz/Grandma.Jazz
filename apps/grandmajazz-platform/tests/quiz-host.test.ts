@@ -27,7 +27,7 @@ const signup=async(overrides: Record<string, unknown> = {})=>{
 
 beforeAll(async()=>{
   vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-10-19T06:00:00Z'));
-  process.env.EVENTS_TOKEN_SECRET='fixture-only-no-production-data';
+  eventsConfig.tokenSecret='fixture-only-no-production-data';
   fixture.database=new PGlite();await fixture.database.waitReady;
   await fixture.database.exec(`
     CREATE TABLE ev_businesses(id uuid PRIMARY KEY,slug text);
