@@ -31,7 +31,7 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
   const [emailStep,setEmailStep]=useState(!!draft?.title && !!draft?.email);
   const [submitting,setSubmitting]=useState(false);
   // Membership never implies marketing permission; each visitor chooses separately.
-  const [marketingConsent,setMarketingConsent]=useState(false);
+  const [marketingConsent,setMarketingConsent]=useState<boolean | null>(null);
   const pending=submitting||leaving;
   const nextReady = !!values.title && familyNicknameSchema.safeParse(values.name).success && (!emailStep || emailSchema.safeParse(values.email).success);
   const [errors,setErrors]=useState<{name?:string;email?:string;root?:string}>({});
@@ -112,7 +112,7 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
     onSubmitStart();
     if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur();
     locked.current=true;setSubmitting(true);setErrors({});
-    const payload:Omit<FamilyMember,'id'> & FamilyMarketingChoice={title:values.title,name:parsed.data,email:values.email.trim(),marketingConsent,marketingConsentVersion:FAMILY_MARKETING_VERSION};
+    const payload:Omit<FamilyMember,'id'> & FamilyMarketingChoice={title:values.title,name:parsed.data,email:values.email.trim(),marketingConsent:marketingConsent===true,marketingConsentVersion:FAMILY_MARKETING_VERSION};
     try{
       await onJoin(payload);
       clearSession(T.draftKey);
@@ -197,10 +197,18 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
           <label htmlFor={`email-${id}`}>Email address</label>
           <p id={`email-help-${id}`}>You can use this email to find your brick later. Already joined? Go back to the Wall and open your existing brick.</p>
           <input ref={email} id={`email-${id}`} type="email" autoComplete="email" value={values.email} onChange={e=>update('email',e.target.value)} disabled={pending} aria-describedby={`email-help-${id}${errors.email?` email-error-${id}`:''}`} aria-invalid={!!errors.email}/>
-          <label className="brick-marketing-choice">
-            <input type="checkbox" checked={marketingConsent} onChange={event=>setMarketingConsent(event.target.checked)} disabled={pending} />
-            <span>{FAMILY_MARKETING_COPY} (Optional)</span>
-          </label>
+          <fieldset className="brick-marketing-invitation" disabled={pending}>
+            <legend>A little something for the Family.</legend>
+            <p>Would you like Grandma to keep in touch? Your brick is yours either way.</p>
+            <label className="brick-marketing-choice">
+              <input type="radio" name="family-email-updates" checked={marketingConsent===true} onChange={()=>setMarketingConsent(true)} />
+              <span>{FAMILY_MARKETING_COPY}</span>
+            </label>
+            <label className="brick-marketing-choice">
+              <input type="radio" name="family-email-updates" checked={marketingConsent===false} onChange={()=>setMarketingConsent(false)} />
+              <span>Perhaps another time — join without email updates.</span>
+            </label>
+          </fieldset>
           {errors.email&&<p id={`email-error-${id}`} className="brick-error" role="alert">{errors.email}</p>}
         </div>}
         {!emailStep && <p id={`next-step-${id}`} className="family-next-step">Happy with your brick? Add your email next.</p>}
