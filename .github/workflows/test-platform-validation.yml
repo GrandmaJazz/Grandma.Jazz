@@ -64,7 +64,7 @@ jobs:
           tests/family-display-name-uniqueness.test.ts
           tests/family-member-access.test.ts
           tests/family-marketing-choice.test.ts
-          tests/family-email-identity.test.ts
+          tests/family-email-identity.test.ts tests/family-welcome-invitation.test.ts tests/family-welcome-permission.test.ts
           tests/family-signup-storage.test.ts
           tests/events-family-identity.test.ts
           tests/garments.test.ts
