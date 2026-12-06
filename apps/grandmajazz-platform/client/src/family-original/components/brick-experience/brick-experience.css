@@ -151,8 +151,14 @@ html:has(.family-page) { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 @media (max-width:360px) { .brick-secondary-actions .brick-change-title,.brick-secondary-actions .brick-secondary-wall { font-size:11px; letter-spacing:.08em; padding-inline:12px; } }
 
 /* Optional updates remain a separate, unselected choice from Family membership. */
+.brick-marketing-invitation{border:1px solid #71634e;border-radius:8px;padding:12px;margin:12px 0 0;min-width:0;text-align:left}
+.brick-marketing-invitation legend{padding:0 6px;color:#b49b73;font-size:14px;letter-spacing:.03em}
+.brick-email-step .brick-marketing-invitation p{margin:0;color:#eee7db;font-size:12px;line-height:1.5}
+.brick-email-step .brick-marketing-invitation .brick-marketing-choice{margin-top:10px}
+.brick-marketing-invitation .brick-marketing-choice:has(input:checked){color:#fff}
+
 .brick-email-step .brick-marketing-choice{display:flex;align-items:flex-start;gap:10px;text-align:left;font-size:12px;line-height:1.5;letter-spacing:.02em;cursor:pointer;max-width:100%;margin-top:14px;color:#d9d4c9}
-.brick-email-step .brick-marketing-choice input[type="checkbox"]{appearance:auto;flex:none;width:18px;height:18px;min-height:0;margin:1px 0 0;accent-color:#d9d4c9;cursor:pointer;padding:0}
+.brick-email-step .brick-marketing-choice input[type="radio"],.brick-email-step .brick-marketing-choice input[type="checkbox"]{appearance:auto;flex:none;width:18px;height:18px;min-height:0;margin:1px 0 0;accent-color:#d9d4c9;cursor:pointer;padding:0}
 .brick-marketing-choice input:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 .brick-email-step .brick-email-request { margin:12px 0 0; color:#d9d4c9; font-size:12px; line-height:1.5; text-align:left; }
