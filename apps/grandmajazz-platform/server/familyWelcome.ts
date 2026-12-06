@@ -6,8 +6,7 @@ import { escapeHtml } from "./events/content";
 
 export const FAMILY_WELCOME_TEMPLATE = "family_member_welcome";
 export const FAMILY_WELCOME_PREFIX = "family-member-welcome:";
-export const FAMILY_WELCOME_CONSENT_VERSION = "family-email-invitation-2026-12-06";
-export const FAMILY_WELCOME_CONSENT_COPY = "Yes, Grandma — email me exclusive merchandise discounts, first looks at YouTube releases, early invitations to events, and occasional requests for feedback, including honest Google reviews. I can unsubscribe at any time.";
+export { FAMILY_WELCOME_CONSENT_VERSION, FAMILY_WELCOME_CONSENT_COPY } from "../shared/family-original/marketingChoice";
 
 export function familyWelcomeEnabled() {
   // The operator must pause the legacy provider welcome before enabling SMTP.
