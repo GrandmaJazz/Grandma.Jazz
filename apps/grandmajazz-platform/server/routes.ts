@@ -1,3 +1,4 @@
+import { familyWelcomeInvitationRouter } from "./familyWelcomeInvitation";
 import { familySignupRouter } from "./familySignup";
 import { familyMemberAccessRouter } from "./familyMemberAccess";
 import { familyMemberAccessStore } from "./familyMemberAccessStore";
@@ -479,6 +480,8 @@ export async function registerRoutes(): Promise<Router> {
     enabled: () => process.env.FAMILY_MEMBER_ACCESS_MODE === "smtp",
     send: sendQuizHostSmtp,
   }));
+
+  app.use("/api/members", familyWelcomeInvitationRouter());
 
   app.use(familySignupRouter({
     storage,
