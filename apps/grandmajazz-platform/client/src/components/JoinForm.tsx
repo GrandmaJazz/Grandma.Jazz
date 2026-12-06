@@ -1,5 +1,5 @@
 import { FAMILY_MARKETING_COPY, FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "@shared/family-original/marketingChoice";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -35,6 +35,8 @@ interface JoinFormProps {
 
 export function JoinForm({ onJoin, onExistingMember }: JoinFormProps) {
   const [isChecking, setIsChecking] = useState(false);
+  const [emailInvitation,setEmailInvitation]=useState(false);
+  useEffect(()=>{let active=true;fetch(apiUrl("/api/members/welcome-mode"),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{if(active&&v?.invitation===true)setEmailInvitation(true);}).catch(()=>{});return()=>{active=false;};},[]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -70,8 +72,7 @@ export function JoinForm({ onJoin, onExistingMember }: JoinFormProps) {
       title: values.title,
       name: values.name,
       email: values.email,
-      marketingConsent: values.marketingConsent,
-      marketingConsentVersion: FAMILY_MARKETING_VERSION,
+      ...(!emailInvitation?{marketingConsent:values.marketingConsent,marketingConsentVersion:FAMILY_MARKETING_VERSION}:{}),
     };
 
     onJoin(member);
@@ -156,10 +157,10 @@ export function JoinForm({ onJoin, onExistingMember }: JoinFormProps) {
                   />
 
                   <p className="text-xs text-white/70">Your email helps you find your brick again. You can save your brick here after joining.</p>
-                  <label className="flex items-start gap-3 text-xs leading-relaxed text-white/80">
+                  {!emailInvitation&&<label className="flex items-start gap-3 text-xs leading-relaxed text-white/80">
                     <input type="checkbox" {...form.register("marketingConsent")} className="mt-1 h-4 w-4 shrink-0" />
                     <span>{FAMILY_MARKETING_COPY} (Optional)</span>
-                  </label>
+                  </label>}
                   <button
                     type="submit"
                     className="gj-family-button mt-4"
