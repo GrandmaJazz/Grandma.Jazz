@@ -1,7 +1,7 @@
 import { VisitTranslation } from './VisitTranslation';
 import { AccentText } from '@/components/AccentText';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ResponsiveImage';
 import Link from 'next/link';
 import { BUSINESS_HOURS, GOOGLE_MAPS_URL } from '@/lib/businessDetails';
 
@@ -37,6 +37,7 @@ export default function VisitPage() {
               width={1200}
               height={800}
               className="h-auto w-full"
+              sizes="(min-width: 1024px) 550px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
               priority
             />
             <p className="px-5 py-4 text-sm text-[#F5F1E6]/70"><VisitTranslation text="landmark" /></p>
