@@ -72,6 +72,9 @@ jobs:
           tests/garments-runtime.test.ts
           tests/garments-artwork-cache.test.ts
           tests/garments-memory.test.ts
+      - name: Check embedded Family runtime and API routing
+        working-directory: apps/grandmajazz-platform
+        run: npm run test:family-runtime
       - name: Build platform, original Family Wall and backend
         working-directory: apps/grandmajazz-platform
         run: node --import tsx script/build.ts
