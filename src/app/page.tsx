@@ -12,7 +12,7 @@ import Review from '@/components/Review';
 import Contact from '@/components/Contact';
 import { useMusicPlayer } from '@/contexts/MusicPlayerContext';
 import { getAlbumAccentColor, getAlbumArtworkUrl } from '@/lib/albumArtwork';
-import { hasCompletedHomeIntro, completeHomeIntro, restartHomeIntro } from '@/lib/homeIntro';
+import { hasCompletedHomeIntro, completeHomeIntro, restartHomeIntro, setHomeIntroRevealed } from '@/lib/homeIntro';
 
 // นำเข้า interface หรือกำหนด interface
 interface Music {
@@ -147,6 +147,7 @@ export default function Home() {
     if (!mounted) return; // รอจนกว่า component จะ mount เสร็จ
     
     // Trigger re-render ของ Header
+    setHomeIntroRevealed(!showHeroSection);
     window.dispatchEvent(new CustomEvent('heroSectionChange', { detail: showHeroSection }));
   }, [showHeroSection, mounted]);
 
