@@ -14,6 +14,7 @@ type TagWindow = Window & { gtag?: (...args: unknown[]) => void; fbq?: (...args:
 
 export default function PrivacyChoices() {
   const pathname = usePathname() || "";
+  const privatePreferenceScreen = /^\/family\/email-preferences(?:\/|$)/.test(pathname);
   const familyScreen = /^\/family(?:\/|$)/.test(pathname);
   const checkoutScreen = /^\/checkout(?:\/|$)/.test(pathname);
   const [choice, setChoice] = useState<PrivacyChoice | null>(null);
@@ -72,11 +73,11 @@ export default function PrivacyChoices() {
   const allowAnalytics = !signal && choice?.analytics === true;
   const allowMarketing = !signal && choice?.marketing === true;
   return <>
-    {gaId && allowAnalytics && <>
+    {gaId && allowAnalytics && !privatePreferenceScreen && <>
       <Script id="gj-google-consent" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window['ga-disable-${gaId}']=false;gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});gtag('js',new Date());gtag('config','${gaId}',{allow_google_signals:false,allow_ad_personalization_signals:false});`}</Script>
       <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
     </>}
-    {pixelId && allowMarketing && <Script id="gj-meta-consent" strategy="afterInteractive">{`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('consent','grant');fbq('set','autoConfig',false,'${pixelId}');fbq('init','${pixelId}');fbq('track','PageView');`}</Script>}
+    {pixelId && allowMarketing && !privatePreferenceScreen && <Script id="gj-meta-consent" strategy="afterInteractive">{`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('consent','grant');fbq('set','autoConfig',false,'${pixelId}');fbq('init','${pixelId}');fbq('track','PageView');`}</Script>}
     {open && !familyScreen && (pathname !== '/' || homeRevealed) && <aside aria-label="Cookie choices" className={`${checkoutScreen ? 'relative mx-3 mb-3 sm:mx-auto' : 'fixed bottom-3 left-3 right-3 z-[10000] mx-auto'} max-w-3xl rounded-control border border-[#B49B73]/50 bg-[#181818] p-4 font-suisse-intl text-sm text-[#F5F1E6] shadow-xl sm:p-5`}>
       <p className="text-base text-[#B49B73]">A little choice about cookies.</p>
       <p className="mt-2 leading-relaxed text-[#F5F1E6]/75">We use essential storage for sign-in, your basket and music. Optional Google Analytics helps us understand visits; Meta helps measure advertising. You can browse and shop with both off. <Link href="/privacy/#cookies" className="underline underline-offset-4">Privacy details</Link></p>
