@@ -113,3 +113,21 @@ test('optional commerce measurement requires an active choice, including receipt
   assert.equal(withdrawn.api.trackVerifiedPurchase(verification, order), false);
   assert.equal(setup({ gpc: true }).api.trackViewItem(product), false);
 });
+
+
+test('music completion does not reveal cookie controls before the homepage transition ends', () => {
+  const filename = path.join(__dirname, '../src/lib/homeIntro.ts');
+  const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const module = { exports: {} };
+  vm.runInNewContext(source, { module, exports: module.exports }, { filename });
+  const intro = module.exports;
+  assert.equal(intro.hasRevealedHomeIntro(), false);
+  intro.completeHomeIntro();
+  assert.equal(intro.hasCompletedHomeIntro(), true);
+  assert.equal(intro.hasRevealedHomeIntro(), false);
+  intro.setHomeIntroRevealed(true);
+  assert.equal(intro.hasRevealedHomeIntro(), true);
+  intro.restartHomeIntro();
+  assert.equal(intro.hasCompletedHomeIntro(), false);
+  assert.equal(intro.hasRevealedHomeIntro(), false);
+});
