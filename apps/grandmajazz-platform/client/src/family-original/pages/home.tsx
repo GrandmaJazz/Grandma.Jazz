@@ -366,9 +366,9 @@ export default function Home() {
 
       {/* Foreground Content */}
       <div className="family-foreground relative z-10 w-full min-h-dvh flex flex-col items-center pointer-events-none">
-        {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The family <span>wall.</span></h1><p>{isExistingMember && latestMember
+        {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The family <span>wall.</span></h1><p role="status">{accessStatus || (isExistingMember && latestMember
           ? "Welcome back, " + latestMember.title + " " + latestMember.name + ". Find your place on the Wall, then open your brick whenever you’re ready."
-          : "Real Family names. Your brick belongs here too. Swipe to browse; tap a brick to see when they joined."}</p></header>}
+          : "Real Family names. Your brick belongs here too. Swipe to browse; tap a brick to see when they joined.")}</p></header>}
         {showWallOnly && !arrivalActive && familyMembers.length===0 && (
           <main className="family-wall-status pointer-events-auto" role="status">
             <p>{isPending?'Loading the family…':isError?'The wall couldn’t load.':'The wall is ready for its first brick.'}</p>
@@ -424,7 +424,7 @@ export default function Home() {
           {isExistingMember && !arrivalActive && (
             <button type="button" className="family-access-link" onClick={() => void signOut()}>Sign out on this device</button>
           )}
-          {accessStatus && <p role="status">{accessStatus}</p>}
+          {!showWallOnly && accessStatus && <p role="status">{accessStatus}</p>}
         </footer>
       </div>
       {dialog && (

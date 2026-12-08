@@ -17,6 +17,7 @@ test('duplicate signup clears its draft, returns to the Wall and skips private a
   assert.match(join, /error\.code === 'family_return_required'\)\{\s*clearSession\(T\.draftKey\);\s*onDuplicateSignup\(\);/);
   assert.match(home, /const handleDuplicateSignup = \(\) => \{\s*setJoinAttempt[^\n]*\n\s*setAccessStatus\("No new brick was added\.[^\n]*\n\s*returnToWall\(\);\s*\}/);
   assert.match(home, /<JoinForm key=\{joinAttempt\}[^\n]*onDuplicateSignup=\{handleDuplicateSignup\}/);
+  assert.match(home, /className="family-wall-intro"[^\n]*role="status"\>\{accessStatus/);
 });
 
 test('private recovery starts with a blank email and sends only on explicit submission', () => {
