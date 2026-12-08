@@ -33,7 +33,8 @@ async function addMember(member: Omit<FamilyMember, "id">): Promise<FamilyMember
       code === "family_return_required" || code === "family_name_taken" ? code : undefined,
     );
   }
-  return res.json();
+  const { id, title, name, joinedMonth }: FamilyMember = await res.json();
+  return { id, title, name, joinedMonth };
 }
 
 // Server renders the brick PNG (node-canvas, see server/brickImage.ts)
@@ -142,6 +143,7 @@ export default function Home() {
   const [showOwnWallBrick, setShowOwnWallBrick] = useState(false);
   const [familyAccessEnabled, setFamilyAccessEnabled] = useState(false);
   const [accessStatus, setAccessStatus] = useState("");
+  const [joinAttempt, setJoinAttempt] = useState(0);
   const [dialog, setDialog] = useState<FamilyDialogMode | null>(() => {
     const token = new URLSearchParams(location.hash.slice(1)).get("brick-access");
     return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? {kind: "verify", token} : null;
@@ -235,14 +237,22 @@ export default function Home() {
     return () => { active = false; };
   }, [handleExistingMember, hasLink]);
 
-  const recoverExisting = (email?: string) => {
+  const returnToWall = () => {
+    setShowWallOnly(true);
+    requestAnimationFrame(() => pageRef.current?.querySelector<HTMLElement>(".family-wall-intro h1")?.focus({preventScroll:true}));
+  };
+  const handleDuplicateSignup = () => {
+    setJoinAttempt(attempt => attempt + 1);
+    setAccessStatus("No new brick was added. You can browse the Wall or open your brick privately.");
+    returnToWall();
+  };
+  const recoverExisting = () => {
     if (!familyAccessEnabled) {
-      setAccessStatus("Already part of the Family? Brick links aren’t available right now. Please ask us at the café.");
-      if (email) setShowWallOnly(true);
+      setAccessStatus("Brick links aren’t available right now. Please try again later or ask us at the café.");
       return;
     }
     setAccessStatus("");
-    setDialog({ kind: "request", email });
+    setDialog({ kind: "request" });
   };
   const resetReturningMember = () => {
     setIsExistingMember(false); setHasSubmitted(false); setLatestMember(null);
@@ -371,7 +381,7 @@ export default function Home() {
         {handoff.phase==='submitting' && <p className="sr-only" role="status">Adding your brick…</p>}
         {!showingWelcome && <div ref={handoff.formLayer} className="family-form-layer" inert={handoff.phase!=='form'} aria-hidden={handoff.phase!=='form'||undefined}>
           <main className="brick-stage pointer-events-auto">
-            <JoinForm onJoin={handleJoin} onExistingMember={recoverExisting} onWallOnly={()=>{setShowWallOnly(true);requestAnimationFrame(()=>document.querySelector<HTMLElement>(".family-wall-intro h1")?.focus({preventScroll:true}));}}
+            <JoinForm key={joinAttempt} onJoin={handleJoin} onDuplicateSignup={handleDuplicateSignup} onWallOnly={returnToWall}
               onSubmitStart={handoff.hold} onSubmitError={handoff.restore} leaving={hasSubmitted}/>
           </main>
         </div>}
@@ -398,6 +408,7 @@ export default function Home() {
               }
               const newShowWallOnly = !showWallOnly;
               setShowWallOnly(newShowWallOnly);
+              setAccessStatus("");
               if (!newShowWallOnly && latestMember) setShowInstagramInvitation(true);
               if (newShowWallOnly && isExistingMember) setShowOwnWallBrick(true);
               requestAnimationFrame(()=>document.querySelector<HTMLElement>(newShowWallOnly ? ".family-wall-intro h1" : hasSubmitted ? ".welcome-content h1" : ".brick-heading h1")?.focus({preventScroll:true}));
@@ -408,7 +419,7 @@ export default function Home() {
             <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Create your brick →") : "See the family"}</span>
           </button>}
           {showWallOnly && !hasSubmitted && !arrivalActive && (
-            <button type="button" className="family-access-link" onClick={() => recoverExisting()}>Already Family? Find your brick</button>
+            <button type="button" className="family-access-link" onClick={recoverExisting}>Open my brick privately</button>
           )}
           {isExistingMember && !arrivalActive && (
             <button type="button" className="family-access-link" onClick={() => void signOut()}>Sign out on this device</button>

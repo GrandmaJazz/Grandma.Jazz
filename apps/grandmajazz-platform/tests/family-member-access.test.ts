@@ -39,6 +39,7 @@ describe("returning Family brick access", () => {
     const known = await request(app).post("/request").send({email:" Fixture@Example.invalid "});
     const unknown = await request(app).post("/request").send({email:"unknown@example.invalid"});
     expect(known.status).toBe(202);
+    expect(unknown.status).toBe(known.status);
     expect(known.body).toEqual(unknown.body);
     expect(known.body).toEqual({ accepted: true });
     expect(known.headers["cache-control"]).toBe("no-store");
@@ -89,8 +90,10 @@ describe("returning Family brick access", () => {
   it("fail closes without access, proof or feature configuration", async () => {
     const active = fixture();
     const bare = await request(active.app).post("/title").send({title:"Brother",expectedTitle:"Grandma"});
+    expect(bare.status).toBe(401);
     expect(bare.body.code).toBe("family_session_expired");
     expect(active.repository.changeTitle).not.toHaveBeenCalled();
+    expect(active.send).not.toHaveBeenCalled();
     expect((await request(active.app).post("/verify").send({token:"bad"})).status).toBe(400);
     const inactive = fixture(false);
     expect((await request(inactive.app).get("/session")).body).toEqual({enabled:false,member:null});
