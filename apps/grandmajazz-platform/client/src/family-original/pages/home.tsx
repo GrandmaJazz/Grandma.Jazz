@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { WelcomeBrick } from "@/family-original/components/WelcomeBrick";
 import { Badge } from "@/family-original/components/Brick";
 import { JoinForm } from "@/family-original/components/JoinForm";
+import { FindFamilyBrick } from "@/family-original/components/FindFamilyBrick";
 import { ReturningFamilyDialog, type FamilyDialogMode } from "@/family-original/components/ReturningFamilyDialog";
 import { currentFamilySession, endFamilySession, FamilyAccessError } from "@/family-original/lib/memberAccess";
 import { FamilyMember } from "@/family-original/lib/mockData";
@@ -141,7 +142,10 @@ export default function Home() {
   const [highlightedMemberId, setHighlightedMemberId] = useState<string | null>(null);
   const [isExistingMember, setIsExistingMember] = useState(false);
   const [showOwnWallBrick, setShowOwnWallBrick] = useState(false);
-  const [familyAccessEnabled, setFamilyAccessEnabled] = useState(false);
+  const [familyAccessEnabled, setFamilyAccessEnabled] = useState<boolean | null>(null);
+  const [finderOpen, setFinderOpen] = useState(false);
+  const [foundBrickId, setFoundBrickId] = useState<string | null>(null);
+  const finderTrigger = useRef<HTMLButtonElement>(null);
   const [accessStatus, setAccessStatus] = useState("");
   const [joinAttempt, setJoinAttempt] = useState(0);
   const [dialog, setDialog] = useState<FamilyDialogMode | null>(() => {
@@ -186,6 +190,7 @@ export default function Home() {
   // Prepare updates independently of the browse toggle. Opening the wall never
   // swaps a frozen list for another list or restarts its scrolling rows.
   const [wallMembers,setWallMembers] = useState<FamilyMember[]>(EMPTY_MEMBERS);
+  const foundBrick = finderOpen ? wallMembers.find(member => member.id === foundBrickId) ?? null : null;
   useEffect(()=>{if(isFetched)setWallMembers(current => current.length===familyMembers.length && current.every((member,i)=>{const next=familyMembers[i];return member.id===next.id && member.title===next.title && member.name===next.name && member.joinedMonth===next.joinedMonth;}) ? current : familyMembers);},[familyMembers,isFetched]);
 
   const addMemberMutation = useMutation({
@@ -243,16 +248,29 @@ export default function Home() {
   };
   const handleDuplicateSignup = () => {
     setJoinAttempt(attempt => attempt + 1);
-    setAccessStatus("No new brick was added. You can browse the Wall or open your brick privately.");
+    setAccessStatus("No new brick was added. Find your brick by the nickname you used on the Wall.");
+    setFinderOpen(true);
     returnToWall();
   };
   const recoverExisting = () => {
-    if (!familyAccessEnabled) {
+    if (familyAccessEnabled === false) {
       setAccessStatus("Brick links aren’t available right now. Please try again later or ask us at the café.");
       return;
     }
     setAccessStatus("");
     setDialog({ kind: "request" });
+  };
+  const revealBrick = (member: FamilyMember) => {
+    setAccessStatus("");
+    setDownloadError("");
+    setSaveHint("");
+    setFoundBrickId(member.id);
+    setFinderOpen(true);
+  };
+  const closeFinder = () => {
+    setFinderOpen(false);
+    setFoundBrickId(null);
+    requestAnimationFrame(() => finderTrigger.current?.focus({ preventScroll: true }));
   };
   const resetReturningMember = () => {
     setIsExistingMember(false); setHasSubmitted(false); setLatestMember(null);
@@ -305,19 +323,20 @@ export default function Home() {
     return target.pending;
   },[]);
   useEffect(() => {
-    if (latestMember && typeof navigator.share === "function") void prepareBrick(latestMember).catch(() => {});
-  },[latestMember,prepareBrick]);
+    const member = foundBrick ?? latestMember;
+    if (member && typeof navigator.share === "function") void prepareBrick(member).catch(() => {});
+  },[foundBrick,latestMember,prepareBrick]);
 
-  const handleExportAndSaveTile = async () => {
-    if (!latestMember || saveLock.current) return;
+  const handleExportAndSaveTile = async (member: FamilyMember) => {
+    if (saveLock.current) return;
     saveLock.current = true;
     setSavingBrick(true);
     setDownloadError("");
     setSaveHint("");
     try {
-      const key = JSON.stringify([latestMember.id,latestMember.title,latestMember.name]);
+      const key = JSON.stringify([member.id,member.title,member.name]);
       const cached = preparedBrick.current;
-      const file = cached?.key === key && cached.file ? cached.file : await prepareBrick(latestMember);
+      const file = cached?.key === key && cached.file ? cached.file : await prepareBrick(member);
       // Pass the actual PNG, not a URL or text, to expose Photos/Files actions.
       const payload = {files:[file]};
       if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare(payload)) {
@@ -352,23 +371,32 @@ export default function Home() {
 
 
   return (
-    <div ref={pageRef} data-arrival-phase={arrivalPhase} data-view={showWallOnly?"wall":"join"} className="family-page relative w-full min-h-dvh overflow-x-clip bg-black text-white selection:bg-white selection:text-black">
+    <div ref={pageRef} data-arrival-phase={arrivalPhase} data-brick-found={!!foundBrick} data-view={showWallOnly?"wall":"join"} className="family-page relative w-full min-h-dvh overflow-x-clip bg-black text-white selection:bg-white selection:text-black">
       {/* Keep the actual wall mounted from the first frame. */}
         <Wall
           members={wallMembers}
           newestMemberId={newestMemberId}
-          highlightedMemberId={highlightedMemberId}
+          highlightedMemberId={foundBrick?.id ?? highlightedMemberId}
           paused={arrivalPhase==="isolate"||arrivalPhase==="flight"||(hasSubmitted&&!showWallOnly)}
           browsable={showWallOnly&&!arrivalActive}
-          arrivalMember={arrivalMember ?? (isExistingMember && showWallOnly && showOwnWallBrick ? latestMember : null)}
-          arrivalHold={arrivalActive || (isExistingMember && showWallOnly && showOwnWallBrick)}
+          arrivalMember={foundBrick ?? arrivalMember ?? (isExistingMember && showWallOnly && showOwnWallBrick ? latestMember : null)}
+          arrivalHold={!!foundBrick || arrivalActive || (isExistingMember && showWallOnly && showOwnWallBrick)}
         />
 
       {/* Foreground Content */}
       <div className="family-foreground relative z-10 w-full min-h-dvh flex flex-col items-center pointer-events-none">
         {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The family <span>wall.</span></h1><p role="status">{accessStatus || (isExistingMember && latestMember
           ? "Welcome back, " + latestMember.title + " " + latestMember.name + ". Find your place on the Wall, then open your brick whenever you’re ready."
-          : "Real Family names. Your brick belongs here too. Swipe to browse; tap a brick to see when they joined.")}</p></header>}
+          : "Swipe to browse. Tap a brick to see when they joined.")}</p>
+          {!arrivalActive && !finderOpen && <button ref={finderTrigger} type="button" className="family-access-link family-finder-trigger"
+            onClick={() => { setFoundBrickId(null); setFinderOpen(true); }}>Already Family? Find your brick</button>}
+          {!arrivalActive && finderOpen && <FindFamilyBrick members={wallMembers} selected={foundBrick}
+            onReveal={revealBrick} onClose={closeFinder} onSave={() => { if (foundBrick) void handleExportAndSaveTile(foundBrick); }}
+            onEdit={() => {
+              if (isExistingMember && latestMember && foundBrick?.id === latestMember.id) setDialog({ kind: "title", member: latestMember });
+              else recoverExisting();
+            }} saving={savingBrick} notice={downloadError || saveHint} />}
+        </header>}
         {showWallOnly && !arrivalActive && familyMembers.length===0 && (
           <main className="family-wall-status pointer-events-auto" role="status">
             <p>{isPending?'Loading the family…':isError?'The wall couldn’t load.':'The wall is ready for its first brick.'}</p>
@@ -392,7 +420,7 @@ export default function Home() {
             autoIntegrate={!isExistingMember && !showWallOnly && hasSubmitted && celebrationPlayed && handoff.phase === "welcome" && !arrivalActive && !integrationPlayed.current && !savingBrick} onAutoIntegrate={startArrival}
             loadFreshRecords={() => queryClient.fetchQuery({queryKey:["members"],queryFn:fetchMembers,staleTime:0})}
             onChangeTitle={isExistingMember ? () => setDialog({kind: "title", member: latestMember}) : undefined}
-            onSave={handleExportAndSaveTile} saving={savingBrick} error={downloadError} saveHint={saveHint} />
+            onSave={() => void handleExportAndSaveTile(latestMember)} saving={savingBrick} error={downloadError} saveHint={saveHint} />
         )}
         </div>
 
@@ -402,11 +430,13 @@ export default function Home() {
           <button
             onClick={() => {
               if (arrivalLock.current) return;
+              if (showWallOnly && isExistingMember && latestMember) { revealBrick(latestMember); return; }
               if (!showWallOnly && hasSubmitted && !integrationPlayed.current) {
                 startArrival();
                 return;
               }
               const newShowWallOnly = !showWallOnly;
+              if (!newShowWallOnly) { setFinderOpen(false); setFoundBrickId(null); }
               setShowWallOnly(newShowWallOnly);
               setAccessStatus("");
               if (!newShowWallOnly && latestMember) setShowInstagramInvitation(true);
@@ -418,9 +448,6 @@ export default function Home() {
           >
             <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Create your brick →") : "See the family"}</span>
           </button>}
-          {showWallOnly && !hasSubmitted && !arrivalActive && (
-            <button type="button" className="family-access-link" onClick={recoverExisting}>Open my brick privately</button>
-          )}
           {isExistingMember && !arrivalActive && (
             <button type="button" className="family-access-link" onClick={() => void signOut()}>Sign out on this device</button>
           )}
@@ -428,7 +455,7 @@ export default function Home() {
         </footer>
       </div>
       {dialog && (
-        <ReturningFamilyDialog key={dialog.kind} mode={dialog} onClose={() => setDialog(null)} onOpened={handleExistingMember}
+        <ReturningFamilyDialog key={dialog.kind} mode={dialog} onClose={() => setDialog(null)} onOpened={member => { handleExistingMember(member); revealBrick(member); }}
           onChanged={handleTitleChanged} onStale={refreshTitle} onExpired={() => { resetReturningMember(); recoverExisting(); }}
           onRequest={() => setDialog({kind: "request"})}/>
       )}

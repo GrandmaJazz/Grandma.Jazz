@@ -50,7 +50,7 @@ export function ReturningFamilyDialog({ mode, onClose, onOpened, onChanged, onEx
       <form onSubmit={submit}>
         <h2 id="family-return-heading">{mode.kind === "title" ? "Still “" + mode.member.title + "”? " : mode.kind === "verify" ? "Welcome back." : "Already part of the Family?"}</h2>
         {mode.kind === "request" && (sent ? <p role="status">If that email belongs to one Family brick, a private link is on its way. It expires in 15 minutes. If you don’t see it, check spam or ask us at the café.</p> : <>
-          <p>Use the email you joined with to request private access to your brick. You can browse the Wall without a link.</p>
+          <p>Use the email you joined with to verify that you can change your brick’s title.</p>
           <label>Email <input type="email" autoComplete="email" required maxLength={160} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>
         </>)}
         {mode.kind === "verify" && <>
