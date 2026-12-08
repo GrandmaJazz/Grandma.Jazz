@@ -20,13 +20,13 @@ function readDraft():Values|null {
 }
 interface JoinFormProps {
   onJoin:(member:Omit<FamilyMember,'id'> & FamilyMarketingChoice)=>Promise<void>;
-  onExistingMember:(email?:string)=>void;
+  onDuplicateSignup:()=>void;
   onWallOnly:()=>void;
   onSubmitStart:()=>void;
   onSubmitError:()=>void;
   leaving:boolean;
 }
-export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSubmitError,leaving}:JoinFormProps){
+export function JoinForm({onJoin,onDuplicateSignup,onWallOnly,onSubmitStart,onSubmitError,leaving}:JoinFormProps){
   const [draft]=useState(readDraft);
   const [values,setValues]=useState<Values>(draft||{title:'',name:'',email:''});
   const [emailStep,setEmailStep]=useState(!!draft?.title && !!draft?.email);
@@ -121,8 +121,10 @@ export function JoinForm({onJoin,onExistingMember,onWallOnly,onSubmitStart,onSub
       clearSession(T.draftKey);
     }catch(error){
       onSubmitError();
-      if(error instanceof FamilyAccessError && error.code === 'family_return_required') onExistingMember(payload.email);
-      else setErrors({root:error instanceof FamilyAccessError ? error.message : 'We couldn’t add your brick. Please try again.'});
+      if(error instanceof FamilyAccessError && error.code === 'family_return_required'){
+        clearSession(T.draftKey);
+        onDuplicateSignup();
+      }else setErrors({root:error instanceof FamilyAccessError ? error.message : 'We couldn’t add your brick. Please try again.'});
     }
     finally{locked.current=false;setSubmitting(false);}
   }

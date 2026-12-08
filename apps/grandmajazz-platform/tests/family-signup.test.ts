@@ -92,7 +92,10 @@ describe("Mailchimp-only Family signup without provider or database access", () 
     const { app, dependencies: d } = fixture(); d.storage.findMemberByEmail.mockResolvedValue(member);
     const result = await request(app).post("/api/members").send({ ...body, name: "Other" });
     expect(result.status).toBe(409); expect(result.body).toEqual({ code:"family_return_required",error:"Already part of the Family? Open your existing brick to continue." });
+    expect(result.headers["cache-control"]).toBe("no-store");
+    expect(d.withMemberEmailLock).toHaveBeenCalledWith("fixture@example.invalid", expect.any(Function));
     expect(d.storage.createMember).not.toHaveBeenCalled(); expect(d.recordChoice).not.toHaveBeenCalled(); expect(d.admitSubscriber).not.toHaveBeenCalled();
+    expect(d.welcomeEnabled).not.toHaveBeenCalled();
   });
 
   it.each([true, false])("serializes concurrent normalized-email POSTs and preserves the first consent %s", async firstConsent => {

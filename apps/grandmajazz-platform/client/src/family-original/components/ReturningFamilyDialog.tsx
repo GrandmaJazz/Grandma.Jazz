@@ -5,7 +5,7 @@ import { FamilyAccessError, sendFamilyAccessLink, updateFamilyTitle, verifyFamil
 import "./returning-family.css";
 
 export type FamilyDialogMode =
-  | { kind: "request"; email?: string }
+  | { kind: "request" }
   | { kind: "verify"; token: string }
   | { kind: "title"; member: FamilyMember };
 
@@ -20,7 +20,7 @@ export function ReturningFamilyDialog({ mode, onClose, onOpened, onChanged, onEx
 }) {
   const dialog = useRef<HTMLDialogElement>(null), locked = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [email, setEmail] = useState(mode.kind === "request" ? mode.email ?? "" : "");
+  const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false), [remember, setRemember] = useState(false);
   const [title, setTitle] = useState(mode.kind === "title" ? mode.member.title : "");
   useEffect(() => {
@@ -50,7 +50,7 @@ export function ReturningFamilyDialog({ mode, onClose, onOpened, onChanged, onEx
       <form onSubmit={submit}>
         <h2 id="family-return-heading">{mode.kind === "title" ? "Still “" + mode.member.title + "”? " : mode.kind === "verify" ? "Welcome back." : "Already part of the Family?"}</h2>
         {mode.kind === "request" && (sent ? <p role="status">If that email belongs to one Family brick, a private link is on its way. It expires in 15 minutes. If you don’t see it, check spam or ask us at the café.</p> : <>
-          <p>Use the email you joined with. We’ll send a private link to find your existing brick, not create a new one.</p>
+          <p>Use the email you joined with to request private access to your brick. You can browse the Wall without a link.</p>
           <label>Email <input type="email" autoComplete="email" required maxLength={160} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>
         </>)}
         {mode.kind === "verify" && <>
