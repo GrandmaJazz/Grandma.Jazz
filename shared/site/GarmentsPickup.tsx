@@ -15,6 +15,11 @@ const pieces = new Map<string, readonly [string, string, 1000 | 1500 | 2000]>([
   ["edition-141715bd", ["013", "Light-blue short-sleeve shirt", 1000]],
 ]);
 
+// This edition is priced for enquiries only; it is not enabled for checkout.
+const enquiryPieces = new Map<string, readonly [string, string, 1000 | 1500 | 2000]>([
+  ["edition-ae054999", ["014", "Colour-block shirt", 1000]],
+]);
+
 export function garmentCartPiece(slug: unknown) {
   const item = typeof slug === "string" ? pieces.get(slug) : undefined;
   return item && { issue: item[0], name: `GARMENTS ${item[0]} · ${item[1]}`, price: `฿${item[2].toLocaleString("en-US")}` };
@@ -22,7 +27,7 @@ export function garmentCartPiece(slug: unknown) {
 export const garmentCartSlugs = Array.from(pieces.keys());
 
 export function garmentsPickup(edition: { id?: string; slug: string; issueNumber: string; isDevelopmentFixture?: boolean }) {
-  const item = pieces.get(edition.slug);
+  const item = pieces.get(edition.slug) ?? enquiryPieces.get(edition.slug);
   if (!item || !edition.id || item[0] !== edition.issueNumber || editionSaleStatus({ ...edition, id: edition.id }) !== "not-sold") return;
   return { name: item[1], price: `฿${item[2].toLocaleString("en-US")}` };
 }

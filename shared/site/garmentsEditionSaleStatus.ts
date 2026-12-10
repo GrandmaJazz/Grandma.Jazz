@@ -15,6 +15,7 @@ const statusByEditionId = new Map<string, readonly [string, "sold" | "not-sold"]
   ["fc27c3d8-9221-4f78-95ea-aa8aec62f1d5", ["011", "not-sold"]],
   ["0d2760c0-4ddf-4263-af8f-061e4702cc73", ["012", "not-sold"]],
   ["141715bd-63a1-40ef-baba-07aacc6e5f33", ["013", "not-sold"]],
+  ["ae054999-3c46-4b60-96d8-7fb80f85997e", ["014", "not-sold"]],
 ]);
 
 export function editionSaleStatus(edition: { id: string; issueNumber: string; isDevelopmentFixture?: boolean }) {
