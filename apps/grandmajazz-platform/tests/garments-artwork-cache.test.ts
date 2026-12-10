@@ -107,6 +107,27 @@ describe("bounded reading-session artwork", () => {
     await store.ensure([0,1,2,3,4,5]);
     expect(peak).toBe(1); expect(store.sizes()).toHaveLength(6); store.dispose();
   });
+  it("starts active page artwork before still-queued low-priority neighbor previews", async () => {
+    imageEnvironment();
+    const order:string[] = [];
+    let release!: () => void;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      order.push(url);
+      if (url === "/thumb-0.webp") await new Promise<void>(resolve=>{ release=resolve; });
+      return new Response(new Blob(["compressed-artwork"]));
+    }));
+    const pages = [0,1,2].map(i=>({...fixtureIssue.cover,fixture:undefined,image:`/full-${i}.webp`,thumbnail:`/thumb-${i}.webp`}));
+    const store = new PageTextures(fixtureIssue,pages,2048,8);
+    const previews = store.ensurePreview([0,1,2]);
+    await Promise.resolve();
+    expect(order).toEqual(["/thumb-0.webp"]);
+    const foreground = store.ensure([2]);
+    release();
+    await Promise.all([previews,foreground]);
+    expect(order.slice(0,3)).toEqual(["/thumb-0.webp","/full-2.webp","/thumb-1.webp"]);
+    expect(store.ready(2)).toBe(true);
+    store.dispose();
+  });
   it("opens a cloned shelf cover without waiting for downloads or owning the shelf texture", async () => {
     const shelf = new THREE.Texture({ width: 1536, height: 2048 } as any);
     const dispose = vi.spyOn(shelf, "dispose");

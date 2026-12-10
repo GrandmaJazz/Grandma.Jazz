@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePickupAmount, tapZone } from "../client/src/garments/readerLayout";
+import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone } from "../client/src/garments/readerLayout";
 import { shelfAutoStep, shelfDriftDirection, shelfSpacing, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLimit, shelfCoast, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfEdgeOpacity } from "../client/src/garments/navigation";
 import { cabinetLayout } from "../client/src/garments/cabinet";
 import * as THREE from "three";
@@ -265,32 +265,74 @@ test("shelf automatic drift alternates direction without changing speed", () => 
   expect(shelfDriftDirection(2)).toBe(1);
 });
 
-it("keeps the trim pickup gentle, then catches the engaged finger promptly",()=>{
-  expect(mobilePickupAmount(0)).toBe(0);
-  expect(mobilePickupAmount(40)).toBeLessThan(.2);
-  expect(mobilePickupAmount(160)).toBe(1);
-  expect(mobilePeelStep(0,.9,16,.0045,16)).toBeLessThan(.03);
-  // Once engaged, a stopped finger must not leave a long trailing page.
-  let p=.3;
-  for(let i=0;i<6;i++) p=mobilePeelStep(p,.6,16,.0045,200+i*16);
-  expect(.6-p).toBeLessThan(.025);
-  for(let i=0;i<6;i++) {
-    const next=mobilePeelStep(p,.2,16,.0045,320+i*16);
-    expect(next).toBeGreaterThanOrEqual(.2);expect(p-next).toBeLessThanOrEqual(.085);p=next;
+it.each(["forward","backward"] as const)("starts the %s lift softly without a clock dragging the page away from a held finger", direction => {
+  const width = 360;
+  const span = direction === "forward" ? width * 2 : width;
+  expect(mobilePeelTarget(0, 0, width, direction, true).phase).toBe(0);
+  const tiny = mobilePeelTarget(8, 0, width, direction, true).phase;
+  expect(tiny * span).toBeGreaterThan(0);
+  expect(tiny * span).toBeLessThan(4);
+  expect(mobilePeelTarget(120, 0, width, direction, true).phase * span).toBeCloseTo(120);
+  expect(mobilePeelTarget(120, 70, width, direction, true).phase * span).toBeCloseTo(120);
+  const held = mobilePeelTarget(16, 0, width, direction, true).phase;
+  let p = 0;
+  for (let i=1; i<=12; i++) {
+    const next = mobilePeelStep(p, held, 16, .0055, i*16);
+    expect(next).toBeGreaterThanOrEqual(p);
+    expect(next).toBeLessThanOrEqual(held + .000001);
+    p = next;
   }
-  expect(p-.2).toBeLessThan(.035);
-  expect(mobilePeelStep(.8,0,1000)).toBeGreaterThanOrEqual(.715);
+  expect(p).toBe(held);
+  expect(mobilePeelStep(p, held, 1000)).toBe(p);
 });
 
-it.each([30,60,120])("tracks an ordinary mobile drag at %s Hz without jumps or overshoot",fps=>{
-  const dt=1000/fps;let p=0;
-  for(let i=1;i<=fps*.6;i++){
-    const age=i*dt,target=.5*age/600*mobilePickupAmount(age);
-    const next=mobilePeelStep(p,target,dt,.0045,age);
-    expect(next).toBeGreaterThanOrEqual(p);expect(next).toBeLessThanOrEqual(target);
-    expect(next-p).toBeLessThanOrEqual(.085);p=next;
+it.each([30,60,120])("tracks and reverses at %s Hz without chasing a stale absolute position", fps => {
+  for (const direction of ["forward","backward"] as const) {
+    const dt = 1000/fps, width = 360, span = direction === "forward" ? width * 2 : width;
+    let p=0;
+    for(let i=1;i<=fps*.6;i++){
+      const age=i*dt, target=mobilePeelTarget(age/600*180,0,width,direction,true).phase;
+      const next=mobilePeelStep(p,target,dt,.0055,age);
+      expect(next).toBeGreaterThanOrEqual(p);
+      expect(next).toBeLessThanOrEqual(target + .000001);
+      expect(next-p).toBeLessThanOrEqual(.075001);
+      p=next;
+    }
+    expect(Math.abs(180-p*span)).toBeLessThan(7);
+    const reversed=mobilePeelTarget(125, 0, width, direction, true).phase;
+    for(let i=1;i<=fps*.12;i++) {
+      const next=mobilePeelStep(p,reversed,dt);
+      expect(next).toBeLessThanOrEqual(p);
+      expect(next).toBeGreaterThanOrEqual(reversed-.000001);
+      p=next;
+    }
+    expect(Math.abs(125-p*span)).toBeLessThan(2);
   }
-  expect(.5-p).toBeLessThan(.04);
+});
+
+it("reveals the quiet reverse from the left without flashing a solid strip", () => {
+  expect(mobileBackPeelOpacity(0)).toBe(0);
+  expect(mobileBackPeelOpacity(.014)).toBeLessThan(.12);
+  expect(mobileBackPeelOpacity(.035)).toBeGreaterThan(.4);
+  expect(mobileBackPeelOpacity(.075)).toBe(1);
+  expect(mobileBackPeelOpacity(.5)).toBe(1);
+});
+
+it("limits a burst from a dropped frame and carries a flick into the landing without reversing",()=>{
+  expect(mobilePeelStep(0,.8,16,.0055,16)).toBeLessThan(.04);
+  expect(mobilePeelStep(.8,0,1000)).toBeGreaterThanOrEqual(.725 - .000001);
+  for (const to of [0,1]) {
+    const from=.22, direction=to===1?1:-1;
+    let before=from;
+    for (let i=1;i<=30;i++) {
+      const p=mobileReleasePhase(from,to,direction*.01,300,i/30);
+      expect(direction*(p-before)).toBeGreaterThanOrEqual(-.000001);
+      expect(direction*(to-p)).toBeGreaterThanOrEqual(-.000001);
+      before=p;
+    }
+    expect(before).toBe(to);
+  }
+  expect(mobileReleasePhase(.2,1,.002,280,.04)).toBeGreaterThan(mobileReleasePhase(.2,1,0,280,.04));
 });
 
 it("completes fast mobile flicks sooner without permitting violent zero-length releases",()=>{

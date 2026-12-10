@@ -7,7 +7,7 @@ import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
 import { clamp01, curlPoint, cornerPeel, CORNER_PEEL_PEAK, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
-import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePickupAmount } from "./readerLayout";
+import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity } from "./readerLayout";
 import { shelfSpacing, archiveIndex, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfDriftDirection, type ArchiveTurn } from "./navigation";
 
 export type ReaderStatus = { mode: ReaderMode; slug: string | null; page: number; count: number; zoom: number; error: string | null; coversPending?: number; globalPage?: number; globalCount?: number; issueNumber?: string; issueIndex?: number; pageType?: MasterPage["pageType"] };
@@ -848,7 +848,8 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   }
   function prepareSheet(p: number) {
     if (!active || !textures) return;
-    movingFront.material.opacity = movingBack.material.opacity = 1;
+    movingFront.material.opacity = movingBack.material.opacity =
+      narrow && direction === "backward" ? mobileBackPeelOpacity(p) : 1;
     if (!currentTurn) turnCameraStart = cameraDistance;
     currentTurn = readerTurn(direction);
     if (!currentTurn) return;
@@ -920,15 +921,21 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     const nextLogical = complete ? transaction.destination : logical;
     const duration = releaseDuration(from, complete, velocity, automatic, narrow);
     const held = grip ? { ...grip } : undefined;
+    const to = complete ? 1 : 0;
+    const mobileVelocity = !automatic && complete ? velocity / (releaseDistance * (direction === "forward" ? 1 : .5)) : 0;
     animate(duration, t => {
-      const q = easeInOut(t);
+      const phase = narrow ? mobileReleasePhase(from, to, mobileVelocity, duration, t)
+        : releaseProgress(from, to, automatic ? 0 : velocity / releaseDistance, duration, t);
+      const q = narrow && held && Math.abs(to - from) > .0001 ? clamp01((phase - from) / (to - from)) : easeInOut(t);
       // Land on the already prepared spread before the last, shallow curl
       // becomes a thin overlapping sliver. The handoff is a short soft fade.
+      const trimOpacity = narrow && direction === "backward" ? mobileBackPeelOpacity(phase) : 1;
+      const landingOpacity = complete && q > .88 ? 1 - easeInOut((q - .88) / .12) : 1;
+      movingFront.material.opacity = movingBack.material.opacity = trimOpacity * landingOpacity;
       if (complete && q > .88 && textures) {
         map(active!.left, leftTexture(nextLogical - 1) || reverseAt(transaction.front));
         map(active!.right, textures.get(nextLogical));
         active!.leftGroup.visible = !narrow;
-        movingFront.material.opacity = movingBack.material.opacity = 1 - easeInOut((q - .88) / .12);
       }
       if (held && grip) {
         const tx = THREE.MathUtils.lerp(held.tx, (complete === (direction === "forward")) ? -held.x : held.x, q);
@@ -937,7 +944,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
         grip.fold = narrow ? mobilePaperFold(active!.width, active!.height, held.y, tx, ty) : boundFold(paperFold(held.x, held.y, tx, ty, radius), active!.height);
         grip.landing = complete ? q : 0;
       }
-      deform(releaseProgress(from, complete ? 1 : 0, automatic || narrow ? 0 : velocity / releaseDistance, duration, t), held ? (complete ? q : 0) : undefined);
+      deform(phase, held ? (complete ? q : 0) : undefined);
     }, () => {
       if (complete) coverOnly = false;
       logical = nextLogical; endSheet(); state("reading"); fit();
@@ -960,7 +967,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     busyPage = true; direction = d; corner = 0.85;
     const token = task, store = textures;
     try {
-      await Promise.all([store.ensure(transaction.required), loadReverse(transaction.front), loadReverse(transaction.source - (transaction.direction === "forward" ? 1 : 2))]);
+      await Promise.all([store.ensure(transaction.required), loadReverse(transaction.front), ...(transaction.single ? [] : [loadReverse(transaction.source - (transaction.direction === "forward" ? 1 : 2))])]);
       if (disposed || token !== task || mode !== "reading") return;
       transaction.required.forEach(index => { const texture = store.get(index); if (texture) renderer.initTexture?.(texture); });
       startMotion(); prepareSheet(0);
@@ -1120,7 +1127,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       }
     };
     if (transaction.required.every(index => store.ready?.(index) ?? !!store.get(index)) && turnReverse(transaction) && reverseAt(transaction.front)) ready();
-    else void Promise.all([store.ensure(transaction.required), loadReverse(transaction.front), loadReverse(transaction.left)]).then(ready).catch(e => {
+    else void Promise.all([store.ensure(transaction.required), loadReverse(transaction.front), ...(transaction.single ? [] : [loadReverse(transaction.left)])]).then(ready).catch(e => {
       if (token !== gestureTask || disposed || textures !== store || drag !== gesture) return;
       releaseCaptures(); drag = null; endSheet(); state("reading"); fail(e);
     });
@@ -1185,16 +1192,12 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       const elapsed = now - (drag.softAt ?? now);
       drag.softAt = now;
       const age = now - (drag.pickupAt ?? now);
-      const amount = mobilePickupAmount(age);
-      const travel = Math.max(0, -sign * (drag.dx ?? 0) - 5);
-      // A small vertical-only corner lift previews the sheet, not a page turn.
-      const vertical = Math.max(-.18, Math.min(.18, -(drag.dy ?? 0) / pagePixels));
-      const target = Math.min(.94, travel / pagePixels * .85 + Math.abs(vertical) * .22) * amount;
-      const liftTarget = vertical * amount;
-      const phase = mobilePeelStep(drag.softPhase ?? 0, target, elapsed, .0045, age);
-      const lift = mobilePeelStep(drag.softLift ?? 0, liftTarget, elapsed, .0014, age);
+      const target = mobilePeelTarget(-sign * (drag.dx ?? 0), drag.dy ?? 0, pagePixels, drag.direction, drag.edge);
+      const phase = mobilePeelStep(drag.softPhase ?? 0, target.phase, elapsed, .0055, age);
+      const lift = mobilePeelStep(drag.softLift ?? 0, target.lift, elapsed, .002, age);
+      drag.softMoving = Math.abs(phase - target.phase) > .0004 || Math.abs(lift - target.lift) > .0004;
+      if (grip && phase === drag.softPhase && lift === drag.softLift) return;
       drag.softPhase = phase; drag.softLift = lift;
-      drag.softMoving = amount < 1 || Math.abs(phase - target) > .0005 || Math.abs(lift - liftTarget) > .0005;
       const material = drag.direction === "forward" ? phase : 1 - phase;
       const tx = w * (1 - 2 * material);
       // Keep the diagonal gentle and straighten toward the binding. The
@@ -1203,7 +1206,10 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       grip = { x:w,y:gy,tx,ty,fold:mobilePaperFold(w,h,gy,tx,ty),
         landing:0,targetX:canvas.clientWidth/2+(active.group.position.x+hinge+tx)*scale,targetY:canvas.clientHeight/2-ty*scale };
       drag.progress = phase;
-      if (currentTurn) deform(phase);
+      if (currentTurn) {
+        if (drag.direction === "backward") movingFront.material.opacity = movingBack.material.opacity = mobileBackPeelOpacity(phase);
+        deform(phase);
+      }
       return;
     }
     drag.originX ??= canvas.clientWidth / 2 + (active!.group.position.x + hinge + sign * drag.grabX) * scale;

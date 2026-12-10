@@ -138,14 +138,28 @@ export class PageTextures {
   private retained: Set<number> | null = null;
   private abort = new AbortController();
   private artwork = new SessionArtwork(this.abort.signal, 16 * 1024 * 1024);
-  private decodeQueue: Promise<unknown> = Promise.resolve();
-  private decode(load: () => Promise<THREE.Texture>) {
-    const result = this.decodeQueue.then(() => {
-      if (this.abort.signal.aborted) throw new Error('Image request cancelled');
-      return load();
+  private decoding = false;
+  private foregroundDecodes: (() => Promise<void>)[] = [];
+  private previewDecodes: (() => Promise<void>)[] = [];
+  private drainDecodes() {
+    if (this.decoding) return;
+    const next = this.foregroundDecodes.shift() ?? this.previewDecodes.shift();
+    if (!next) return;
+    this.decoding = true;
+    void next().finally(() => { this.decoding = false; this.drainDecodes(); });
+  }
+  private decode(load: () => Promise<THREE.Texture>, foreground: boolean) {
+    return new Promise<THREE.Texture>((resolve, reject) => {
+      (foreground ? this.foregroundDecodes : this.previewDecodes).push(async () => {
+        try {
+          if (this.abort.signal.aborted) throw new Error("Image request cancelled");
+          resolve(await load());
+        } catch (error) { reject(error); }
+      });
+      // Same single decoder/memory budget, but an actual page turn needn't
+      // wait for every still-queued shelf/neighbor preview.
+      queueMicrotask(() => this.drainDecodes());
     });
-    this.decodeQueue = result.catch(() => {});
-    return result;
   }
   private release(texture: THREE.Texture) {
     texture.dispose();
@@ -172,7 +186,7 @@ export class PageTextures {
       let request = this.pending.get(key);
       if (!request) {
         request = this.decode(() => pageTexture({ ...page, image: page.thumbnail }, this.issue, Math.min(READER_PREVIEW_EDGE, this.maxHeight), this.abort.signal,
-          async url => loadImage(await this.artwork.source(url), this.abort.signal)));
+          async url => loadImage(await this.artwork.source(url), this.abort.signal)), false);
         this.pending.set(key, request);
       }
       let texture: THREE.Texture;
@@ -194,7 +208,7 @@ export class PageTextures {
       const key = `${i}:${resolution}`;
       let promise = this.pending.get(key);
       if (!promise) {
-        promise = this.decode(() => pageTexture(this.pages[i], this.issue, resolution, this.abort.signal, async url => loadImage(await this.artwork.source(url), this.abort.signal)));
+        promise = this.decode(() => pageTexture(this.pages[i], this.issue, resolution, this.abort.signal, async url => loadImage(await this.artwork.source(url), this.abort.signal)), true);
         this.pending.set(key, promise);
       }
       try {

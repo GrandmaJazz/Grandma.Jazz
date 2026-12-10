@@ -1,3 +1,5 @@
+import type { CurlDirection } from "./curl";
+
 export const readerTiming = { pickup: 380, opening: 460, turn: 260, focus: 220, closing: 240, returning: 380 } as const;
 
 export function fitReader(width: number, height: number, pageWidth: number, pageHeight: number) {
@@ -40,18 +42,45 @@ export function latestFrameValue<T>() {
   return { set(next: T) { value = next; }, take() { const next = value; value = undefined; return next; }, clear() { value = undefined; } };
 }
 
-// The trim still picks up gently, then tracking becomes responsive. Never
-// restart this ramp during a reversal or apply multiple pointer bursts/frame.
-export const mobilePickupAmount = (age: number) => {
-  const t = Math.max(0, Math.min(1, age / 160));
-  return t * t * (3 - 2 * t);
-};
-export function mobilePeelStep(current: number, target: number, milliseconds: number, maxRate = .0045, age = 160) {
-  const dt = Math.max(0, Math.min(34, milliseconds));
-  const pickup = mobilePickupAmount(age);
-  const response = 145 + (28 - 145) * pickup;
-  const delta = target - current;
-  const step = Math.min(Math.abs(delta), Math.abs(delta) * (1 - Math.exp(-dt / response)), dt * maxRate * (.35 + .65 * pickup), .085);
-  return Math.abs(delta) < .0005 ? target : current + Math.sign(delta) * step;
+// Ease only the first bit of distance off the trim. A held finger must not
+// keep revealing more of the page just because an opening timer advanced.
+export function mobilePeelTarget(horizontal: number, vertical: number, pagePixels: number, direction: CurlDirection, edge: boolean) {
+  const width = Math.max(1, pagePixels);
+  const travel = Math.max(0, horizontal);
+  const unit = Math.min(1, travel / 42);
+  const easing = unit * unit * (3 - 2 * unit);
+  const softened = travel * (.12 + .88 * easing);
+  // Forward follows the free edge, which can travel two page widths. On a
+  // backward turn the visible lip rolls in from the left across one width.
+  const span = direction === "forward" ? width * 2 : width;
+  const lift = Math.max(-.18, Math.min(.18, -vertical / width));
+  // An intentional vertical corner tug may briefly curl the trim without
+  // creating a turn or adding horizontal drift to an engaged diagonal drag.
+  const corner = edge ? Math.min(.015, Math.abs(lift) * .12) * (1 - unit) : 0;
+  return { phase: Math.min(.94, softened / span + corner), lift };
 }
 
+export function mobilePeelStep(current: number, target: number, milliseconds: number, maxRate = .0055, age = 100) {
+  const dt = Math.max(0, Math.min(34, milliseconds));
+  const soft = Math.max(0, Math.min(1, age / 80));
+  const response = 34 + (9 - 34) * soft;
+  const delta = target - current;
+  const step = Math.min(Math.abs(delta), Math.abs(delta) * (1 - Math.exp(-dt / response)), dt * maxRate * (.25 + .75 * soft), .075);
+  return dt > 0 && Math.abs(delta) < .0004 ? target : current + Math.sign(delta) * step;
+}
+
+export function mobileBackPeelOpacity(phase: number) {
+  // The previous sheet begins nearly edge-on, just off the left margin.
+  // Reveal it as it rolls in, rather than flashing its full white reverse.
+  const t = Math.max(0, Math.min(1, phase / .075));
+  return t * t * (3 - 2 * t);
+}
+
+// Carry only motion toward the requested landing. The bounded Hermite
+// tangent keeps a fast release continuous without oversteering or overshoot.
+export function mobileReleasePhase(from: number, to: number, phaseVelocity: number, duration: number, time: number) {
+  const t = Math.max(0, Math.min(1, time));
+  const delta = to - from;
+  const tangent = Math.sign(delta) * Math.min(3 * Math.abs(delta), Math.max(0, Math.sign(delta) * phaseVelocity) * duration);
+  return from + t * t * (3 - 2 * t) * delta + t * (1 - t) * (1 - t) * tangent;
+}

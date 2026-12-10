@@ -129,5 +129,6 @@ export const pickupAmount = (elapsed: number) => easeInOut(elapsed / 240);
 export function mobilePaperFold(width: number, height: number, gy: number, tx: number, ty: number) {
   const phase = clamp01((width - tx) / (2 * width));
   const radius = width * (.10 + .09 * Math.sin(Math.PI * phase)) * easeInOut(Math.min(phase, 1 - phase) / .045);
-  return boundFold(paperFold(width, gy, tx, ty, radius, .32), height);
+  const trim = 1 - easeInOut(Math.min(phase, 1 - phase) / .12);
+  return boundFold(paperFold(width, gy, tx, ty, radius, .32 + .10 * trim), height);
 }
