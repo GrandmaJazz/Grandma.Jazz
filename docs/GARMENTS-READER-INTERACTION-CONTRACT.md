@@ -7,6 +7,13 @@ The existing corner-peel page-turn prompt is an approved part of the reader. Pre
 - Slow speculative loading must leave the prompt eligible. Completion of the artwork buffer or paper reverse re-arms the pending cue. Keep timers bounded and clean them on close, blur, gesture cancellation, resize and disposal.
 - Preserve the broad fold geometry, soft initial pickup, closer engaged finger tracking, faster velocity-sensitive release, progressive reversal, one-page ordering and memory budgets. Keep native page zoom and readable accessible HTML when optional3D is unavailable.
 
+## Held pinch to inspect artwork
+
+- A two-finger spread in the open 3D reader temporarily magnifies the same artwork. It follows the pinch midpoint within the artwork boundaries and caps at 2.75×. One-finger page-turn motion is unchanged.
+- Lifting or cancelling either pinch finger returns to the full page over 180 ms. Other fingers from the same touch sequence cannot resume a curl, tap a page, or queue a turn. A new one-finger swipe can start immediately once the old fingers are up, without waiting for the animation.
+- Only the current page can request finer artwork during the hold; keep the existing 2048px touch texture ceiling and the established page/drawing-buffer budgets. The optional 3D reader does not change browser zoom on other pages or the accessible HTML fallback.
+- On an iPhone, verify that an off-center pinch shows the small print, both fingers can reposition it while held, the view returns when the first finger lifts, and the surviving finger cannot turn the page. Then try a fresh swipe in each direction.
+
 ## Regression caught on29 November2026
 
 The memory fix correctly changed adjacent pages to smaller decoded previews, but the cue still required `PageTextures.ready()` (full resolution) for every adjacent face. It could exhaust retries and disappear. The corrected cue checks decoded availability and pre-uploads those existing textures without upgrading all neighbours. An exhausted early poll no longer discards eligibility; buffer and paper completion resume the cue.

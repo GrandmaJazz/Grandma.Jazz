@@ -24,6 +24,28 @@ export function boundedPan(value: number, pageSize: number, visibleSize: number,
   return Math.max(-limit, Math.min(limit, value));
 }
 
+type PinchPoint = { x: number; y: number };
+export const READER_PINCH_RETURN_MS = 180;
+export const READER_PINCH_LIMIT = 2.75;
+
+// The fixed artwork point under the initial midpoint follows the fingers'
+// current midpoint, even when they move while holding the same magnification.
+export function heldPinchLayout(
+  first: PinchPoint, second: PinchPoint,
+  initial: PinchPoint & { distance: number }, centre: PinchPoint, worldPerPixel: number,
+) {
+  const distance = Math.hypot(first.x - second.x, first.y - second.y);
+  const zoom = Math.min(READER_PINCH_LIMIT, Math.max(1, distance / Math.max(16, initial.distance)));
+  if (zoom === 1) return { zoom, panX: 0, panY: 0 };
+  const x = (first.x + second.x) / 2 - centre.x;
+  const y = centre.y - (first.y + second.y) / 2;
+  return {
+    zoom,
+    panX: (x - (initial.x - centre.x) * zoom) * worldPerPixel,
+    panY: (y - (centre.y - initial.y) * zoom) * worldPerPixel,
+  };
+}
+
 export function tapZone(fraction: number) { return fraction < .22 ? "previous" : fraction > .78 ? "next" : "centre"; }
 
 export function gestureDirection(deltaX: number, deltaY: number, threshold = 12) {

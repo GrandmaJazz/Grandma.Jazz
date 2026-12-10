@@ -50,6 +50,122 @@ vi.mock("../client/src/garments/textures", async () => {
 
 describe("reader runtime scheduling without a browser", () => {
   afterEach(() => { hintAssets.previews.clear(); hintAssets.pending = false; hintAssets.releases.splice(0).forEach(resolve => resolve()); gestureGate.pages.clear(); gestureGate.releases.length = 0; paperRequests.length = 0; retainedWindows.length = 0; textureBudgets.length = 0; coverRequests.paused = false; coverRequests.calls.length = 0; bufferFault.armed = false; bufferFault.reject = undefined; failedPages.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  it("holds a pinch on the same artwork and consumes releases, cancels and leftover fingers", async () => {
+    const width = 390, height = 732;
+    let now = 0, nextFrame = 0;
+    const frames = new Map<number, FrameRequestCallback>();
+    class Canvas extends EventTarget {
+      clientWidth = width; clientHeight = height;
+      capture = new Set<number>();
+      setAttribute() {} remove() {} getContext() { return { fillRect() {} }; }
+      getBoundingClientRect() { return { left: 0, top: 0, width, height }; }
+      setPointerCapture(id: number) { this.capture.add(id); }
+      hasPointerCapture(id: number) { return this.capture.has(id); }
+      releasePointerCapture(id: number) { this.capture.delete(id); }
+    }
+    let canvas!: Canvas;
+    const host = Object.assign(new EventTarget(), {
+      dataset: {} as Record<string, string>, append(c: Canvas) { canvas = c; },
+      clientWidth: width, clientHeight: height, getBoundingClientRect: () => ({ width, height }),
+    });
+    rendered.mode = () => host.dataset.mode;
+    vi.stubGlobal("devicePixelRatio", 2);
+    vi.stubGlobal("document", { createElement: () => new Canvas() });
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { innerHeight: height }));
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => { frames.set(++nextFrame, cb); return nextFrame; });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const flush = (count = 1) => {
+      for (let i = 0; i < count; i++) {
+        now += 16;
+        const callbacks = [...frames.values()]; frames.clear();
+        callbacks.forEach(cb => cb(now));
+      }
+    };
+    const drain = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+    const touch = (type: string, pointerId: number, clientX: number, clientY = 340) => {
+      canvas.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, pointerType: "touch", button: 0 }));
+    };
+    const { createReader } = await import("../client/src/garments/runtime");
+    const { Vector2, Raycaster } = await import("three");
+    const reader = createReader(host as any, [fixtureIssue], { status() {}, selected() {}, closed() {}, fallback() {} });
+    const spread = () => {
+      touch("pointerdown", 1, 130); touch("pointerdown", 2, 200);
+      touch("pointermove", 1, 113, 354); touch("pointermove", 2, 253, 354);
+      flush();
+    };
+    try {
+      await reader.select(fixtureIssue.slug);
+      flush(30); await drain(); flush();
+      expect(host.dataset.mode).toBe("reading");
+      expect(host.dataset.page).toBe("0");
+
+      const sheet = rendered.scene.getObjectByName("garments-resting-artwork");
+      const hit = new Raycaster();
+      hit.setFromCamera(new Vector2((165 / width) * 2 - 1, 1 - (340 / height) * 2), rendered.camera);
+      const point = sheet.worldToLocal(hit.intersectObject(sheet)[0].point);
+      spread();
+      expect(reader.metrics().zoom).toBeCloseTo(2);
+      const anchored = sheet.localToWorld(point.clone()).project(rendered.camera);
+      expect((anchored.x + 1) * width / 2).toBeCloseTo(183, -1);
+      expect((1 - anchored.y) * height / 2).toBeCloseTo(354, -1);
+      reader.command("next");
+      await drain(); flush();
+      expect(host.dataset.page).toBe("0");
+
+      // A finger outside the original pair cannot end the pinch.
+      touch("pointerdown", 3, 30); touch("pointerup", 3, 30);
+      flush();
+      expect(reader.metrics().zoom).toBeCloseTo(2);
+      touch("pointerup", 2, 253);
+      flush(5);
+      expect(reader.metrics().zoom).toBeGreaterThan(1);
+      expect(reader.metrics().zoom).toBeLessThan(2);
+      touch("pointermove", 1, 380);
+      reader.command("next");
+      await drain(); flush(20);
+      expect(reader.metrics().zoom).toBe(1);
+      expect(host.dataset.page).toBe("0");
+      touch("pointerup", 1, 380);
+
+      // A second finger can interrupt the early one-finger lift. Cancellation
+      // then restores the same page even when the other finger is still held.
+      touch("pointerdown", 1, 369);
+      touch("pointermove", 1, 326); flush(2);
+      expect(host.dataset.mode).toBe("dragging");
+      touch("pointerdown", 2, 220);
+      touch("pointermove", 2, 128); flush();
+      expect(host.dataset.mode).toBe("reading");
+      expect(reader.metrics().zoom).toBeGreaterThan(1.6);
+      touch("pointercancel", 2, 128);
+      touch("pointermove", 1, 12);
+      touch("pointerup", 1, 12);
+      flush(16);
+      expect(reader.metrics().zoom).toBe(1);
+      expect(host.dataset.page).toBe("0");
+
+      // A fresh touch does not have to wait for the return animation.
+      spread();
+      touch("pointerup", 1, 113); touch("pointerup", 2, 253);
+      expect(reader.metrics().zoom).toBeCloseTo(2);
+      touch("pointerdown", 4, 369);
+      expect(reader.metrics().zoom).toBe(1);
+      now += 22; touch("pointermove", 4, 143); flush(5);
+      touch("pointerup", 4, 143);
+      await drain(); flush(55);
+      expect(host.dataset.mode).toBe("reading");
+      expect(host.dataset.page).toBe("1");
+
+      // Losing viewport focus must also clear all held gesture state.
+      spread();
+      window.dispatchEvent(new Event("blur"));
+      flush();
+      expect(reader.metrics().zoom).toBe(1);
+      expect(canvas.capture.size).toBe(0);
+      expect(host.dataset.page).toBe("1");
+    } finally { reader.dispose(); }
+  });
   it.each([320, 390, 1050, 1440].flatMap(width => [0, 1].map(row => ({ width, row }))))("loops only shelf $row without an empty face at $width pixels", async ({ width: initialWidth, row }) => {
     let width = initialWidth, height = 844, now = 0, nextFrame = 0;
     const frames = new Map<number, FrameRequestCallback>();

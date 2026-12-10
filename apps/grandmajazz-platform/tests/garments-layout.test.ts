@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone } from "../client/src/garments/readerLayout";
+import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone, heldPinchLayout, READER_PINCH_LIMIT } from "../client/src/garments/readerLayout";
 import { shelfAutoStep, shelfDriftDirection, shelfSpacing, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLimit, shelfCoast, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfEdgeOpacity } from "../client/src/garments/navigation";
 import { cabinetLayout } from "../client/src/garments/cabinet";
 import * as THREE from "three";
@@ -344,3 +344,25 @@ it("completes fast mobile flicks sooner without permitting violent zero-length r
   }
 });
 
+
+
+describe("held reader zoom layout", () => {
+  it("keeps the chosen artwork point under a moving two-finger midpoint", () => {
+    const centre = { x: 195, y: 400 };
+    const start = { x: 160, y: 360, distance: 60 };
+    const pixel = .002;
+    const anchorX = (start.x - centre.x) * pixel;
+    const anchorY = (centre.y - start.y) * pixel;
+    const view = heldPinchLayout({ x: 118, y: 381 }, { x: 238, y: 381 }, start, centre, pixel);
+    expect(view.zoom).toBe(2);
+    expect(centre.x + (anchorX * view.zoom + view.panX) / pixel).toBeCloseTo(178);
+    expect(centre.y - (anchorY * view.zoom + view.panY) / pixel).toBeCloseTo(381);
+  });
+
+  it("caps zoom even for very close initial fingers and centers at fit", () => {
+    const centre = { x: 195, y: 400 };
+    const start = { x: 100, y: 100, distance: 2 };
+    expect(heldPinchLayout({ x: 50, y: 100 }, { x: 340, y: 100 }, start, centre, .002).zoom).toBe(READER_PINCH_LIMIT);
+    expect(heldPinchLayout({ x: 161, y: 125 }, { x: 162, y: 125 }, start, centre, .002)).toEqual({ zoom: 1, panX: 0, panY: 0 });
+  });
+});

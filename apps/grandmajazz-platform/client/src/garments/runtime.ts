@@ -7,7 +7,7 @@ import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
 import { clamp01, curlPoint, cornerPeel, CORNER_PEEL_PEAK, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
-import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity } from "./readerLayout";
+import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, heldPinchLayout, READER_PINCH_RETURN_MS } from "./readerLayout";
 import { shelfSpacing, archiveIndex, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfDriftDirection, type ArchiveTurn } from "./navigation";
 
 export type ReaderStatus = { mode: ReaderMode; slug: string | null; page: number; count: number; zoom: number; error: string | null; coversPending?: number; globalPage?: number; globalCount?: number; issueNumber?: string; issueIndex?: number; pageType?: MasterPage["pageType"] };
@@ -110,7 +110,6 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   let tapTimer: ReturnType<typeof setTimeout> | null = null;
   let lastTap: { x: number; y: number; time: number } | null = null;
   let qualityPending = false;
-  let highDetailPending = false;
   let shelfDistance = 5.5;
   let cameraDistance = 5.5;
   let cameraRise = 0;
@@ -141,11 +140,12 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   let hintAcknowledged = false;
   let hintMotion: { start: number; from: number; to: number; duration: number } | null = null;
   const hintTimers = new Set<ReturnType<typeof setTimeout>>();
-  const pointers = new Map<number, { x: number; y: number }>();
+  const pointers = new Map<number, { x: number; y: number; touch: boolean }>();
   let drag: { id: number; x: number; y: number; lastX: number; lastTime: number; velocity: number; distance: number; corner: number; direction: CurlDirection | null; committed: boolean; progress: number; edge: boolean; grabX: number; grabY: number; edgeDirection: CurlDirection; originX?: number; originY?: number; pickupAt?: number; dx?: number; dy?: number; softPhase?: number; softLift?: number; softAt?: number; softMoving?: boolean; released?: { complete: boolean; velocity: number } } | null = null;
-  let pinch: { distance: number; zoom: number } | null = null;
-  let pan = new THREE.Vector2();
-  let panLast: THREE.Vector2 | null = null;
+  let pinch: { ids: [number, number]; initial: { x: number; y: number; distance: number }; dirty: boolean; detailRequested: boolean } | null = null;
+  let pinchReturn: { start: number; zoom: number; panX: number; panY: number } | null = null;
+  let pinchReleaseLock = false;
+  const pan = new THREE.Vector2();
   const pageAt = (index: number) => archiveIndex(index, archive.pages.length);
   const chapterAt = (index: number) => archive.pages[pageAt(index)];
   let closingPages = archive.pages.filter(page => page.pageType === "closing").map(page => page.globalPageIndex);
@@ -228,6 +228,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       if (t === 1 && animation === current) { animation = null; current.done(); }
     }
     advanceRails(now);
+    if (pinch?.dirty || pinchReturn) updatePinchView(now);
     if (hintMotion) {
       const t = clamp01((now - hintMotion.start) / hintMotion.duration);
       progress = THREE.MathUtils.lerp(hintMotion.from, hintMotion.to, easeInOut(t));
@@ -257,7 +258,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       const hinge = hintVisible || currentTurn?.single ? gutter / 2 : gutter / 2 * (grip ? (direction === "forward" ? 1 : -1) * (1 - 2 * grip.landing) : Math.cos(Math.PI * (direction === "forward" ? progress : 1 - progress)));
       movingFront.position.x = movingBack.position.x = hinge;
     }
-    const moving = !!animation || railMoving || !!shelfPress?.moved || mode === "dragging" || pinch !== null || panLast !== null;
+    const moving = !!animation || railMoving || !!shelfPress?.moved || mode === "dragging" || pinch !== null || pinchReturn !== null;
     // Change render targets only between gestures; settled text always restores native resolution.
     if (!moving) {
       if (qualityPending) {
@@ -265,7 +266,6 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
         light.shadow.map?.dispose(); light.shadow.map = null; qualityPending = false;
       }
       if (renderer.getPixelRatio() !== nativePixelRatio) renderer.setPixelRatio(nativePixelRatio);
-      if (highDetailPending) { highDetailPending = false; void upgradeDetail(); }
     }
     if (rack.visible) {
       rack.updateWorldMatrix(true, false);
@@ -319,8 +319,9 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     }
     lastRender = motion ? now : 0; lastMotion = motion;
     host.dataset.progress = progress.toFixed(3);
+    host.dataset.readerZoom = zoom.toFixed(3);
     host.dataset.renderPixelRatio = String(renderer.getPixelRatio());
-    if (animation || hintMotion || railMoving || (mode === "dragging" && drag?.pickupAt !== undefined && (narrow ? drag.softMoving : now - drag.pickupAt < 240))) draw();
+    if (animation || pinchReturn || hintMotion || railMoving || (mode === "dragging" && drag?.pickupAt !== undefined && (narrow ? drag.softMoving : now - drag.pickupAt < 240))) draw();
   }
   function hintAfter(delay: number, run: () => void) {
     const timer = setTimeout(() => { hintTimers.delete(timer); if (!disposed) run(); }, delay);
@@ -716,19 +717,24 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     const scale = coverOnly ? Math.min((canvas.clientWidth - layout.inset * 2) / active.width, (canvas.clientHeight - layout.inset * 2) / active.height) : layout.scale;
     return 1.6 + canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(18)) * scale);
   }
+  function readerWorldPerPixel() {
+    return (cameraDistance - 1.6) * 2 * Math.tan(THREE.MathUtils.degToRad(18)) / Math.max(1, canvas.clientHeight);
+  }
   function clampPan() {
     if (!active) return;
     const layout = fitReader(canvas.clientWidth, canvas.clientHeight, active.width, active.height);
-    const width = narrow ? active.width : active.width * 2;
-    pan.x = boundedPan(pan.x, width, (canvas.clientWidth - layout.inset * 2) / layout.scale, zoom);
-    pan.y = boundedPan(pan.y, active.height, (canvas.clientHeight - layout.inset * 2) / layout.scale, zoom);
+    const width = narrow || coverOnly ? active.width : active.width * 2;
+    const pixel = readerWorldPerPixel();
+    pan.x = boundedPan(pan.x, width, Math.max(1, canvas.clientWidth - layout.inset * 2) * pixel, zoom);
+    pan.y = boundedPan(pan.y, active.height, Math.max(1, canvas.clientHeight - layout.inset * 2) * pixel, zoom);
   }
-  function fit() {
+  function fit(recordFlight = true) {
     if (!active) return;
     cameraDistance = readerDistance(); clampPan();
     active.group.position.set(targetX() * zoom + pan.x, 1.6 + pan.y, 1.6);
     active.group.quaternion.identity(); active.group.scale.setScalar(zoom);
     cameraRise = 1.6;
+    if (!recordFlight) return;
     host.dataset.flightCover = JSON.stringify(projectedCover(active));
     host.dataset.pageWidthPixels = String(canvas.clientHeight / (2 * (cameraDistance - 1.6) * Math.tan(THREE.MathUtils.degToRad(18))) * active.width);
   }
@@ -957,6 +963,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     return !!active && !!readerTurn(d);
   }
   async function turn(d: CurlDirection) {
+    if (pinch || pinchReturn || pinchReleaseLock) return;
     clearHint();
     if (active && mode === "settling" && zoom <= 1.01) {
       queuedTurns = queuedDirection === d ? Math.min(narrow ? 1 : 4, queuedTurns + 1) : 1; queuedDirection = d; return;
@@ -979,7 +986,8 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     finally { if (token === task) busyPage = false; }
   }
   function close() {
-    clearHint(); queuedTurns = 0; queuedDirection = null; quickTap = null; releaseCaptures();
+    clearHint(); queuedTurns = 0; queuedDirection = null; quickTap = null;
+    pinch = null; pinchReturn = null; pinchReleaseLock = false; releaseCaptures();
     if (!active || mode === "closing" || mode === "returning") return;
     if (mode === "dragging") { closingRequested = true; drag = null; pointers.clear(); settle(false); return; }
     if ((mode === "loading" || mode === "error") && active.group.position.z < 1) {
@@ -1022,14 +1030,13 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     });
   }
   async function upgradeDetail() {
-    if (!active || !textures || zoom === 1 || mode !== "reading") return;
+    if (!active || !textures || zoom < 1.35 || mode !== "reading") return;
     const store = textures, position = logical;
     try {
-      await store.ensure([logical], zoomTextureEdge(touchDevice, narrow, renderer.capabilities.maxTextureSize));
-      if (!disposed && textures === store && logical === position && mode === "reading" && zoom > 1 && !pinch && !panLast) { visiblePages(); draw(); }
-    } catch {
-      if (!disposed && textures === store) { error = "High-detail artwork could not be loaded. Current pages remain available."; status(); }
-    }
+      // Only the active page may upgrade; use the existing touch texture cap.
+      await store.ensure([position], zoomTextureEdge(true, narrow, renderer.capabilities.maxTextureSize));
+      if (!disposed && textures === store && logical === position && mode === "reading") { visiblePages(); draw(); }
+    } catch { /* The current artwork remains usable if finer detail is unavailable. */ }
   }
   function command(action: ReaderCommand) {
     if (action === "next") void turn("forward");
@@ -1054,6 +1061,53 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -(active?.group.position.z ?? 0)), point);
     return active ? active.group.worldToLocal(point) : point;
   }
+  function captureReaderPointer(event: PointerEvent) {
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, touch: event.pointerType === "touch" });
+  }
+  function snapPinchView() {
+    const changed = zoom !== 1 || pan.x !== 0 || pan.y !== 0 || !!pinchReturn;
+    pinchReturn = null;
+    if (!changed) return;
+    zoom = 1; pan.set(0, 0);
+    if (mode === "reading") { fit(); status(); draw(); }
+  }
+  function updatePinchView(now: number) {
+    if (!active || mode !== "reading") return;
+    if (pinchReturn) {
+      const left = 1 - easeInOut((now - pinchReturn.start) / READER_PINCH_RETURN_MS);
+      if (!left) { snapPinchView(); return; }
+      zoom = 1 + (pinchReturn.zoom - 1) * left;
+      pan.set(pinchReturn.panX * left, pinchReturn.panY * left);
+      fit(false);
+      return;
+    }
+    if (!pinch || !pinch.dirty) return;
+    pinch.dirty = false;
+    const first = pointers.get(pinch.ids[0]), second = pointers.get(pinch.ids[1]);
+    if (!first || !second) return;
+    const rect = canvas.getBoundingClientRect();
+    const centre = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const view = heldPinchLayout(first, second, pinch.initial, centre, readerWorldPerPixel());
+    const changedZoomState = (zoom > 1) !== (view.zoom > 1);
+    zoom = view.zoom;
+    pan.set(view.panX, view.panY); fit(false);
+    if (changedZoomState) status();
+    if (zoom >= 1.35 && !pinch.detailRequested) {
+      pinch.detailRequested = true;
+      void upgradeDetail();
+    }
+  }
+  function endPinch() {
+    pinch = null;
+    // All fingers in this touch sequence are consumed, including any still
+    // held after the first pinch finger is lifted.
+    pinchReleaseLock = pointers.size > 0;
+    if (zoom > 1) {
+      pinchReturn = { start: performance.now(), zoom, panX: pan.x, panY: pan.y };
+      draw();
+    }
+  }
   function onDown(event: PointerEvent) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     if (drag?.released) return;
@@ -1069,25 +1123,42 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       canvas.setPointerCapture(event.pointerId);
       return;
     }
-    if (active && mode === "settling" && zoom <= 1.01 && !quickTap) {
-      const rect = canvas.getBoundingClientRect();
-      quickTap = { id: event.pointerId, x: event.clientX, y: event.clientY, zone: tapZone((event.clientX - rect.left) / rect.width) };
-      canvas.setPointerCapture(event.pointerId); pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); return;
-    }
-    if (!active || busyPage || (mode !== "reading" && mode !== "dragging")) return;
-    clearHint();
-    canvas.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.size === 2) {
-      tap = null; lastTap = null; if (tapTimer) clearTimeout(tapTimer);
-      if (drag) { ++gestureTask; drag = null; endSheet(); state("reading"); }
-      const p = Array.from(pointers.values());
-      pinch = { distance: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), zoom };
+    if (!active) return;
+    if (pinch || pinchReleaseLock) {
+      if (event.pointerType === "touch") captureReaderPointer(event);
       return;
     }
+    if (event.pointerType === "touch" && ["reading", "dragging", "settling"].includes(mode)) {
+      const existing = Array.from(pointers.entries()).find(([id, point]) => id !== event.pointerId && point.touch);
+      if (existing) {
+        captureReaderPointer(event);
+        tap = null; lastTap = null; quickTap = null;
+        if (tapTimer) clearTimeout(tapTimer);
+        if (mode === "settling" || busyPage) { pinchReleaseLock = true; return; }
+        if (drag) { ++gestureTask; drag = null; endSheet(); state("reading"); }
+        // Invalidate the curl before a later texture load can revive it.
+        const [id, first] = existing;
+        pinch = {
+          ids: [id, event.pointerId], dirty: false, detailRequested: false,
+          initial: { x: (first.x + event.clientX) / 2, y: (first.y + event.clientY) / 2,
+            distance: Math.hypot(first.x - event.clientX, first.y - event.clientY) },
+        };
+        return;
+      }
+    }
+    // A fresh finger can turn immediately after release, without waiting for
+    // the short return animation to finish.
+    if (pinchReturn) snapPinchView();
+    if (mode === "settling" && zoom <= 1.01 && !quickTap) {
+      const rect = canvas.getBoundingClientRect();
+      quickTap = { id: event.pointerId, x: event.clientX, y: event.clientY, zone: tapZone((event.clientX - rect.left) / rect.width) };
+      captureReaderPointer(event); return;
+    }
+    if (busyPage || pointers.size || (mode !== "reading" && mode !== "dragging")) return;
+    clearHint();
+    captureReaderPointer(event);
     const rect = canvas.getBoundingClientRect();
     tap = { id: event.pointerId, x: event.clientX, y: event.clientY, zone: tapZone((event.clientX - rect.left) / rect.width), moved: false };
-    if (zoom > 1.01) { panLast = new THREE.Vector2(event.clientX, event.clientY); return; }
     const point = worldPoint(event);
     // The grab may begin anywhere over the printed spread, including its trim edge.
     // Horizontal pulls choose direction by movement; a vertical corner lift uses its edge.
@@ -1153,15 +1224,11 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       return;
     }
     if (tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 6) tap.moved = true;
-    if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pinch && pointers.size === 2) {
+    const tracked = pointers.get(event.pointerId);
+    if (tracked) { tracked.x = event.clientX; tracked.y = event.clientY; }
+    if (pinch || pinchReleaseLock) {
+      if (pinch?.ids.includes(event.pointerId)) { pinch.dirty = true; draw(); }
       return;
-    }
-    if (panLast && zoom > 1 && active) {
-      const scale = (cameraDistance - 1.6) * 2 * Math.tan(THREE.MathUtils.degToRad(18)) / canvas.clientHeight;
-      pan.x += (event.clientX - panLast.x) * scale;
-      pan.y -= (event.clientY - panLast.y) * scale;
-      panLast.set(event.clientX, event.clientY); fit(); draw(); return;
     }
     if (!drag || event.pointerId !== drag.id || !["reading", "dragging"].includes(mode)) return;
     const now = performance.now();
@@ -1246,6 +1313,13 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     }, 280);
   }
   function release(event: PointerEvent, cancel = false) {
+    if (pinch || pinchReleaseLock) {
+      if (!pointers.delete(event.pointerId)) return;
+      if (pinch?.ids.includes(event.pointerId)) endPinch();
+      else if (!pointers.size) pinchReleaseLock = false;
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      return;
+    }
     if (drag?.released) return;
     if (quickTap?.id === event.pointerId) {
       const pressed = quickTap; quickTap = null; pointers.delete(event.pointerId);
@@ -1269,28 +1343,22 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     pointers.delete(event.pointerId);
     const gestureTap = tap?.id === event.pointerId ? tap : null;
     tap = null;
-    if (pinch) {
-      if (pointers.size === 0) { pinch = null; panLast = null; highDetailPending = zoom > 1; draw(); }
-    } else {
-      panLast = null;
-      if (drag?.id === event.pointerId) {
-        const gestureDrag = drag;
-        const velocity = performance.now() - gestureDrag.lastTime > 100 ? 0 : gestureDrag.velocity;
-        const wasTap = gestureTap && !gestureTap.moved && progress < .02;
-        // Honour a quick swipe even if its adjacent artwork is still decoding.
-        // Keep the held sheet until ready rather than silently dropping the turn.
-        if (!cancel && !wasTap && gestureDrag.direction && !gestureDrag.committed) {
-          gestureDrag.released = { complete: shouldCompleteGesture((gestureDrag.direction === "forward" ? -1 : 1) * (event.clientX - gestureDrag.x), velocity, gestureDrag.distance / 2), velocity };
-          if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-          return;
-        }
-        releaseDistance = gestureDrag.distance; ++gestureTask; drag = null;
-        if (wasTap && !cancel) handleTap(event, gestureTap.zone);
-        else if (gestureDrag.direction) settle(!cancel && gestureDrag.committed && shouldCompleteGesture((gestureDrag.direction === "forward" ? -1 : 1) * (event.clientX - gestureDrag.x), velocity, gestureDrag.distance / 2), velocity);
-      } else if (gestureTap && !cancel) {
-        if (!gestureTap.moved) handleTap(event, gestureTap.zone);
+    if (drag?.id === event.pointerId) {
+      const gestureDrag = drag;
+      const velocity = performance.now() - gestureDrag.lastTime > 100 ? 0 : gestureDrag.velocity;
+      const wasTap = gestureTap && !gestureTap.moved && progress < .02;
+      // Honour a quick swipe even if its adjacent artwork is still decoding.
+      // Keep the held sheet until ready rather than silently dropping the turn.
+      if (!cancel && !wasTap && gestureDrag.direction && !gestureDrag.committed) {
+        gestureDrag.released = { complete: shouldCompleteGesture((gestureDrag.direction === "forward" ? -1 : 1) * (event.clientX - gestureDrag.x), velocity, gestureDrag.distance / 2), velocity };
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+        return;
       }
-      if (zoom > 1) { highDetailPending = true; draw(); }
+      releaseDistance = gestureDrag.distance; ++gestureTask; drag = null;
+      if (wasTap && !cancel) handleTap(event, gestureTap.zone);
+      else if (gestureDrag.direction) settle(!cancel && gestureDrag.committed && shouldCompleteGesture((gestureDrag.direction === "forward" ? -1 : 1) * (event.clientX - gestureDrag.x), velocity, gestureDrag.distance / 2), velocity);
+    } else if (gestureTap && !cancel) {
+      if (!gestureTap.moved) handleTap(event, gestureTap.zone);
     }
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   }
@@ -1328,7 +1396,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       const id = shelfPress.pointerId; shelfPress = null;
       if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     }
-    releaseCaptures(); pinch = null; panLast = null; tap = null; lastTap = null;
+    pinch = null; pinchReleaseLock = false; releaseCaptures(); snapPinchView(); tap = null; lastTap = null;
     if (tapTimer) clearTimeout(tapTimer);
     if (hadDrag) settle(false);
   }
@@ -1365,7 +1433,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   }
   function resize() {
     if (hintVisible) clearHint();
-    if (drag || pinch || panLast) cancelGesture();
+    if (drag || pinch || pinchReturn || pinchReleaseLock) cancelGesture();
     if (animation && !["selecting", "opening", "returning"].includes(mode)) resizePending = true;
     else applyResize();
     draw();
@@ -1378,7 +1446,10 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       applyResize(); positionRails(); draw();
     } else if (!(event as CustomEvent<boolean>).detail && mode === "reading") {
       applyResize(); fit(); visiblePages(); draw();
-    } else if ((event as CustomEvent<boolean>).detail && mode === "reading") { clearHint(false); state("opening"); }
+    } else if ((event as CustomEvent<boolean>).detail && mode === "reading") {
+      if (pinch || pinchReturn || pinchReleaseLock) cancelGesture();
+      clearHint(false); state("opening");
+    }
     else if (!(event as CustomEvent<boolean>).detail && mode === "opening") {
       fit(); visiblePages(); state("reading"); draw(); queueHint(100); if (closingRequested) close();
     }
