@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { notifyQuizBookingConfirmed } from "@/components/EmbeddedSiteBridge";
 import { apiUrl } from "@/lib/api";
 import { TITLES } from "@/family-original/lib/mockData";
 import { FAMILY_MARKETING_VERSION } from "@shared/family-original/marketingChoice";
@@ -61,6 +62,9 @@ export default function Register() {
         },
       }),
     onSuccess: (result) => {
+      if (result.duplicate === false && data && !data.preview) {
+        notifyQuizBookingConfirmed(data.event.slug, data.event.status);
+      }
       navigate(`/events/t/${result.ticketToken}`);
     },
   });

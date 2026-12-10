@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
 import { useUI } from '@/contexts/UIContext';
+import { trackQuizBooking } from '@/lib/publicConversionAnalytics';
 import { OrderAPI } from '@/lib/api';
 import { garmentPilot, pilotCurrencies } from '@/lib/garmentsPilot';
 import { garmentCartPiece } from '../../shared/site/GarmentsPickup';
@@ -53,6 +54,9 @@ export default function PlatformPublicationFrame({ section }: { section: 'garmen
             respond('added');
           } else respond(stock.sold ? 'sold' : stock.enabled ? (stock.available ? 'ready' : 'unavailable') : 'hidden');
         }).catch(() => respond(adding ? 'unavailable' : 'hidden'));
+      }
+      if (section === 'events' && message?.type === 'gj:quiz-booking-confirmed') {
+        trackQuizBooking(path.current, message.slug);
       }
       if (message?.type === 'gj:site-cart') setIsCartOpen(true);
       if (message?.type === 'gj:site-login') openLoginModal();

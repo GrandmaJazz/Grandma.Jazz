@@ -8,6 +8,15 @@ export function embeddedSiteAction(type: 'gj:site-cart' | 'gj:site-login') {
   return true;
 }
 
+export function notifyQuizBookingConfirmed(slug: string, status: string) {
+  if (status !== 'published' || !/^quiz-session-\d{4}-\d{2}-\d{2}$/.test(slug)) return;
+  try {
+    if (isPublication()) window.parent.postMessage({ type: 'gj:quiz-booking-confirmed', slug }, window.location.origin);
+  } catch {
+    // Booking confirmation is independent of optional reporting.
+  }
+}
+
 export function EmbeddedSiteBridge() {
   const [path, navigate] = useLocation();
   useEffect(() => {

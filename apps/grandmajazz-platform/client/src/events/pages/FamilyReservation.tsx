@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
+import { notifyQuizBookingConfirmed } from "@/components/EmbeddedSiteBridge";
 import { apiUrl } from "@/lib/api";
 import { TITLES } from "@/family-original/lib/mockData";
 import { FAMILY_MARKETING_VERSION } from "@shared/family-original/marketingChoice";
@@ -58,6 +59,9 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
       return api<{ok:true}>(`/events/${event.slug}/family-reserve`,{
         method:"POST",json:{familyName:name,email:address,ageConfirmed:age,termsAccepted:terms,idempotencyKey,website:honeypot},
       });
+    },
+    onSuccess: result => {
+      if (result.ok === true) notifyQuizBookingConfirmed(event.slug, event.status);
     },
   });
 

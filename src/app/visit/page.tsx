@@ -1,4 +1,5 @@
 import { VisitTranslation } from './VisitTranslation';
+import { SiteNavigationLink } from '@/components/SiteNavigationLink';
 import { AccentText } from '@/components/AccentText';
 import type { Metadata } from 'next';
 import Image from '@/components/ResponsiveImage';
@@ -50,14 +51,15 @@ export default function VisitPage() {
             </address>
             <p className="mt-6 text-[#F5F1E6]/80"><VisitTranslation text="hours">{BUSINESS_HOURS.display}</VisitTranslation></p>
             <p className="mt-2 text-sm text-[#F5F1E6]/60"><VisitTranslation text="holidays" /></p>
-            <a
+            <SiteNavigationLink
+              directionsPlacement="visit"
               href={GOOGLE_MAPS_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="gj-cta mt-8"
             >
               <VisitTranslation text="maps" /> <span aria-hidden="true">→</span>
-            </a>
+            </SiteNavigationLink>
             <p className="mt-6 text-sm leading-relaxed text-[#F5F1E6]/70">
               <VisitTranslation text="taxi" />
             </p>
