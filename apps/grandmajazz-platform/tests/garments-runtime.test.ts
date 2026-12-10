@@ -6,7 +6,7 @@ const { coverRequests } = vi.hoisted(() => ({ coverRequests: { paused: false, ca
 const { textureBudgets } = vi.hoisted(() => ({ textureBudgets: [] as number[] }));
 const { retainedWindows } = vi.hoisted(() => ({ retainedWindows: [] as { keep: number[]; visible: number[] }[] }));
 const { gestureGate } = vi.hoisted(() => ({ gestureGate: { pages: new Set<number>(), releases: [] as (() => void)[] } }));
-const { hintAssets } = vi.hoisted(() => ({ hintAssets: { previews: new Set<number>(), pending: false, releases: [] as (() => void)[] } }));
+const { hintAssets } = vi.hoisted(() => ({ hintAssets: { previews: new Set<number>(), pending: false, releases: [] as (() => void)[], slowBuffer: false, bufferReleases: [] as (() => void)[] } }));
 const { paperRequests } = vi.hoisted(() => ({ paperRequests: [] as string[] }));
 const { rendered } = vi.hoisted(() => ({ rendered: { scene: undefined as any, camera: undefined as any, foldWidths: [] as number[], pageFrames: [] as Record<string, unknown>[], sizes: [] as number[][], poses: [] as { mode?: string; camera: number[] }[], mode: undefined as undefined | (() => string) } }));
 
@@ -44,12 +44,12 @@ vi.mock("../client/src/garments/textures", async () => {
   const { Texture } = await import("three");
   return { warmPaperGrain: async () => undefined, pageTexture: async (page: any, _issue: any, height: number) => { if (page.id === "phone-paper-reverse") paperRequests.push(page.image); if (coverRequests.paused) await new Promise<void>(release => coverRequests.calls.push({ image: page.image, height, release })); const texture = new Texture(); texture.userData.paperReverse = page.id === "phone-paper-reverse"; return texture; }, PageTextures: class {
     constructor(_issue: any, _pages: any, resolution: number) { textureBudgets.push(resolution); }
-    texture = new Texture(); pages = new Map<number, any>(); ensure = async (indices: number[]) => { if (indices.some(i => gestureGate.pages.has(i))) await new Promise<void>(resolve => { gestureGate.releases.push(resolve); }); if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); if (indices.some(i => failedPages.has(i))) throw new Error("Page artwork could not be loaded"); indices.forEach(index => hintAssets.previews.delete(index)); }; seed() {} ensurePreview = async (indices: number[]) => { if (hintAssets.pending && indices.includes(1)) await new Promise<void>(resolve => hintAssets.releases.push(resolve)); if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); }; ensureAvailable = async (indices: number[]) => this.ensure(indices); ready = (index: number) => !hintAssets.previews.has(index) && !!this.get(index); get = (index: number) => { if (hintAssets.pending && index === 1) return undefined; if (gestureGate.pages.has(index)) return undefined; if (index < 0) return undefined; if (!this.pages.has(index)) { const texture = new Texture(); texture.userData.pageIndex = index; this.pages.set(index, texture); } return this.pages.get(index); }; retain(keep: number[], visible: number[]) { retainedWindows.push({ keep, visible }); } dispose() {} sizes = () => [];
+    texture = new Texture(); pages = new Map<number, any>(); ensure = async (indices: number[]) => { if (indices.some(i => gestureGate.pages.has(i))) await new Promise<void>(resolve => { gestureGate.releases.push(resolve); }); if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); if (indices.some(i => failedPages.has(i))) throw new Error("Page artwork could not be loaded"); indices.forEach(index => hintAssets.previews.delete(index)); }; seed() {} ensurePreview = async (indices: number[]) => { if (hintAssets.pending && indices.includes(1)) await new Promise<void>(resolve => hintAssets.releases.push(resolve)); if (hintAssets.slowBuffer && indices.length >= 4) await new Promise<void>(resolve => { hintAssets.bufferReleases.push(resolve); }); if (bufferFault.armed && indices.length >= 4) return new Promise<void>((_, reject) => { bufferFault.reject = reject; }); }; ensureAvailable = async (indices: number[]) => this.ensure(indices); ready = (index: number) => !hintAssets.previews.has(index) && !!this.get(index); get = (index: number) => { if (hintAssets.pending && index === 1) return undefined; if (gestureGate.pages.has(index)) return undefined; if (index < 0) return undefined; if (!this.pages.has(index)) { const texture = new Texture(); texture.userData.pageIndex = index; this.pages.set(index, texture); } return this.pages.get(index); }; retain(keep: number[], visible: number[]) { retainedWindows.push({ keep, visible }); } dispose() {} sizes = () => [];
   } };
 });
 
 describe("reader runtime scheduling without a browser", () => {
-  afterEach(() => { hintAssets.previews.clear(); hintAssets.pending = false; hintAssets.releases.splice(0).forEach(resolve => resolve()); gestureGate.pages.clear(); gestureGate.releases.length = 0; paperRequests.length = 0; retainedWindows.length = 0; textureBudgets.length = 0; coverRequests.paused = false; coverRequests.calls.length = 0; bufferFault.armed = false; bufferFault.reject = undefined; failedPages.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  afterEach(() => { hintAssets.previews.clear(); hintAssets.pending = false; hintAssets.releases.splice(0).forEach(resolve => resolve()); hintAssets.slowBuffer = false; hintAssets.bufferReleases.splice(0).forEach(resolve => resolve()); gestureGate.pages.clear(); gestureGate.releases.length = 0; paperRequests.length = 0; retainedWindows.length = 0; textureBudgets.length = 0; coverRequests.paused = false; coverRequests.calls.length = 0; bufferFault.armed = false; bufferFault.reject = undefined; failedPages.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   it("holds a pinch on the same artwork and consumes releases, cancels and leftover fingers", async () => {
     const width = 390, height = 732;
     let now = 0, nextFrame = 0;
@@ -292,7 +292,7 @@ describe("reader runtime scheduling without a browser", () => {
   });
   it.each([
     { onboarding: false, adjacent: "ready" }, { onboarding: true, adjacent: "ready" },
-    { onboarding: true, adjacent: "preview" }, { onboarding: true, adjacent: "late" },
+    { onboarding: true, adjacent: "preview" }, { onboarding: true, adjacent: "late" }, { onboarding: true, adjacent: "buffer-refresh" },
   ])("coalesces drag meshes and preserves navigation with onboarding=$onboarding adjacent=$adjacent", async ({ onboarding, adjacent }) => {
     let width = 390, height = 732, visualScale = 1, now = 0, nextFrame = 0;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -340,6 +340,7 @@ describe("reader runtime scheduling without a browser", () => {
       const flightStart = rendered.poses.length;
       if (adjacent !== "ready") hintAssets.previews.add(1);
       hintAssets.pending = adjacent === "late";
+      hintAssets.slowBuffer = adjacent === "buffer-refresh";
       await reader.select(fixtureIssue.slug); flush(10);
       const pickupFrames = rendered.poses.slice(flightStart).filter(frame => frame.mode === "selecting");
       expect(pickupFrames.length).toBeGreaterThan(1);
@@ -400,6 +401,19 @@ describe("reader runtime scheduling without a browser", () => {
         expect(Number(host.dataset.progress)).toBe(0);
         acknowledgeHint = true; host.dispatchEvent(new Event("garments:hint-visible")); flush(20);
         expect(Number(host.dataset.progress)).toBeGreaterThan(.03);
+        expect(rendered.pageFrames.at(-1)).toMatchObject({
+          "garments-turn-artwork": 0, "garments-turn-paper-reverse": "paper", "garments-resting-artwork": 1,
+        });
+        if (adjacent === "buffer-refresh") {
+          expect(hintAssets.bufferReleases.length).toBeGreaterThan(0);
+          hintAssets.slowBuffer = false;
+          const paintAfterRefresh = rendered.pageFrames.length;
+          hintAssets.bufferReleases.splice(0).forEach(resolve => resolve());
+          await drainLoads(); await drainLoads(); flush(2);
+          const revealed = rendered.pageFrames.slice(paintAfterRefresh);
+          expect(revealed.length).toBeGreaterThan(0);
+          expect(revealed.every(frame => frame["garments-turn-artwork"] === 0 && frame["garments-resting-artwork"] === 1)).toBe(true);
+        }
         expect(Number(host.dataset.progress)).toBeLessThan(.09);
         flush(20);
         expect(reader.metrics().deformationCount).toBeGreaterThan(0);
@@ -414,6 +428,8 @@ describe("reader runtime scheduling without a browser", () => {
         await vi.advanceTimersByTimeAsync(520); flush();
         expect(hint).toHaveBeenLastCalledWith(null);
         expect(reader.metrics().turn).toBeNull(); expect(host.dataset.page).toBe("0");
+        expect(rendered.pageFrames.at(-1)).toMatchObject({ "garments-resting-artwork": 0 });
+        expect(rendered.pageFrames.at(-1)?.["garments-turn-artwork"]).toBeUndefined();
       }
       reader.command("previous"); await drainLoads(); flush(65); expect(host.dataset.page).toBe("15");
       reader.command("next"); await drainLoads(); flush(65); expect(host.dataset.page).toBe("0");
