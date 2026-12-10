@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import LogoLoadingSpinner from '@/components/LogoLoadingSpinner';
 import { useRouter, useParams } from 'next/navigation';
 import { ProductAPI, UploadAPI, SessionExpiredError } from '@/lib/api';
+import { SHIRT_ID, SHIRT_COLOURS, SHIRT_SIZES, shirtStock, shirtVariant, type ShirtVariant } from '@/lib/productOptions';
 import { PRODUCT_CATEGORIES } from '@/lib/productCategories';
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { Button } from '@/components/ui/Button';
@@ -31,6 +32,10 @@ export default function AdminEditProductPage() {
     isOutOfStock: false
   });
   
+  const isShirt = params.id === SHIRT_ID;
+  const [shirtVariants, setShirtVariants] = useState<ShirtVariant[]>([]);
+  const [shirtStockDirty, setShirtStockDirty] = useState(false);
+  const [shirtStockReady, setShirtStockReady] = useState(false);
   const [images, setImages] = useState<ProductImage[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -58,6 +63,10 @@ export default function AdminEditProductPage() {
           isOutOfStock: product.isOutOfStock
         });
         
+        setShirtVariants(shirtStock(product.shirtAvailableVariants));
+        setShirtStockReady(Array.isArray(product.shirtAvailableVariants));
+        setShirtStockDirty(false);
+
         // Set existing images
         setImages(
           product.images.map((url: string) => ({
@@ -242,7 +251,8 @@ export default function AdminEditProductPage() {
         category: formData.category,
         isFeatured: formData.isFeatured,
         isOutOfStock: formData.isOutOfStock,
-        images: allImageUrls
+        images: allImageUrls,
+        ...(isShirt && shirtStockReady && shirtStockDirty ? { shirtAvailableVariants: shirtVariants } : {})
       };
       
       setUploadProgress(80);
@@ -424,12 +434,36 @@ export default function AdminEditProductPage() {
                       className="w-4 h-4 bg-[#181818] border border-[#7c4d33]/50 rounded focus:ring-[#B49B73] focus:ring-opacity-25"
                     />
                     <label htmlFor="isOutOfStock" className="ml-2 font-suisse-intl text-[#F5F1E6] text-sm">
-                      Out of Stock
+                      {isShirt ? 'Pause all T-shirt sales' : 'Out of Stock'}
                     </label>
                   </div>
                 </div>
+
+                {isShirt && <fieldset className="mb-6 rounded-box border border-[#F5F1E6]/25 p-4" disabled={!shirtStockReady || isSubmitting}>
+                  <legend className="px-2 text-[#F5F1E6]">T-shirt stock</legend>
+                  <p className="mb-4 text-sm text-[#F5F1E6]/75">{shirtStockReady
+                    ? 'Tick only sizes and colours we can ship. Unticked options show as sold out. Save with Update Product.'
+                    : 'Size and colour stock is not available from the shop server yet.'}</p>
+                  {shirtStockReady && SHIRT_COLOURS.map(colour => <div key={colour} className="mb-4 last:mb-0">
+                    <p className="mb-1 text-sm text-[#F5F1E6]">{colour}</p>
+                    <div className="flex flex-wrap gap-x-4">
+                      {SHIRT_SIZES.map(size => {
+                        const key = shirtVariant(colour, size);
+                        return <label key={key} className="inline-flex min-h-11 items-center gap-2 text-sm text-[#F5F1E6]">
+                          <input type="checkbox" aria-label={`${colour} ${size} in stock`}
+                            checked={shirtVariants.includes(key)} onChange={event => {
+                              const checked = event.target.checked;
+                              setShirtVariants(previous => checked ? [...previous, key] : previous.filter(value => value !== key));
+                              setShirtStockDirty(true);
+                            }} />
+                          {size}
+                        </label>;
+                      })}
+                    </div>
+                  </div>)}
+                </fieldset>}
               </div>
-              
+
               {/* Right Column - Images */}
               <div>
                 <h2 className="text-xl font-suisse-intl text-[#F5F1E6] mb-4">

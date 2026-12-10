@@ -17,13 +17,13 @@ import type { CheckoutQuote, CheckoutRequest } from '@/lib/checkout';
 import { checkoutMoney, garmentPilot, pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
 import Link from 'next/link';
 import { checkoutLanguages, checkoutLabel, resolveCheckoutLanguage, type CheckoutLanguage } from '@/lib/checkoutLanguage';
-import { cartItemKey, productColours } from '@/lib/productOptions';
+import { cartItemKey, productColours, SHIRT_ID, hasShirtOptions } from '@/lib/productOptions';
 import { useSiteLanguage } from '../../../shared/site/useSiteLanguage';
 import { trackBeginCheckout } from '@/lib/ecommerceAnalytics';
 
 export default function CheckoutPage() {
   const { user, isAuthenticated, isAuthLoading } = useAuth();
-  const { items, totalItems, loadCartDetails, isCartReady, setItemColour, garmentCurrency } = useCart();
+  const { items, totalItems, loadCartDetails, isCartReady, setItemColour, garmentCurrency, removeItem } = useCart();
   const router = useRouter();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,9 +41,9 @@ export default function CheckoutPage() {
   const pickupOnly = items.some(item => item.garment && item.garment !== garmentPilot);
   const activeFulfillment = pickupOnly ? 'cafe_pickup' : fulfillment;
   const pickup = hasGarment && activeFulfillment === 'cafe_pickup';
-  const [shirtSize, setShirtSize] = useState('');
   const missingColour = items.some(item => productColours[item.productId] && !item.colour);
-  const hasShirt = items.some(item => item.productId === '6aaa37d4af0110889be25e6c');
+  const incompleteShirts = items.filter(item => item.productId === SHIRT_ID && !hasShirtOptions(item));
+  const missingShirtOptions = incompleteShirts.length > 0;
   const [countries, setCountries] = useState<string[]>([]);
   const [countriesError, setCountriesError] = useState('');
   const [quoteResult, setQuoteResult] = useState<{ key: string; quote: CheckoutQuote } | null>(null);
@@ -54,7 +54,7 @@ export default function CheckoutPage() {
   const [discountCode, setDiscountCode] = useState('');
   const [selectedDiscountCode, setSelectedDiscountCode] = useState<string | null>(null);
   const destinationAllowed = hasGarment || (!countriesError && countries.includes(destinationCountry));
-  const quoteKey = JSON.stringify({ orderItems: items.map(item => item.garment ? ({ garment: item.garment, quantity: 1 }) : ({ product: item.productId, quantity: item.quantity, ...(item.colour ? { colour: item.colour } : {}), ...(item.productId === '6aaa37d4af0110889be25e6c' && shirtSize ? { size: shirtSize } : {}) })),
+  const quoteKey = JSON.stringify({ orderItems: items.map(item => item.garment ? ({ garment: item.garment, quantity: 1 }) : ({ product: item.productId, quantity: item.quantity, ...(item.colour ? { colour: item.colour } : {}), ...(item.productId === SHIRT_ID && item.size ? { size: item.size } : {}) })),
     destinationCountry: hasGarment ? 'Thailand' : destinationCountry, discountCode: selectedDiscountCode,
     ...(hasGarment ? { currency: currencyChoice || garmentCurrency, fulfillment:activeFulfillment, ...(showRubleEstimate ? { showRubleEstimate: true } : {}), ...(language === 'en' ? {} : { language }), ...(pickup ? {} : { shippingAddress: shippingAddress.trim() }) } : {}) });
   const quote = quoteResult?.key === quoteKey ? quoteResult.quote : null;
@@ -131,7 +131,7 @@ export default function CheckoutPage() {
   // Abort obsolete requests and immediately invalidate a quote when cart/country/code changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: quoteRevision explicitly retries a failed or changed quote.
   useEffect(() => {
-    if (!isAuthenticated || items.length === 0 || (hasShirt && !shirtSize) || missingColour) return;
+    if (!isAuthenticated || items.length === 0 || missingShirtOptions || missingColour) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     let active = true;
@@ -150,7 +150,7 @@ export default function CheckoutPage() {
       if (active) setQuoteError(error instanceof Error ? error.message : 'Unable to calculate shipping. Please retry.');
     }).finally(() => clearTimeout(timeout)), request.fulfillment ? 350 : 0);
     return () => { active = false; clearTimeout(debounce); clearTimeout(timeout); controller.abort(); };
-  }, [quoteKey, isAuthenticated, items.length, quoteRevision, hasShirt, shirtSize, missingColour]);
+  }, [quoteKey, isAuthenticated, items.length, quoteRevision, missingShirtOptions, missingColour]);
 
   useEffect(() => {
     if (!showConfirmModal) return;
@@ -212,7 +212,7 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (hasShirt && !shirtSize) { toast.error('Choose your T-shirt size before payment.'); return; }
+    if (missingShirtOptions) { toast.error('Choose your T-shirt size and colour on the product page.'); return; }
     if (!quote || quoteError || !destinationAllowed) {
       toast.error('Wait for a valid shipping quote before payment.');
       return;
@@ -345,7 +345,7 @@ export default function CheckoutPage() {
 
                   <div className="ml-4 flex-1 min-w-0">
                     <div className="flex flex-wrap justify-between gap-2 mb-1">
-                      <h3 className="font-suisse-intl text-[#F5F1E6]">{item.name || 'Product'}</h3>
+                      <h3 className="font-suisse-intl text-[#F5F1E6]">{item.name || 'Product'}{!quote && item.productId === SHIRT_ID && hasShirtOptions(item) ? ` · ${item.colour} / ${item.size}` : ''}</h3>
                       <span className="text-[#B49B73] font-suisse-intl-mono">
                         {(!hasGarment || !!quote) && typeof item.price === 'number' && Number.isFinite(item.price)
                           ? `${money(item.price * item.quantity)}` : 'Loading price…'}
@@ -369,7 +369,7 @@ export default function CheckoutPage() {
               </div>
               <div className="flex justify-between text-[#e3dcd4]/80 font-suisse-intl">
                 <span>{pickup ? t('pickup') : <>Shipping to {destinationCountry}</>}</span>
-                <span>{quote ? `${money(shippingCost)}` : missingColour ? 'Choose item colour' : hasShirt && !shirtSize ? 'Choose T-shirt size' : quoteError ? 'Unavailable' : 'Calculating…'}</span>
+                <span>{quote ? `${money(shippingCost)}` : missingColour ? 'Choose item colour' : missingShirtOptions ? 'Choose T-shirt options' : quoteError ? 'Unavailable' : 'Calculating…'}</span>
               </div>
               {quote && <p className="text-xs text-[#e3dcd4]/70">
                 {quote.shipping.service}{quote.fulfillment ? (pickup ? ' · Pick up at Grandma Jazz, Kamala.' : ' · One charge for the whole order.') :
@@ -558,13 +558,10 @@ export default function CheckoutPage() {
                 <option value="">Choose a colour</option>{productColours[item.productId].map(option => <option key={option}>{option}</option>)}
               </select>
             </div>)}
-            {hasShirt && <div className="mb-6">
-              <label htmlFor="shirt-size" className="mb-2 block text-sm text-[#B49B73]">T-shirt size</label>
-              <select id="shirt-size" value={shirtSize} onChange={event => { setShirtSize(event.target.value); setQuoteResult(null); setQuoteError(''); }} className="min-h-11 w-full rounded-control border border-[#B49B73]/50 bg-[#181818] px-4 py-3 text-[#F5F1E6]" required>
-                <option value="">Choose a size</option>
-                {['S', 'M', 'L', 'XL', 'XXL'].map(size => <option key={size} value={size}>{size}</option>)}
-              </select>
-              <p className="mt-2 text-xs text-[#F5F1E6]/65">This size applies to all T-shirts in this order. For a mix of sizes or help with fit, contact us before ordering.</p>
+            {missingShirtOptions && <div role="status" className="mb-6 text-sm text-[#F5F1E6]/85">
+              <p>This bag has a T-shirt without a size and colour. Remove it and choose both on the product page.</p>
+              <button type="button" className="mt-2 mr-4 underline" onClick={() => incompleteShirts.forEach(item => removeItem(item.productId, item.colour, item.size))}>Remove unselected T-shirt</button>
+              <Link className="mt-2 text-[#B49B73] underline" href={`/products/${SHIRT_ID}/`}>Go to the T-shirt</Link>
             </div>}
 
             {/* Buttons */}

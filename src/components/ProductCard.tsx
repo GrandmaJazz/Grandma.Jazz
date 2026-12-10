@@ -8,7 +8,7 @@ import { useCart } from '@/contexts/CartContext';
 import { formatPrice } from '@/utils/helpers';
 import { Button } from '@/components/ui/Button';
 import { toast } from 'react-hot-toast';
-import { productColours } from '@/lib/productOptions';
+import { productColours, SHIRT_ID } from '@/lib/productOptions';
 import { getProductFacts } from '@/lib/productFacts';
 
 interface ProductProps {
@@ -31,7 +31,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const primarySource = images[0] || '/images/placeholder-product.jpg';
   const { addItem } = useCart();
-  const requiresColourSelection = !!productColours[_id];
+  const requiresColourSelection = _id === SHIRT_ID || !!productColours[_id];
   const requiresSizeSelection = getProductFacts(_id)?.requiresSizeSelection === true;
   
   const handleAddToCart = (e: React.MouseEvent) => {
@@ -146,7 +146,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
             }`}
           >
             {(requiresSizeSelection || requiresColourSelection) && !isOutOfStock ? (
-              <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="gj-cta gj-cta--compact w-full">{requiresColourSelection ? 'Choose colour' : 'Check size and details'}</Link>
+              <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="gj-cta gj-cta--compact w-full">{_id === SHIRT_ID ? 'Choose size and colour' : requiresColourSelection ? 'Choose colour' : 'Check size and details'}</Link>
             ) : <Button
               onClick={handleAddToCart}
               fullWidth

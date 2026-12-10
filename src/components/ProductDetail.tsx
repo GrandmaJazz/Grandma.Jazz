@@ -20,7 +20,7 @@ import Link from 'next/link';
 import type { SeoProduct } from '@/lib/productSeo';
 import { trackViewItem } from '@/lib/ecommerceAnalytics';
 import { PRIVACY_EVENT } from '@/lib/privacyChoices';
-import { productColours } from '@/lib/productOptions';
+import { productColours, productImageIndex, SHIRT_ID, SHIRT_COLOURS, SHIRT_SIZES, shirtStock, shirtVariant, type ShirtColour, type ShirtSize } from '@/lib/productOptions';
 import { getProductFacts, productEnquiryHref } from '@/lib/productFacts';
 
 export default function ProductDetail({ product, relatedProducts }: {
@@ -34,6 +34,14 @@ export default function ProductDetail({ product, relatedProducts }: {
   const [displayedImage, setDisplayedImage] = useState(0);
   const colours = productColours[product._id];
   const [colour, setColour] = useState(colours?.[0] || '');
+  const isShirt = product._id === SHIRT_ID;
+  const variants = shirtStock(product.shirtAvailableVariants);
+  const [shirtColour, setShirtColour] = useState<ShirtColour>(() =>
+    SHIRT_COLOURS.find(option => variants.some(variant => variant.startsWith(option + ':'))) ?? 'Black');
+  const [shirtSize, setShirtSize] = useState<ShirtSize>();
+  const soldOut = product.isOutOfStock || (isShirt && variants.length === 0);
+  const sizeAvailable = (size: ShirtSize) => !soldOut && variants.includes(shirtVariant(shirtColour, size));
+  const variantReady = shirtSize !== undefined && sizeAvailable(shirtSize);
   const facts = getProductFacts(product._id);
   const requiresSizeSelection = facts?.requiresSizeSelection === true;
   const photoRail = useRef<HTMLDivElement>(null);
@@ -70,13 +78,19 @@ export default function ProductDetail({ product, relatedProducts }: {
   const handleAddToCart = () => {
     if (!product) return;
     
-    if (product.isOutOfStock) {
+    if (soldOut) {
       toast.error('Sorry, this product is out of stock');
       return;
     }
     
-    // เรียกใช้ addItem แบบใหม่ที่รับเฉพาะ productId และ quantity
-    addItem(product._id, quantity, { name: product.name, price: product.price, image: product.images[colours ? colours.indexOf(colour) : 0], ...(colours ? { colour } : {}) });
+    if (isShirt && !variantReady) return;
+    const selectedColour = isShirt ? shirtColour : colours ? colour : undefined;
+    addItem(product._id, quantity, {
+      name: product.name, price: product.price,
+      image: product.images[productImageIndex(product._id, selectedColour)] || product.images[0],
+      ...(selectedColour ? { colour: selectedColour } : {}),
+      ...(isShirt && shirtSize ? { size: shirtSize } : {}),
+    });
   };
   
   return (
@@ -119,7 +133,7 @@ export default function ProductDetail({ product, relatedProducts }: {
                 }}
               />
               
-              {product.isOutOfStock && (
+              {soldOut && (
                 <div className="absolute inset-0 bg-[#181818] bg-opacity-60 flex items-center justify-center">
                   <span className="bg-[#181818] px-6 py-2 text-[#E67373] uppercase text-lg font-suisse-intl-mono border border-[#E67373] rounded-full">
                     Sold Out
@@ -128,7 +142,7 @@ export default function ProductDetail({ product, relatedProducts }: {
               )}
               
               {/* Featured badge - positioned at top left */}
-              {product.isFeatured && !product.isOutOfStock && (
+              {product.isFeatured && !soldOut && (
                 <div className="absolute top-4 left-4 z-10">
                   <span className="bg-[#B49B73] px-4 py-1 text-[#0A0A0A] text-sm font-bold uppercase font-suisse-intl-mono rounded-full">
                     Featured
@@ -215,14 +229,54 @@ export default function ProductDetail({ product, relatedProducts }: {
             {/* Stock status */}
             <div className="mb-6">
               <span className={`inline-block px-3 py-1 rounded-full text-sm font-suisse-intl-mono ${
-                product.isOutOfStock 
+                soldOut
                   ? 'bg-[#E67373]/20 text-[#E67373]' 
                   : 'bg-[#7EB47E]/20 text-[#7EB47E]'
               }`}>
-                {product.isOutOfStock ? 'Out of Stock' : 'In Stock'}
+                {soldOut ? 'Sold out' : 'In stock'}
               </span>
             </div>
             
+            {isShirt && <div className="mb-6 space-y-4">
+              <fieldset>
+                <legend className="mb-2 font-suisse-intl-mono text-sm">Colour</legend>
+                <div className="flex flex-wrap gap-2">
+                  {SHIRT_COLOURS.map(option => {
+                    const available = !soldOut && variants.some(variant => variant.startsWith(option + ':'));
+                    return <button key={option} type="button" aria-pressed={shirtColour === option}
+                      onClick={() => {
+                        setShirtColour(option);
+                        setShirtSize(undefined);
+                        const index = productImageIndex(product._id, option);
+                        if (product.images[index]) setSelectedImage(index);
+                      }}
+                      className={`min-h-11 rounded-control border px-3 py-2 text-sm ${shirtColour === option ? 'border-[#B49B73] bg-[#B49B73]/10' : 'border-[#F5F1E6]/25'}`}>
+                      {option}{available ? '' : ' · Sold out'}
+                    </button>;
+                  })}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 font-suisse-intl-mono text-sm">Size</legend>
+                <div className="flex flex-wrap gap-2">
+                  {SHIRT_SIZES.map(size => <button key={size} type="button" disabled={!sizeAvailable(size)}
+                    aria-pressed={shirtSize === size} aria-label={sizeAvailable(size) ? size : `${size} sold out`}
+                    onClick={() => {
+                      setShirtSize(size);
+                      const index = productImageIndex(product._id, shirtColour);
+                      if (product.images[index]) setSelectedImage(index);
+                    }}
+                    className={`min-h-11 min-w-11 rounded-control border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-55 disabled:line-through ${shirtSize === size ? 'border-[#B49B73] bg-[#B49B73]/10' : 'border-[#F5F1E6]/25'}`}>
+                    {size}
+                  </button>)}
+                </div>
+                <p className="mt-2 text-sm text-[#F5F1E6]/65" aria-live="polite">
+                  {soldOut || !variants.some(variant => variant.startsWith(shirtColour + ':')) ? `${shirtColour} is sold out in every size.` :
+                    variantReady ? `${shirtColour} / ${shirtSize} selected.` : 'Pick an available size. Crossed-out sizes are sold out.'}
+                </p>
+              </fieldset>
+            </div>}
+
             {colours && <fieldset className="mb-6">
               <legend className="mb-3 font-suisse-intl-mono text-sm">Colour: {colour}</legend>
               <div className="flex flex-wrap gap-2">{colours.map((option, index) => <button key={option} type="button"
@@ -236,7 +290,7 @@ export default function ProductDetail({ product, relatedProducts }: {
                 <button 
                   aria-label="Decrease quantity"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={product.isOutOfStock}
+                  disabled={soldOut}
                   className="w-10 h-10 flex items-center justify-center border border-[#7c4d33]/50 text-[#e3dcd4] hover:border-[#B49B73] hover:text-[#B49B73] rounded-l-control transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   -
@@ -247,7 +301,7 @@ export default function ProductDetail({ product, relatedProducts }: {
                 <button 
                   aria-label="Increase quantity"
                   onClick={() => setQuantity(Math.min(99, quantity + 1))}
-                  disabled={product.isOutOfStock}
+                  disabled={soldOut}
                   className="w-10 h-10 flex items-center justify-center border border-[#7c4d33]/50 text-[#e3dcd4] hover:border-[#B49B73] hover:text-[#B49B73] rounded-r-control transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   +
@@ -261,10 +315,10 @@ export default function ProductDetail({ product, relatedProducts }: {
                 onClick={handleAddToCart}
                 fullWidth
                 rounded="default"
-                disabled={product.isOutOfStock}
+                disabled={soldOut || (isShirt && !variantReady)}
                 className="mb-4"
               >
-                {product.isOutOfStock ? 'Sold Out' : 'Add to Cart'}
+                {soldOut ? 'Sold out' : isShirt && !variantReady ? (variants.some(variant => variant.startsWith(shirtColour + ':')) ? 'Choose a size' : 'Choose another colour') : 'Add to Cart'}
               </Button>
               
               <Button

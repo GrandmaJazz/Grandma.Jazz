@@ -25,8 +25,8 @@ const PRODUCT_FACTS: Readonly<Record<string, ProductFacts>> = {
     beforeOrdering: 'Need the capacity or material details? Ask the shop before ordering.',
   },
   '6aaa37d4af0110889be25e6c': {
-    details: [{ label: 'Fabric', value: 'Cotton' }, { label: 'Fit', value: 'Oversized' }, { label: 'Sizes', value: 'S, M, L, XL, XXL' }],
-    beforeOrdering: 'Choose your size at checkout. Need measurements or colour details? Ask the shop before ordering.',
+    details: [{ label: 'Fabric', value: 'Cotton' }, { label: 'Fit', value: 'Oversized' }, { label: 'Sizing', value: 'See the options below' }],
+    beforeOrdering: 'Need measurements or help with fit? Ask the shop before ordering.',
     requiresSizeSelection: true,
   },
   '6aaa39bbaf0110889be25ec8': {

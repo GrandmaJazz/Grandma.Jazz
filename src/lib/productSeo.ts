@@ -9,6 +9,7 @@ export interface SeoProduct {
   images: string[];
   isOutOfStock: boolean;
   isFeatured: boolean;
+  shirtAvailableVariants?: string[];
 }
 
 // Reviewed ordinary merchandise only. Smoking accessories remain browsable,
@@ -35,7 +36,7 @@ export function productSchema(product: SeoProduct) {
     offers: {
       '@type': 'Offer', url, price: product.price,
       priceCurrency: 'USD', // Matches the storefront and checkout catalogue.
-      availability: product.isOutOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      availability: product.isOutOfStock || (product._id === '6aaa37d4af0110889be25e6c' && !product.shirtAvailableVariants?.length) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
       seller: { '@id': `${SITE_URL}/#business` },
     },
   };

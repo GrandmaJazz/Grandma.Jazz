@@ -14,7 +14,7 @@ import { Button } from './ui/Button';
 import { toast } from 'react-hot-toast';
 import { formatPrice } from '@/utils/helpers';
 import { getCartProduct } from '@/lib/cartProducts';
-import { cartItemKey, productColours } from '@/lib/productOptions';
+import { cartItemKey, productImageIndex, SHIRT_ID, hasShirtOptions } from '@/lib/productOptions';
 
 // ประเภทข้อมูลสินค้าที่ได้จาก API
 interface ProductDetails {
@@ -138,15 +138,15 @@ export function CartDrawer() {
   };
 
   // ฟังก์ชันสำหรับลบสินค้า - ป้องกันการ bubble
-  const handleRemoveItem = (e: React.MouseEvent, productId: string, colour?: string) => {
+  const handleRemoveItem = (e: React.MouseEvent, productId: string, colour?: string, size?: string) => {
     e.stopPropagation();
-    removeItem(productId, colour);
+    removeItem(productId, colour, size);
   };
 
   // ฟังก์ชันสำหรับอัปเดตจำนวน - แบบมีการอัปเดตตัวเลขแบบเฉพาะที่เพื่อลดการกระพริบ
-  const handleUpdateQuantity = (e: React.MouseEvent, productId: string, quantity: number, colour?: string) => {
+  const handleUpdateQuantity = (e: React.MouseEvent, productId: string, quantity: number, colour?: string, size?: string) => {
     e.stopPropagation();
-    updateQuantity(productId, quantity, colour);
+    updateQuantity(productId, quantity, colour, size);
   };
 
   // ฟังก์ชันสำหรับล้างตะกร้า - ป้องกันการ bubble
@@ -253,8 +253,8 @@ export function CartDrawer() {
                           <div className="flex justify-between mb-1">
                             <div className="h-4 w-32 bg-[#181818] rounded animate-pulse"></div>
                             <button
-                              aria-label={`Remove ${item.name || 'item'}${item.colour ? ` ${item.colour}` : ''}`}
-                              onClick={(e) => handleRemoveItem(e, item.productId, item.colour)}
+                              aria-label={`Remove ${item.name || 'item'}${item.colour ? ` ${item.colour}` : ''}${item.size ? ` ${item.size}` : ''}`}
+                              onClick={(e) => handleRemoveItem(e, item.productId, item.colour, item.size)}
                               className="text-[#e3dcd4] hover:text-[#E67373] transition-colors"
                             >
                               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -273,7 +273,7 @@ export function CartDrawer() {
                     <div key={cartItemKey(item)} className="flex border-b border-[#7c4d33]/30 pb-4">
                       <div className="w-20 h-20 relative flex-shrink-0">
                         <Image
-                          src={product.images[Math.max(0, productColours[item.productId]?.indexOf(item.colour || '') ?? 0)] || '/images/placeholder-product.jpg'}
+                          src={product.images[productImageIndex(item.productId, item.colour)] || '/images/placeholder-product.jpg'}
                           alt={product.name}
                           fill
                           sizes="80px"
@@ -290,10 +290,11 @@ export function CartDrawer() {
 
                       <div className="ml-4 flex-1">
                         <div className="flex justify-between mb-1">
-                          <h3 className="font-suisse-intl text-sm text-[#F5F1E6]">{product.name}{item.colour ? ` · ${item.colour}` : ''}</h3>
+                          <h3 className="font-suisse-intl text-sm text-[#F5F1E6]">{product.name}{item.colour ? ` · ${item.colour}` : ''}{item.size ? ` / ${item.size}` : ''}</h3>
+                          {item.productId === SHIRT_ID && !hasShirtOptions(item) && <p className="mt-1 text-xs text-[#F5F1E6]/75">Remove this older item and choose a size and colour on the product page.</p>}
                           <button
-                            aria-label={`Remove ${item.name || 'item'}${item.colour ? ` ${item.colour}` : ''}`}
-                              onClick={(e) => handleRemoveItem(e, item.productId, item.colour)}
+                            aria-label={`Remove ${item.name || 'item'}${item.colour ? ` ${item.colour}` : ''}${item.size ? ` ${item.size}` : ''}`}
+                              onClick={(e) => handleRemoveItem(e, item.productId, item.colour, item.size)}
                             className="text-[#e3dcd4] hover:text-[#E67373] transition-colors"
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -310,7 +311,7 @@ export function CartDrawer() {
                         <div className="flex items-center mt-2">
                           <button
                             aria-label={`Decrease ${product.name} quantity`}
-                            onClick={(e) => handleUpdateQuantity(e, item.productId, item.quantity - 1, item.colour)}
+                            onClick={(e) => handleUpdateQuantity(e, item.productId, item.quantity - 1, item.colour, item.size)}
                             className="w-8 h-8 flex items-center justify-center border border-[#7c4d33]/50 text-[#e3dcd4] hover:border-[#B49B73] hover:text-[#B49B73] rounded-l-control transition-colors"
                             disabled={product.isOutOfStock}
                           >
@@ -321,7 +322,7 @@ export function CartDrawer() {
                           </div>
                           <button
                             aria-label={`Increase ${product.name} quantity`}
-                            onClick={(e) => handleUpdateQuantity(e, item.productId, item.quantity + 1, item.colour)}
+                            onClick={(e) => handleUpdateQuantity(e, item.productId, item.quantity + 1, item.colour, item.size)}
                             className="w-8 h-8 flex items-center justify-center border border-[#7c4d33]/50 text-[#e3dcd4] hover:border-[#B49B73] hover:text-[#B49B73] rounded-r-control transition-colors"
                             disabled={product.isOutOfStock}
                           >

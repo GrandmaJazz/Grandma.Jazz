@@ -50,3 +50,13 @@ test('a paid colour variant preserves another colour and later additions of the 
   const result = remainingCheckoutCart(basket, { orderId, items: [{ productId: product, colour: 'White', quantity: 2 }] }, orderId);
   assert.equal(JSON.stringify(result), JSON.stringify([{ productId: product, colour: 'White', quantity: 1 }, { productId: product, colour: 'Black', quantity: 2 }]));
 });
+
+test('paying for one shirt size leaves the other sizes in the bag', () => {
+  const productId = '6aaa37d4af0110889be25e6c';
+  const small = { productId, colour: 'Black', size: 'S', quantity: 1 };
+  const medium = { ...small, size: 'M', quantity: 2 };
+  const result = remainingCheckoutCart([small, medium], { orderId, items: [small] }, orderId);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].size, 'M');
+  assert.equal(result[0].quantity, 2);
+});

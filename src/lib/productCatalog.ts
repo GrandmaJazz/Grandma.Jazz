@@ -1,10 +1,11 @@
 import { cache } from 'react';
 import type { SeoProduct } from './productSeo';
+import { SHIRT_ID } from './productOptions';
 
 export const getProduct = cache(async (id: string): Promise<SeoProduct | null> => {
   if (!/^[a-f0-9]{24}$/i.test(id)) return null;
   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/products/${id}`, {
-    next: { revalidate: 300 }, signal: AbortSignal.timeout(15000),
+    ...(id === SHIRT_ID ? { cache: 'no-store' } : { next: { revalidate: 300 } }), signal: AbortSignal.timeout(15000),
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Product fetch failed: ${res.status}`);

@@ -22,6 +22,7 @@ export interface ProductMutation {
   isFeatured: boolean;
   isOutOfStock: boolean;
   images: string[];
+  shirtAvailableVariants?: string[];
 }
 
 // Generic fetch function with authentication
@@ -106,7 +107,7 @@ export const ProductAPI = {
   
   // Get product by ID
   getById: async (id: string) => {
-    return fetchWithAuth(`/api/products/${id}`, { signal: AbortSignal.timeout(20000) });
+    return fetchWithAuth(`/api/products/${id}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
   },
   
   // Create a new product

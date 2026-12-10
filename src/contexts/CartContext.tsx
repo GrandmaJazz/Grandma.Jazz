@@ -4,7 +4,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { getCartProduct } from '@/lib/cartProducts';
-import { cartItemKey, productColours } from '@/lib/productOptions';
+import { cartItemKey, productColours, productImageIndex, hasShirtOptions, SHIRT_ID } from '@/lib/productOptions';
 import { safeStorage } from '@/lib/safeStorage';
 import { pilotCurrencies, type CartCurrency } from '@/lib/garmentsPilot';
 import { garmentCartPiece } from "../../shared/site/GarmentsPickup";
@@ -23,6 +23,7 @@ export interface CartItem {
   garment?: string;
   quantity: number;
   colour?: string;
+  size?: string;
 }
 
 interface CartContextType {
@@ -34,9 +35,9 @@ interface CartContextType {
   setIsCartOpen: (isOpen: boolean) => void;
   garmentCurrency: CartCurrency;
   addGarment: (currency: CartCurrency, slug: string) => void;
-  addItem: (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour'>) => void;
-  removeItem: (productId: string, colour?: string) => void;
-  updateQuantity: (productId: string, quantity: number, colour?: string) => void;
+  addItem: (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour' | 'size'>) => void;
+  removeItem: (productId: string, colour?: string, size?: string) => void;
+  updateQuantity: (productId: string, quantity: number, colour?: string, size?: string) => void;
   setItemColour: (productId: string, colour: string) => void;
   clearCart: () => void;
   loadCartDetails: () => Promise<void>; // เพิ่มฟังก์ชันสำหรับโหลดรายละเอียดสินค้า
@@ -133,11 +134,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
               return {
                 productId: item.productId,
                 colour: item.colour,
+                size: item.size,
                 quantity: item.quantity,
                 name: result.product.name,
                 price: result.product.price,
                 weight: result.product.weight,
-                image: result.product.images[Math.max(0, productColours[item.productId]?.indexOf(item.colour || '') ?? 0)] || '/images/placeholder-product.jpg'
+                image: result.product.images[productImageIndex(item.productId, item.colour)] || '/images/placeholder-product.jpg'
               };
             }
           } catch (error) {
@@ -180,11 +182,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Add item to cart - เปลี่ยนเป็นรับแค่ productId และ quantity
-  const addItem = (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour'>) => {
+  const addItem = (productId: string, quantity: number, details?: Pick<CartItemWithDetails, 'name' | 'price' | 'image' | 'colour' | 'size'>) => {
     if (!/^[a-f\d]{24}$/i.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1) return;
+    if (productId === SHIRT_ID && !hasShirtOptions(details ?? {})) return;
     setItems(prevItems => {
       // Check if item already exists in cart
-      const existingItemIndex = prevItems.findIndex(i => cartItemKey(i) === cartItemKey({ productId, colour: details?.colour }));
+      const existingItemIndex = prevItems.findIndex(i => cartItemKey(i) === cartItemKey({ productId, colour: details?.colour, size: details?.size }));
       
       if (existingItemIndex >= 0) {
         // Update quantity of existing item
@@ -206,22 +209,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   // Remove item from cart
-  const removeItem = (productId: string, colour?: string) => {
+  const removeItem = (productId: string, colour?: string, size?: string) => {
     setItems(prevItems => {
-      return prevItems.filter(item => cartItemKey(item) !== cartItemKey({ productId, colour }));
+      return prevItems.filter(item => cartItemKey(item) !== cartItemKey({ productId, colour, size }));
     });
   };
 
   // Update item quantity
-  const updateQuantity = (productId: string, quantity: number, colour?: string) => {
+  const updateQuantity = (productId: string, quantity: number, colour?: string, size?: string) => {
     if (quantity <= 0) {
-      removeItem(productId, colour);
+      removeItem(productId, colour, size);
       return;
     }
     
     setItems(prevItems =>
       prevItems.map(item =>
-        cartItemKey(item) === cartItemKey({ productId, colour })
+        cartItemKey(item) === cartItemKey({ productId, colour, size })
           ? { ...item, quantity: item.garment ? 1 : quantity }
           : item
       )

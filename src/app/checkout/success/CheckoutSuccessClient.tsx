@@ -85,7 +85,7 @@ export default function CheckoutContent({ sessionId: providedSessionId }: { sess
         if (remaining !== current.items) {
           for (const item of current.items) {
             const quantity = remaining.find(line => cartItemKey(line) === cartItemKey(item))?.quantity || 0;
-            if (quantity !== item.quantity) current.updateQuantity(item.productId, quantity, item.colour);
+            if (quantity !== item.quantity) current.updateQuantity(item.productId, quantity, item.colour, item.size);
           }
           sessionStorage.removeItem('pendingCheckout');
         }

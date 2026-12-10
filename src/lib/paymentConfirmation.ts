@@ -8,8 +8,8 @@ export function confirmedOrderId(result: unknown): string | null {
   return response.order._id;
 }
 
-interface BasketLine { productId: string; quantity: number; colour?: string }
-const lineKey = (item: BasketLine) => `${item.productId}:${item.colour || ''}`;
+interface BasketLine { productId: string; quantity: number; colour?: string; size?: string }
+const lineKey = (item: BasketLine) => `${item.productId}:${item.colour || ''}:${item.size || ''}`;
 
 // A customer can add more items in another tab during payment. Remove only the
 // quantities in this checkout, and only when its verified order ID matches.
