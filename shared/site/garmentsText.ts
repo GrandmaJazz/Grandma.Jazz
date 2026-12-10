@@ -8,6 +8,7 @@ const copy = {
   "pageTurns": ["Turn pages", "พลิกหน้า", "Листать страницы", "翻页", "Pasar páginas"],
   "previousPage": ["Previous page", "หน้าก่อนหน้า", "Предыдущая страница", "上一页", "Página anterior"],
   "nextPage": ["Next page", "หน้าถัดไป", "Следующая страница", "下一页", "Página siguiente"],
+  "mouseTurnHint": ["Click to turn the page.", "คลิกเพื่อพลิกหน้า", "Нажмите, чтобы перевернуть страницу.", "点击翻页。", "Haz clic para pasar la página."],
   "dragOrClick": [
     "Click an arrow or drag a page.",
     "คลิกลูกศรหรือลากหน้าเพื่อพลิก",

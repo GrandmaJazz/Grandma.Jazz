@@ -480,6 +480,13 @@ body:has(.garments-newsstand) { overflow: hidden; }
     white-space: nowrap; padding: 3px 9px; border-radius: 5px; background: #111; color: #bbad94;
     font: 400 12px/1.4 "Garments Sans", sans-serif; opacity: 0; transition: opacity 120ms ease;
   }
-  .garments-desktop-turns:has(button:hover, button:focus-visible) .garments-desktop-turn-hint { opacity: 1; }
+  .garments-desktop-turns:has(button:hover, button:focus-visible) .garments-desktop-turn-hint:not(.garments-mouse-turn-hint) { opacity: 1; }
+  .garments-newsstand:not(:has(.garments-reader-top details[open])) .garments-canvas-host[data-mouse-turn] { cursor: pointer; }
+  .garments-newsstand:has(.garments-canvas-host[data-mouse-turn]) .garments-desktop-turn-hint:not(.garments-mouse-turn-hint) { opacity: 0; }
+  .garments-newsstand:has(.garments-canvas-host[data-mouse-turn]) .garments-mouse-turn-hint { opacity: 1; }
+  .garments-newsstand:has(.garments-canvas-host[data-mouse-turn="backward"]) .garments-desktop-turn-prev,
+  .garments-newsstand:has(.garments-canvas-host[data-mouse-turn="forward"]) .garments-desktop-turn-next {
+    background: #181614; border-color: #625746;
+  }
 }
 @media (prefers-reduced-motion: reduce) { .garments-desktop-turn-hint { transition: none; } }

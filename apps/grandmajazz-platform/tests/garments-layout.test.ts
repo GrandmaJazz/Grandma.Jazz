@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone, heldPinchLayout, READER_PINCH_LIMIT, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset } from "../client/src/garments/readerLayout";
+import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone, heldPinchLayout, READER_PINCH_LIMIT, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset, mousePageTurnTarget } from "../client/src/garments/readerLayout";
 import { shelfAutoStep, shelfDriftDirection, shelfSpacing, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLimit, shelfCoast, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfEdgeOpacity } from "../client/src/garments/navigation";
 import { cabinetLayout } from "../client/src/garments/cabinet";
 import * as THREE from "three";
@@ -383,4 +383,20 @@ it("reserves desktop arrow hit targets without changing the single/spread decisi
     }
   }
   expect(fitReader(390, 844, .75, 1).inlineInset).toBe(8);
+});
+
+
+it("turns by mouse on black margins and outer trim without taking over the artwork", () => {
+  const spread = { left: -1, right: 1, bottom: -.7, top: .7 };
+  const cover = { ...spread, left: 0 };
+  for (const frame of [cover, spread]) {
+    expect(mousePageTurnTarget(frame.left - .4, 0, frame, .04)).toEqual({ direction: "backward", area: "margin" });
+    expect(mousePageTurnTarget(frame.right + .4, 0, frame, .04)).toEqual({ direction: "forward", area: "margin" });
+    expect(mousePageTurnTarget(frame.left + .01, 0, frame, .04)).toEqual({ direction: "backward", area: "trim" });
+    expect(mousePageTurnTarget(frame.right - .01, 0, frame, .04)).toEqual({ direction: "forward", area: "trim" });
+    expect(mousePageTurnTarget(frame.left + .2, frame.top + .05, frame, .04)).toEqual({ direction: "backward", area: "margin" });
+    expect(mousePageTurnTarget(frame.right - .2, frame.bottom - .05, frame, .04)).toEqual({ direction: "forward", area: "margin" });
+    expect(mousePageTurnTarget((frame.left + frame.right) / 2, 0, frame, .04)).toBeNull();
+  }
+  expect(mousePageTurnTarget(0, 0, spread, .04)).toBeNull(); // no click-to-turn strip at the binding
 });

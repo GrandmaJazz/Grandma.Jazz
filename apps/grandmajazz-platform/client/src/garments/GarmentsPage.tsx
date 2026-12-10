@@ -238,6 +238,7 @@ function DesktopPageTurns({ disabled, onTurn }: { disabled: boolean; onTurn: (ac
       <ChevronRight aria-hidden="true" />
     </button>
     <span id={hintId} className="garments-desktop-turn-hint">{garmentsText(language, "dragOrClick")}</span>
+    <span aria-hidden="true" className="garments-desktop-turn-hint garments-mouse-turn-hint">{garmentsText(language, "mouseTurnHint")}</span>
   </nav>;
 }
 const domesticPilotSlug = "edition-141715bd";

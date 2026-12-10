@@ -7,6 +7,22 @@ export const DESKTOP_PAGE_TURN_GUTTER = 62;
 export const desktopPageTurnInset = (width: number, artworkWidth: number) =>
   Math.max(8, Math.min(92, (width - artworkWidth) / 4 - 22));
 
+type ReaderArtworkBounds = { left: number; right: number; bottom: number; top: number };
+export function mousePageTurnTarget(x: number, y: number, frame: ReaderArtworkBounds, trim: number): {
+  direction: CurlDirection; area: "margin" | "trim";
+} | null {
+  const { left, right, bottom, top } = frame;
+  if (x < left) return { direction: "backward", area: "margin" };
+  if (x > right) return { direction: "forward", area: "margin" };
+  if (y < bottom || y > top) {
+    return { direction: x < (left + right) / 2 ? "backward" : "forward", area: "margin" };
+  }
+  const edge = Math.min(Math.max(0, trim), (right - left) / 4);
+  if (x <= left + edge) return { direction: "backward", area: "trim" };
+  if (x >= right - edge) return { direction: "forward", area: "trim" };
+  return null;
+}
+
 export function fitReader(width: number, height: number, pageWidth: number, pageHeight: number, turnGutter = 0) {
   const w = Math.max(1, width), h = Math.max(1, height);
   const inset = w < 700 ? 8 : 16;

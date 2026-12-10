@@ -7,7 +7,7 @@ import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
 import { clamp01, curlPoint, cornerPeel, CORNER_PEEL_PEAK, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
-import { DESKTOP_PAGE_TURNS_QUERY, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset, fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, heldPinchLayout, READER_PINCH_RETURN_MS } from "./readerLayout";
+import { DESKTOP_PAGE_TURNS_QUERY, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset, mousePageTurnTarget, fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, heldPinchLayout, READER_PINCH_RETURN_MS } from "./readerLayout";
 import { shelfSpacing, archiveIndex, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfDriftDirection, type ArchiveTurn } from "./navigation";
 
 export type ReaderStatus = { mode: ReaderMode; slug: string | null; page: number; count: number; zoom: number; error: string | null; coversPending?: number; globalPage?: number; globalCount?: number; issueNumber?: string; issueIndex?: number; pageType?: MasterPage["pageType"] };
@@ -108,7 +108,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   const dragFrameTimes: number[] = [];
   const animationFrameTimes: number[] = [];
   const pendingCurl = latestFrameValue<number>();
-  let tap: { id: number; x: number; y: number; zone: ReturnType<typeof tapZone>; moved: boolean } | null = null;
+  let tap: { id: number; x: number; y: number; zone: ReturnType<typeof tapZone>; moved: boolean; mouseTurn?: CurlDirection } | null = null;
   let tapTimer: ReturnType<typeof setTimeout> | null = null;
   let lastTap: { x: number; y: number; time: number } | null = null;
   let qualityPending = false;
@@ -204,6 +204,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   function state(next: ReaderMode) {
     if (!canTransition(mode, next)) throw new Error(`Invalid reader transition: ${mode} -> ${next}`);
     mode = next;
+    if (next !== "reading") updateMouseTurnHint();
     const shelf = !active || !["selecting", "opening", "reading", "dragging", "settling", "closing", "returning"].includes(mode);
     rack.visible = shelf;
     renderer.setClearColor("#000000", shelf ? 1 : 0);
@@ -1080,6 +1081,22 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -(active?.group.position.z ?? 0)), point);
     return active ? active.group.worldToLocal(point) : point;
   }
+  function mouseTurnTarget(event: PointerEvent, point?: THREE.Vector3) {
+    if (!desktopPageTurns?.matches || event.pointerType !== "mouse" || mode !== "reading" || !active ||
+        busyPage || zoom !== 1 || archive.pages.length < 2 ||
+        publicReader?.querySelector(".garments-reader-top details[open]")) return null;
+    const local = point ?? worldPoint(event);
+    const width = active.width, height = active.height;
+    const left = (active.leftGroup.visible ? active.left : active.right).position.x - width / 2;
+    const right = (active.rightGroup.visible ? active.right : active.left).position.x + width / 2;
+    return mousePageTurnTarget(local.x, local.y, { left, right, bottom: -height / 2, top: height / 2 }, 18 * readerWorldPerPixel());
+  }
+  function updateMouseTurnHint(direction?: CurlDirection) {
+    if (host.dataset.mouseTurn === direction) return;
+    if (direction) host.dataset.mouseTurn = direction;
+    else delete host.dataset.mouseTurn;
+  }
+
   function captureReaderPointer(event: PointerEvent) {
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, touch: event.pointerType === "touch" });
@@ -1174,11 +1191,16 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       captureReaderPointer(event); return;
     }
     if (busyPage || pointers.size || (mode !== "reading" && mode !== "dragging")) return;
-    clearHint();
+    clearHint(); updateMouseTurnHint();
     captureReaderPointer(event);
     const rect = canvas.getBoundingClientRect();
-    tap = { id: event.pointerId, x: event.clientX, y: event.clientY, zone: tapZone((event.clientX - rect.left) / rect.width), moved: false };
     const point = worldPoint(event);
+    const mouseTarget = mouseTurnTarget(event, point);
+    tap = { id: event.pointerId, x: event.clientX, y: event.clientY, zone: tapZone((event.clientX - rect.left) / rect.width), moved: false,
+      mouseTurn: mouseTarget?.direction };
+    // A press in the black frame is a click target, not a grab on thin air.
+    // A press on the paper edge can still start the original drag gesture.
+    if (mouseTarget?.area === "margin") return;
     // The grab may begin anywhere over the printed spread, including its trim edge.
     // Horizontal pulls choose direction by movement; a vertical corner lift uses its edge.
     const pixels = canvas.clientHeight / (2 * (cameraDistance - 1.6) * Math.tan(THREE.MathUtils.degToRad(18)));
@@ -1242,6 +1264,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       hover((hit?.object.userData.book as Book | undefined)?.shelfIssue.slug ?? null);
       return;
     }
+    if (event.pointerType === "mouse") updateMouseTurnHint(!event.buttons && !tap && !drag ? mouseTurnTarget(event)?.direction : undefined);
     if (tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 6) tap.moved = true;
     const tracked = pointers.get(event.pointerId);
     if (tracked) { tracked.x = event.clientX; tracked.y = event.clientY; }
@@ -1316,7 +1339,11 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     if (currentTurn) deform(p);
   }
 
-  function handleTap(event: PointerEvent, zone: ReturnType<typeof tapZone>) {
+  function handleTap(event: PointerEvent, zone: ReturnType<typeof tapZone>, mouseTurn?: CurlDirection) {
+    if (mouseTurn) {
+      if (mouseTurnTarget(event)?.direction === mouseTurn) void turn(mouseTurn);
+      return;
+    }
     if (narrow && zone !== "centre" && zoom === 1) { void turn(zone === "next" ? "forward" : "backward"); return; }
     const now = performance.now();
     if (lastTap && now - lastTap.time < 280 && Math.hypot(lastTap.x - event.clientX, lastTap.y - event.clientY) < 30) {
@@ -1374,10 +1401,10 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
         return;
       }
       releaseDistance = gestureDrag.distance; ++gestureTask; drag = null;
-      if (wasTap && !cancel) handleTap(event, gestureTap.zone);
+      if (wasTap && !cancel) handleTap(event, gestureTap.zone, gestureTap.mouseTurn);
       else if (gestureDrag.direction) settle(!cancel && gestureDrag.committed && shouldCompleteGesture((gestureDrag.direction === "forward" ? -1 : 1) * (event.clientX - gestureDrag.x), velocity, gestureDrag.distance / 2), velocity);
     } else if (gestureTap && !cancel) {
-      if (!gestureTap.moved) handleTap(event, gestureTap.zone);
+      if (!gestureTap.moved) handleTap(event, gestureTap.zone, gestureTap.mouseTurn);
     }
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   }
@@ -1393,7 +1420,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       book.group.position.lerpVectors(starts[i], target, t);
     }), () => {});
   }
-  const onLeave = () => hover(null);
+  const onLeave = () => { hover(null); updateMouseTurnHint(); };
   function onWheel(event: WheelEvent) {
     if (mode !== "browsing" || shelfPress) return;
     const row = shelfRow(worldPoint(event));
@@ -1408,7 +1435,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     for (const id of ids) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
   function cancelGesture() {
-    clearHint(); stopRailMotion(); queuedTurns = 0; queuedDirection = null; quickTap = null;
+    clearHint(); updateMouseTurnHint(); stopRailMotion(); queuedTurns = 0; queuedDirection = null; quickTap = null;
     ++gestureTask;
     const hadDrag = drag; drag = null;
     if (shelfPress) {
@@ -1451,6 +1478,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     }
   }
   function resize() {
+    updateMouseTurnHint();
     if (hintVisible) clearHint();
     if (drag || pinch || pinchReturn || pinchReleaseLock) cancelGesture();
     if (animation && !["selecting", "opening", "returning"].includes(mode)) resizePending = true;

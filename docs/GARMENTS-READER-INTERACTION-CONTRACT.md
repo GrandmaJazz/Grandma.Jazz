@@ -24,6 +24,7 @@ The existing corner-peel page-turn prompt is an approved part of the reader. Pre
 ## Desktop navigation
 
 - Fine-pointer readers at 900px and wider have quiet gold previous and next buttons in separate black gutters. They run the reader’s existing page commands in both directions. Only hover or keyboard focus reveals “Click an arrow or drag a page.”
+- A mouse can also click either black margin or the corresponding outer trim to turn a page. A brief hover hint and the matching gold arrow show the direction. The centre and binding are not mouse page-turn targets, and a mouse press in the margin cannot start an artwork drag.
 - Keep the artwork clear of the controls and keep the page layout mode unchanged. The arrows do not take over touch, on-artwork drags, zoom, the opening corner cue or the accessible reading fallback. They hide while a reader notice is open.
 
 ## Regression caught on29 November2026
