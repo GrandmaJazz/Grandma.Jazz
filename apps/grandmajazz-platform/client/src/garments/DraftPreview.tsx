@@ -1,15 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { ReaderPaperFace } from "./ReaderPaperFace";
+import { withBrandPaper } from "./brandPaper";
 import { useReaderChrome } from "./useReaderChrome";
 import { getLogicalPages, type GarmentsIssue } from "./issues";
 import type { SceneHandle } from "./GarmentsScene";
 import type { ReaderStatus } from "./runtime";
 
 const Scene = lazy(() => import("./GarmentsScene"));
-export default function DraftPreview({ issue, onClose }: { issue: GarmentsIssue; onClose: () => void }) {
+export default function DraftPreview({ issue: draft, onClose }: { issue: GarmentsIssue; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const scene = useRef<SceneHandle>(null);
+  const issue = useMemo(() => withBrandPaper(draft), [draft]);
   const issues = useMemo(() => [issue], [issue]);
   const [fallback, setFallback] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [status, setStatus] = useState<ReaderStatus>({ mode: "loading", slug: null, page: 0, count: getLogicalPages(issue).length, zoom: 1, error: null });

@@ -14,6 +14,12 @@ The existing corner-peel page-turn prompt is an approved part of the reader. Pre
 - Only the current page can request finer artwork during the hold; keep the existing 2048px touch texture ceiling and the established page/drawing-buffer budgets. The optional 3D reader does not change browser zoom on other pages or the accessible HTML fallback.
 - On an iPhone, verify that an off-center pinch shows the small print, both fingers can reposition it while held, the view returns when the first finger lifts, and the surviving finger cannot turn the page. Then try a fresh swipe in each direction.
 
+## Editorial continuity for every edition
+
+- Review the reverse after opening, both faces of the desktop spread, and the closing in single-page and accessible reading. Keep every supplied photograph, its order and its printed numbering unchanged.
+- Use the approved matte beige stock and brown embossed GARMENTS wordmark. The closing uses the matching sign-off and G monogram. Use lines from that edition’s own artwork or approved copy. A future edition without custom art gets the branded house treatment, never bare beige paper or recycled copy from another edition.
+- Preserve explicitly authored art or black stock and the physical page count. Draft preview uses the same paper that the published reader will show. Confirm the piece’s price with AC or Joy before publication; paper styling does not change price, stock or checkout.
+
 ## Desktop navigation
 
 - Fine-pointer readers at 900px and wider have quiet gold previous and next buttons in separate black gutters. They run the reader’s existing page commands in both directions. Only hover or keyboard focus reveals “Click an arrow or drag a page.”

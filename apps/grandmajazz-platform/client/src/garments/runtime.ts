@@ -542,11 +542,15 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     if (mode !== "browsing") return;
     stopRailMotion(); glideRow(row, step / 220);
   }
+  function paperAt(index: number) {
+    const chapter = chapterAt(index);
+    return paperForIssue(chapter?.issueNumber || "", chapter?.issueSlug);
+  }
   function reverseAt(index: number) {
-    return paperTextures.get(paperForIssue(chapterAt(index)?.issueNumber || "001").key);
+    return paperTextures.get(paperAt(index).key);
   }
   function loadReverse(index = logical): Promise<THREE.Texture> {
-    const paper = paperForIssue(chapterAt(index)?.issueNumber || "001");
+    const paper = paperAt(index);
     const cached = paperTextures.get(paper.key);
     if (cached) return Promise.resolve(cached);
     const pending = paperLoads.get(paper.key); if (pending) return pending;

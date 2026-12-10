@@ -7,33 +7,64 @@ import { readFileSync } from "node:fs";
 import { paperForIssue, withBrandPaper } from "../client/src/garments/brandPaper";
 
 describe("published brand paper", () => {
-  it("finishes the real 013 with its own brown embossed closing without changing its artwork", () => {
-    const issue = { ...fixtureIssue, slug: "edition-141715bd", issueNumber: "013", isDevelopmentFixture: false, backCover: {
-      id: "published-back", title: "Blank page", alt: "Intentionally blank page", blank: true as const, blankColor: "paper" as const,
-    } };
+  const published = (issueNumber: string, slug: string) => ({
+    ...fixtureIssue, issueNumber, slug, isDevelopmentFixture: false, pages: fixtureIssue.pages.slice(0, 2),
+    backCover: { id: "published-back", title: "Blank page", alt: "Intentionally blank page", blank: true as const, blankColor: "paper" as const },
+  });
+
+  it("uses 013’s recovered own reverse and retains the approved closing", () => {
+    const issue = published("013", "edition-141715bd");
     const finished = withBrandPaper(issue);
     expect(finished.cover).toBe(issue.cover);
     expect(finished.pages).toBe(issue.pages);
     expect(finished.backCover).toMatchObject({ id: "published-back", title: "Closing page", blank: false,
       text: "The clothes can look serious. You don’t have to." });
     expect(finished.backCover.image).toContain("closing-013-v4.webp");
-    expect(paperForIssue("013").reverseImage).toBe("/garments/paper/natural-paper-v2.webp");
+    expect(paperForIssue("013", issue.slug)).toMatchObject({ reverse: "Just wear what feels like you.",
+      reverseImage: expect.stringContaining("reverse-013-v4.webp") });
     const authored = { ...issue, backCover: { id: "authored", title: "Original", alt: "Original artwork", image: "/original.webp" } };
     expect(withBrandPaper(authored)).toBe(authored);
   });
 
-  it("uses neutral paper and preserves the published closing for editions without custom paper", () => {
-    const issue = { ...fixtureIssue, issueNumber: "013", isDevelopmentFixture: false, backCover: {
-      id: "published-back", title: "Blank page", alt: "Intentionally blank page", blank: true as const, blankColor: "paper" as const,
-    } };
-    const neutral = paperForIssue(issue.issueNumber);
-    expect(neutral.key).toBe("neutral");
-    expect(neutral.reverseImage).toBe("/garments/paper/natural-paper-v2.webp");
-    expect(neutral.reverseImage).not.toBe(paperForIssue("012").reverseImage);
-    expect(readFileSync(new URL(`../client/public${neutral.reverseImage}`, import.meta.url)).length).toBeGreaterThan(1024);
-    expect(withBrandPaper(issue)).toBe(issue);
+  it("pairs 014’s exact artwork with its own matching reverse and closing lines", () => {
+    const issue = published("014", "edition-ae054999");
+    const finished = withBrandPaper(issue);
+    expect(finished.cover).toBe(issue.cover);
+    expect(finished.pages).toBe(issue.pages);
+    expect(getLogicalPages(finished).slice(0, 3)).toEqual(getLogicalPages(issue).slice(0, 3));
+    expect(getLogicalPages(finished)).toHaveLength(4);
+    expect(paperForIssue("014", issue.slug)).toMatchObject({ key: "014", reverse: "A shirt you like is reason enough to wear it.",
+      reverseImage: expect.stringContaining("reverse-014-v4.webp") });
+    expect(finished.backCover).toMatchObject({ blank: false, text: "An ordinary day is still a day of your life.",
+      image: expect.stringContaining("closing-014-v4.webp") });
+  });
+
+  it("defaults a new edition to GARMENTS stock without borrowing other editorial copy or replacing authored art", () => {
+    const issue = published("015", "edition-next");
+    const stock = paperForIssue(issue.issueNumber, issue.slug);
+    expect(stock).toMatchObject({ key: "standard", reverseImage: expect.stringContaining("reverse-default-v4.webp"),
+      closingImage: expect.stringContaining("closing-default-v4.webp"), closing: "With love, Grandma Jazz" });
+    expect(paperForIssue("014", issue.slug)).toBe(stock);
+    expect(stock.reverseImage).not.toBe(paperForIssue("012").reverseImage);
+    const finished = withBrandPaper(issue);
+    expect(finished.backCover.image).toBe(stock.closingImage);
+    expect(withBrandPaper(finished)).toBe(finished);
     const authored = { ...issue, backCover: { id: "authored-back", title: "Back cover", alt: "Original back cover", image: "/original.webp" } };
-    expect(withBrandPaper(authored).backCover).toBe(authored.backCover);
+    expect(withBrandPaper(authored)).toBe(authored);
+  });
+
+  it("styles beige blank and padding faces without adding a page number or changing black stock", () => {
+    const base = published("015", "edition-next");
+    const insert = { ...base.backCover, id: "insert" };
+    const issue = { ...base, pages: [...base.pages, insert] };
+    const styled = withBrandPaper(issue);
+    const expected = paperForIssue("015", issue.slug).reverseImage;
+    expect(styled.pages.at(-2)).toMatchObject({ id: "insert", image: expected, blank: false });
+    expect(styled.pages.at(-1)).toMatchObject({ id: "blank", image: expected, blank: false });
+    expect(getLogicalPages(styled)).toHaveLength(getLogicalPages(issue).length);
+    const black = { ...issue, blankColor: "black" as const, pages: [...base.pages, { ...insert, blankColor: "black" as const }],
+      backCover: { ...base.backCover, blankColor: "black" as const } };
+    expect(withBrandPaper(black)).toBe(black);
   });
 
   it("preserves each edition's original artwork and gives only its closing paper the G mark", () => {

@@ -10,7 +10,10 @@ const images = new Map<string, Buffer>([
   ['garments-mark.png', await readFile(path.join(root, 'garments-mark.png'))],
   ['garments-wordmark.png', await readFile(path.join(root, 'garments-wordmark.png'))],
 ]);
-for (const filename of (await readdir(root)).filter(name => /^(reverse|closing)-\d{3}-v2\.svg$/.test(name)).sort()) {
+const selected = new Set(process.argv.slice(2));
+const templates = (await readdir(root)).filter(name => /^(reverse|closing)-(\d{3}|default)-v2\.svg$/.test(name));
+for (const name of selected) if (!templates.includes(name)) throw new Error(`Unknown paper template: ${name}`);
+for (const filename of templates.filter(name => !selected.size || selected.has(name)).sort()) {
   let svg = (await readFile(path.join(root, filename), 'utf8')).replace('opacity=".78" preserveAspectRatio', 'opacity=".90" preserveAspectRatio');
   // Keep each template’s original brown ink; emboss only the existing marks.
   svg = svg.replace('stdDeviation=".8"', 'stdDeviation="1.1"').replace('dx="1.3" dy="1.7"', 'dx="2.1" dy="3.1"').replace('flood-opacity=".24"', 'flood-opacity=".38"');
