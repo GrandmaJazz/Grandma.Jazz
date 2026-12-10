@@ -1,3 +1,4 @@
+import { familyEmailBookingRouter } from "./events/routes/familyEmailBooking";
 import { familyWelcomeInvitationRouter } from "./familyWelcomeInvitation";
 import { familySignupRouter } from "./familySignup";
 import { familyMemberAccessRouter } from "./familyMemberAccess";
@@ -475,6 +476,7 @@ export async function registerRoutes(): Promise<Router> {
     res.send(pdf);
   });
 
+  app.use("/api/members/access/events", familyEmailBookingRouter());
   app.use("/api/members/access", familyMemberAccessRouter({
     repository: familyMemberAccessStore,
     enabled: () => process.env.FAMILY_MEMBER_ACCESS_MODE === "smtp",

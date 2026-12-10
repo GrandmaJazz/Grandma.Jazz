@@ -11,6 +11,8 @@ import { BrickButton, BrickTile, CheckboxRow, EventsLayout, Field, MicroLabel, S
 import type { PublicEventDetail } from "./EventDetail";
 
 type Choice = "member" | "join";
+type Booked = {status:"booked"; familyName:string; brick?:{title:string; name:string}; ticketToken:string; duplicate?:boolean};
+type Result = Booked | {status:"check-inbox"} | {ok:true};
 
 export function FamilyReservation({ event }: { event: PublicEventDetail }) {
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -18,6 +20,9 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
   const [title, setTitle] = useState("");
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
+  const emailOnly = event.familyEmailBooking === true;
+  const [ticketLink, setTicketLink] = useState<string | null>(null);
+  const bookingApi = apiUrl(`/api/members/access/events/${event.slug}`);
   const [age, setAge] = useState(false);
   const [terms, setTerms] = useState(false);
   const [news, setNews] = useState(false);
@@ -28,7 +33,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
   const first = useRef<HTMLInputElement>(null);
   const firstTitle = useRef<HTMLSelectElement>(null);
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
-  const joined = useRef<string | null>(null);
+  const joined = useRef<{ key:string; proof?:string } | null>(null);
   const open = event.registration.state === "open" || event.registration.state === "limited";
 
   useEffect(() => {
@@ -36,17 +41,43 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
     if (choice === "join") firstTitle.current?.focus();
   }, [choice]);
 
+  const claim = useMutation({
+    mutationFn: async (): Promise<Booked> => {
+      const response = await fetch(`${bookingApi}/claim`, {
+        method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({token:ticketLink}),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status !== "booked") throw new Error(data?.error || "We couldn’t open this ticket. Try again.");
+      return data;
+    },
+    onSuccess: result => { if (!result.duplicate) notifyQuizBookingConfirmed(event.slug, event.status); },
+  });
+
   const reserve = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<Result> => {
       const address = email.trim().toLowerCase();
+      if (choice === "member" && emailOnly) {
+        const response = await fetch(`${bookingApi}/start`, {
+          method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({email:address,ageConfirmed:age,termsAccepted:terms,idempotencyKey,website:honeypot}),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !["booked","check-inbox"].includes(data?.status))
+          throw new Error(data?.error || "We couldn’t continue with your booking. Try again.");
+        return data;
+      }
       const name = choice === "join" ? `${title} ${familyNicknameSchema.parse(nickname)}` : memberName.trim();
-      if (choice === "join" && joined.current !== `${address}\n${name}`) {
+      const joinKey = `${address}\n${name}`;
+      if (choice === "join" && joined.current?.key !== joinKey) {
         const response = await fetch(apiUrl("/api/members"), {
           method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
-          body: JSON.stringify({title, name:familyNicknameSchema.parse(nickname), email:address,
+          body: JSON.stringify({title, name:familyNicknameSchema.parse(nickname), email:address, eventBookingSlug:emailOnly ? event.slug : undefined,
             ...(!emailInvitation?{marketingConsent:news,marketingConsentVersion:FAMILY_MARKETING_VERSION}:{})}),
         });
-        const existingMemberMessage = "Already have a brick? Choose “I’m already Family” and enter the Family name on it.";
+        const existingMemberMessage = emailOnly
+          ? "Already have a brick? Choose “I’m already Family” and use the email you joined with."
+          : "Already have a brick? Choose “I’m already Family” and enter the Family name on it.";
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
           if (error.code === "family_name_taken") throw new Error("That Family name is already on the Wall. Try another title or nickname.");
@@ -54,20 +85,38 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
           throw new Error("We couldn’t save your Family name just now. Please try again.");
         }
         if (response.status === 200) throw new Error(existingMemberMessage);
-        joined.current = `${address}\n${name}`;
+        const saved = await response.json().catch(() => null);
+        joined.current = {key:joinKey, proof:saved?.eventBookingProof};
       }
       return api<{ok:true}>(`/events/${event.slug}/family-reserve`,{
-        method:"POST",json:{familyName:name,email:address,ageConfirmed:age,termsAccepted:terms,idempotencyKey,website:honeypot},
+        method:"POST",json:{familyName:name,email:address,ageConfirmed:age,termsAccepted:terms,idempotencyKey,website:honeypot,eventBookingProof:joined.current?.proof},
       });
     },
     onSuccess: result => {
-      if (result.ok === true) notifyQuizBookingConfirmed(event.slug, event.status);
+      if ("ok" in result || (result.status === "booked" && !result.duplicate)) notifyQuizBookingConfirmed(event.slug, event.status);
     },
   });
 
+  const resetReservation = reserve.reset;
+  const resetClaim = claim.reset;
+  useEffect(() => {
+    if (!emailOnly) return;
+    function readTicketLink() {
+      const token = new URLSearchParams(window.location.hash.slice(1)).get("event-ticket");
+      if (!token) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      resetReservation();
+      resetClaim();
+      setTicketLink(token);
+    }
+    readTicketLink();
+    window.addEventListener("hashchange", readTicketLink);
+    return () => window.removeEventListener("hashchange", readTicketLink);
+  }, [emailOnly, resetReservation, resetClaim]);
+
   function validate() {
     const next:Record<string,string> = {};
-    if (choice === "member" && !memberName.trim()) next.memberName = "Enter the Family name on your brick, including its title.";
+    if (choice === "member" && !emailOnly && !memberName.trim()) next.memberName = "Enter the Family name on your brick, including its title.";
     if (choice === "join") {
       if (!TITLES.includes(title)) next.title = "Choose a Family title.";
       const parsed = familyNicknameSchema.safeParse(nickname);
@@ -80,10 +129,40 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
     return !honeypot && Object.keys(next).length===0;
   }
 
+  const booking = claim.data || (reserve.data && "status" in reserve.data && reserve.data.status === "booked" ? reserve.data : null);
+  const checkInbox = reserve.data && "status" in reserve.data && reserve.data.status === "check-inbox";
   return <EventsLayout>
     <MicroLabel>{fmtDateTime(event.startsAt,event.timezone)}</MicroLabel>
     <h1 className="gj-display mt-2 mb-5 text-4xl md:text-5xl">{event.title}</h1>
-    {reserve.isSuccess ? (
+    {booking ? (
+      <BrickTile>
+        <div role="status">
+          <h2 className="gj-display mb-2 text-3xl">Welcome back, <span className="text-[#B49B73]">{booking.familyName}</span>.</h2>
+          <p className="mb-5 text-sm leading-relaxed">You’re on the list. Your ticket is under the name on your Family brick.</p>
+          {booking.brick && <img className="mb-5 block w-full max-w-[290px] rounded-lg" width={500} height={163}
+            src={apiUrl("/api/brick.png?" + new URLSearchParams({...booking.brick,artwork:"badge-v1"}))} alt="" />}
+          <a href={`/events/t/${encodeURIComponent(booking.ticketToken)}/`} target="_top"
+            className="inline-block rounded-[10px] border border-[#B49B73] px-4 py-2.5 text-[#EBDCCD] hover:text-white">View my ticket</a>
+        </div>
+      </BrickTile>
+    ) : ticketLink ? (
+      <BrickTile>
+        <h2 className="gj-display mb-2 text-3xl">Your Family ticket</h2>
+        <p className="mb-4 text-sm leading-relaxed">Confirm to reserve one seat under your Family brick. If you’ve already booked through this link, it opens your ticket again.</p>
+        {claim.error instanceof Error && <StateBanner kind="error">{claim.error.message}</StateBanner>}
+        <div className="flex flex-wrap gap-3">
+          <BrickButton disabled={claim.isPending} onClick={()=>claim.mutate()}>{claim.isPending ? "Opening…" : "Open my ticket"}</BrickButton>
+          <BrickButton variant="quiet" disabled={claim.isPending} onClick={()=>{claim.reset();setChoice("member");setTicketLink(null);}}>Use my signup email</BrickButton>
+        </div>
+      </BrickTile>
+    ) : checkInbox ? (
+      <BrickTile>
+        <h2 className="gj-display mb-2 text-3xl">Check your inbox</h2>
+        <p role="status" className="mb-4 text-sm leading-relaxed">If that email belongs to an active Family brick, we’ll send one ticket link. Open it within 20 minutes to confirm your seat. No code or name to remember.</p>
+        <p className="mb-4 text-sm">Nothing arrived? Check spam, try the email you joined with, or ask Grandma Jazz for help.</p>
+        <BrickButton variant="quiet" onClick={()=>{reserve.reset();setErrors({});}}>Use a different email</BrickButton>
+      </BrickTile>
+    ) : reserve.isSuccess ? (
       <BrickTile>
         <div role="status">
           <h2 className="gj-display mb-2 text-3xl">You’re on the list.</h2>
@@ -107,11 +186,11 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
         {choice && <form noValidate onSubmit={(e)=>{e.preventDefault();if(!reserve.isPending&&validate()) reserve.mutate();}}>
           {reserve.error instanceof Error && <StateBanner kind="error">{reserve.error.message}</StateBanner>}
           <fieldset disabled={reserve.isPending} className="min-w-0">
-            {choice==="member" ? (
+            {choice==="member" ? (!emailOnly && (
               <Field label="Your Family name" hint="Use the name on your brick, including your title." error={errors.memberName} required>
                 {(id,desc)=><TextInput id={id} ref={first} aria-describedby={desc} aria-invalid={!!errors.memberName} placeholder="e.g. Sister Sena" value={memberName} maxLength={100} onChange={e=>setMemberName(e.target.value)} />}
               </Field>
-            ) : (
+            )) : (
               <div className="grid gap-x-4 sm:grid-cols-2">
                 <Field label="Family title" error={errors.title} required>
                   {(id,desc)=><select id={id} ref={firstTitle} aria-describedby={desc} aria-invalid={!!errors.title}
@@ -124,9 +203,9 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
               </div>
             )}
             <Field label={choice==="member"?"Email you joined with":"Email"} error={errors.email}
-              hint={<>Your Family name goes on your brick, not your email. We use your email for your membership and tickets.{" "}
+              hint={<>{choice === "member" && emailOnly ? "We’ll use the Family brick already linked to your signup email." : "Your Family name goes on your brick, not your email. We use your email for your membership and tickets."}{" "}
                 <a href="/privacy/" target="_blank" rel="noopener noreferrer" className="text-white/75 underline underline-offset-2">Privacy details</a></>} required>
-              {(id,desc)=><TextInput id={id} type="email" autoComplete="email" aria-describedby={desc} aria-invalid={!!errors.email}
+              {(id,desc)=><TextInput id={id} ref={choice === "member" && emailOnly ? first : undefined} type="email" autoComplete="email" aria-describedby={desc} aria-invalid={!!errors.email}
                 maxLength={160} value={email} onChange={e=>setEmail(e.target.value)} />}
             </Field>
             <div className="absolute -left-[9999px] top-auto" aria-hidden="true">
@@ -143,7 +222,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
             </CheckboxRow>
             {choice==="join" && !emailInvitation && <CheckboxRow checked={news} onChange={setNews}>Send me Family news and offers (optional).</CheckboxRow>}
             <BrickButton type="submit" disabled={reserve.isPending} className="mt-4 w-full sm:w-auto">
-              {reserve.isPending ? "Reserving…" : choice==="join" ? "Join & reserve my seat" : "Reserve my seat"}
+              {reserve.isPending ? "Continuing…" : choice==="join" ? "Join & reserve my seat" : emailOnly ? "Continue to my ticket" : "Reserve my seat"}
             </BrickButton>
           </fieldset>
         </form>}

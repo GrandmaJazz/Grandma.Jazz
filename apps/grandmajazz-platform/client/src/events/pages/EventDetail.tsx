@@ -33,6 +33,7 @@ export interface PublicEventDetail {
   emailAvailable: boolean;
   familyRequired?: boolean;
   familyIdentityBooking?: boolean;
+  familyEmailBooking?: boolean;
   registration: { state: string; remaining: number | null };
 }
 
