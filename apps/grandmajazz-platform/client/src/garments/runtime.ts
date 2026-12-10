@@ -7,7 +7,7 @@ import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
 import { clamp01, curlPoint, cornerPeel, CORNER_PEEL_PEAK, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
-import { fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, heldPinchLayout, READER_PINCH_RETURN_MS } from "./readerLayout";
+import { DESKTOP_PAGE_TURNS_QUERY, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset, fitReader, readerTiming, releaseDuration, boundedPan, tapZone, gestureDirection, phoneGestureDirection, latestFrameValue, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, heldPinchLayout, READER_PINCH_RETURN_MS } from "./readerLayout";
 import { shelfSpacing, archiveIndex, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfDriftDirection, type ArchiveTurn } from "./navigation";
 
 export type ReaderStatus = { mode: ReaderMode; slug: string | null; page: number; count: number; zoom: number; error: string | null; coversPending?: number; globalPage?: number; globalCount?: number; issueNumber?: string; issueIndex?: number; pageType?: MasterPage["pageType"] };
@@ -38,6 +38,8 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   renderer.localClippingEnabled = true;
   host.append(renderer.domElement);
   const canvas = renderer.domElement;
+  const publicReader = host.closest?.(".garments-newsstand");
+  const desktopPageTurns = publicReader ? window.matchMedia(DESKTOP_PAGE_TURNS_QUERY) : null;
   host.dataset.coversLoaded = "0";
   host.dataset.entrance = "loading";
   let entranceStarted = false;
@@ -708,13 +710,21 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     if (narrow || coverOnly) return -active.width / 2;
     return 0;
   }
+  function fitActiveReader(width: number, height: number, book: Book) {
+    const hasOpenNotice = publicReader?.querySelector(".garments-reader-top details[open]");
+    return fitReader(width, height, book.width, book.height, desktopPageTurns?.matches && !hasOpenNotice ? DESKTOP_PAGE_TURN_GUTTER : 0);
+  }
   function readerDistance() {
     if (!active) return shelfDistance;
-    const layout = fitReader(canvas.clientWidth, canvas.clientHeight, active.width, active.height);
+    const layout = fitActiveReader(canvas.clientWidth, canvas.clientHeight, active);
+    if (desktopPageTurns?.matches && publicReader instanceof HTMLElement) {
+      const artworkWidth = layout.pagePixels * (layout.single ? 1 : 2);
+      publicReader.style.setProperty("--garments-arrow-inset", `${desktopPageTurnInset(canvas.clientWidth, artworkWidth)}px`);
+    }
     const wasSingle = narrow;
     narrow = layout.single; host.dataset.singlePage = String(narrow);
     if (wasSingle && !narrow && chapterAt(logical)?.pageType === "closing") { logical = pageAt(logical + 1); status(); }
-    const scale = coverOnly ? Math.min((canvas.clientWidth - layout.inset * 2) / active.width, (canvas.clientHeight - layout.inset * 2) / active.height) : layout.scale;
+    const scale = coverOnly ? Math.min((canvas.clientWidth - layout.inlineInset * 2) / active.width, (canvas.clientHeight - layout.inset * 2) / active.height) : layout.scale;
     return 1.6 + canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(18)) * scale);
   }
   function readerWorldPerPixel() {
@@ -722,7 +732,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   }
   function clampPan() {
     if (!active) return;
-    const layout = fitReader(canvas.clientWidth, canvas.clientHeight, active.width, active.height);
+    const layout = fitActiveReader(canvas.clientWidth, canvas.clientHeight, active);
     const width = narrow || coverOnly ? active.width : active.width * 2;
     const pixel = readerWorldPerPixel();
     pan.x = boundedPan(pan.x, width, Math.max(1, canvas.clientWidth - layout.inset * 2) * pixel, zoom);
@@ -807,7 +817,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     // The shelf is shorter than the immersive reader. Budget detail for the
     // finished reader viewport, rather than mistaking a short desktop shelf
     // for a phone and keeping the opened artwork at preview resolution.
-    const selectedLayout = fitReader(canvas.clientWidth, window.innerHeight || canvas.clientHeight, book.width, book.height);
+    const selectedLayout = fitActiveReader(canvas.clientWidth, window.innerHeight || canvas.clientHeight, book);
     const textureHeight = selectedLayout.single ? Math.max(1024, Math.ceil(selectedLayout.heightPixels * nativePixelRatio)) : 2048;
     textures = new PageTextures(masterIssue, getLogicalPages(masterIssue), Math.min(textureHeight, 2048, renderer.capabilities.maxTextureSize), renderer.capabilities.getMaxAnisotropy());
     try {
@@ -871,7 +881,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
   }
   function deform(p: number, framing = grip ? 0 : p) {
     if (active && coverOnly && !narrow && currentTurn && !hintVisible) {
-      const layout = fitReader(canvas.clientWidth, canvas.clientHeight, active.width, active.height);
+      const layout = fitActiveReader(canvas.clientWidth, canvas.clientHeight, active);
       const distance = 1.6 + canvas.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(18)) * layout.scale);
       cameraDistance = THREE.MathUtils.lerp(turnCameraStart, distance, framing);
       active.group.position.x = THREE.MathUtils.lerp(-active.width / 2, 0, framing);

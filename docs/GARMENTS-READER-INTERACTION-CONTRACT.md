@@ -14,6 +14,11 @@ The existing corner-peel page-turn prompt is an approved part of the reader. Pre
 - Only the current page can request finer artwork during the hold; keep the existing 2048px touch texture ceiling and the established page/drawing-buffer budgets. The optional 3D reader does not change browser zoom on other pages or the accessible HTML fallback.
 - On an iPhone, verify that an off-center pinch shows the small print, both fingers can reposition it while held, the view returns when the first finger lifts, and the surviving finger cannot turn the page. Then try a fresh swipe in each direction.
 
+## Desktop navigation
+
+- Fine-pointer readers at 900px and wider have quiet gold previous and next buttons in separate black gutters. They run the reader’s existing page commands in both directions. Only hover or keyboard focus reveals “Click an arrow or drag a page.”
+- Keep the artwork clear of the controls and keep the page layout mode unchanged. The arrows do not take over touch, on-artwork drags, zoom, the opening corner cue or the accessible reading fallback. They hide while a reader notice is open.
+
 ## Regression caught on29 November2026
 
 The memory fix correctly changed adjacent pages to smaller decoded previews, but the cue still required `PageTextures.ready()` (full resolution) for every adjacent face. It could exhaust retries and disappear. The corrected cue checks decoded availability and pre-uploads those existing textures without upgrading all neighbours. An exhausted early poll no longer discards eligibility; buffer and paper completion resume the cue.

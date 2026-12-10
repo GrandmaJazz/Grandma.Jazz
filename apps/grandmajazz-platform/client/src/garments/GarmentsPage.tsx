@@ -146,6 +146,8 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
         {control("Close magazine", <X />, () => fallback ? closeFallback() : scene.current?.command("close"), ["closing", "returning"].includes(status.mode))}
         <span className="garments-sr-only" aria-live="polite">Issue {issue.issueNumber}, {status.pageType === "cover" ? "cover" : `page ${status.page}`}</span>
       </div>}
+      {immersive && issue && !fallback && <DesktopPageTurns disabled={status.mode !== "reading" || status.zoom > 1 || (status.globalCount ?? 1) < 2}
+        onTurn={action => scene.current?.command(action)} />}
       <a href="#garments-main" className="garments-skip">Skip to archive</a>
       <PublicSiteHeader />
       <main id="garments-main" className="garments-main">
@@ -222,6 +224,21 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
       <PublicSiteFooter />
     </div>
   );
+}
+function DesktopPageTurns({ disabled, onTurn }: { disabled: boolean; onTurn: (action: "previous" | "next") => void }) {
+  const { language } = useSiteLanguage();
+  const hintId = useId();
+  return <nav className="garments-desktop-turns" aria-label={garmentsText(language, "pageTurns")} lang={language}>
+    <button type="button" aria-label={garmentsText(language, "previousPage")} aria-describedby={hintId}
+      className="garments-desktop-turn garments-desktop-turn-prev" aria-disabled={disabled} onClick={() => { if (!disabled) onTurn("previous"); }}>
+      <ChevronLeft aria-hidden="true" />
+    </button>
+    <button type="button" aria-label={garmentsText(language, "nextPage")} aria-describedby={hintId}
+      className="garments-desktop-turn garments-desktop-turn-next" aria-disabled={disabled} onClick={() => { if (!disabled) onTurn("next"); }}>
+      <ChevronRight aria-hidden="true" />
+    </button>
+    <span id={hintId} className="garments-desktop-turn-hint">{garmentsText(language, "dragOrClick")}</span>
+  </nav>;
 }
 const domesticPilotSlug = "edition-141715bd";
 function EditionPurchase({ slug }: { slug:string }) {

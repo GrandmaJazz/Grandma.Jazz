@@ -5,6 +5,16 @@ export const GARMENTS_INSTAGRAM_MESSAGE = "https://ig.me/m/garments_grandmajazz"
 
 const columns = { en: 0, th: 1, ru: 2, "zh-Hans": 3, es: 4 } as const;
 const copy = {
+  "pageTurns": ["Turn pages", "พลิกหน้า", "Листать страницы", "翻页", "Pasar páginas"],
+  "previousPage": ["Previous page", "หน้าก่อนหน้า", "Предыдущая страница", "上一页", "Página anterior"],
+  "nextPage": ["Next page", "หน้าถัดไป", "Следующая страница", "下一页", "Página siguiente"],
+  "dragOrClick": [
+    "Click an arrow or drag a page.",
+    "คลิกลูกศรหรือลากหน้าเพื่อพลิก",
+    "Нажмите стрелку или потяните страницу.",
+    "点击箭头或拖动页面即可翻页。",
+    "Haz clic en una flecha o arrastra la página."
+  ],
   "fit": [
     "Fit & sizing",
     "ทรงและขนาด",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone, heldPinchLayout, READER_PINCH_LIMIT } from "../client/src/garments/readerLayout";
+import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone, heldPinchLayout, READER_PINCH_LIMIT, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset } from "../client/src/garments/readerLayout";
 import { shelfAutoStep, shelfDriftDirection, shelfSpacing, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLimit, shelfCoast, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfEdgeOpacity } from "../client/src/garments/navigation";
 import { cabinetLayout } from "../client/src/garments/cabinet";
 import * as THREE from "three";
@@ -365,4 +365,22 @@ describe("held reader zoom layout", () => {
     expect(heldPinchLayout({ x: 50, y: 100 }, { x: 340, y: 100 }, start, centre, .002).zoom).toBe(READER_PINCH_LIMIT);
     expect(heldPinchLayout({ x: 161, y: 125 }, { x: 162, y: 125 }, start, centre, .002)).toEqual({ zoom: 1, panX: 0, panY: 0 });
   });
+});
+
+
+it("reserves desktop arrow hit targets without changing the single/spread decision", () => {
+  for (const [width, height] of [[900, 900], [1024, 768], [1440, 900], [1600, 860]]) {
+    const standard = fitReader(width, height, .75, 1);
+    const withArrows = fitReader(width, height, .75, 1, DESKTOP_PAGE_TURN_GUTTER);
+    expect(withArrows.single).toBe(standard.single);
+    expect(withArrows.heightPixels).toBeLessThanOrEqual(standard.heightPixels);
+    const spreadWidth = withArrows.pagePixels * (withArrows.single ? 1 : 2);
+    const gutter = (width - spreadWidth) / 2;
+    expect(gutter).toBeGreaterThanOrEqual(DESKTOP_PAGE_TURN_GUTTER - .0001);
+    expect(desktopPageTurnInset(width, spreadWidth) + 44).toBeLessThan(gutter);
+    if ((width - standard.pagePixels * (standard.single ? 1 : 2)) / 2 >= DESKTOP_PAGE_TURN_GUTTER) {
+      expect(withArrows.scale).toBe(standard.scale);
+    }
+  }
+  expect(fitReader(390, 844, .75, 1).inlineInset).toBe(8);
 });

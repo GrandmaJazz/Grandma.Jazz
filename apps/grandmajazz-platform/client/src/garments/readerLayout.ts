@@ -2,14 +2,21 @@ import type { CurlDirection } from "./curl";
 
 export const readerTiming = { pickup: 380, opening: 460, turn: 260, focus: 220, closing: 240, returning: 380 } as const;
 
-export function fitReader(width: number, height: number, pageWidth: number, pageHeight: number) {
+export const DESKTOP_PAGE_TURNS_QUERY = "(min-width: 900px) and (hover: hover) and (pointer: fine)";
+export const DESKTOP_PAGE_TURN_GUTTER = 62;
+export const desktopPageTurnInset = (width: number, artworkWidth: number) =>
+  Math.max(8, Math.min(92, (width - artworkWidth) / 4 - 22));
+
+export function fitReader(width: number, height: number, pageWidth: number, pageHeight: number, turnGutter = 0) {
   const w = Math.max(1, width), h = Math.max(1, height);
   const inset = w < 700 ? 8 : 16;
   const usableWidth = Math.max(1, w - inset * 2), usableHeight = Math.max(1, h - inset * 2);
   const spreadPageWidth = Math.min(usableWidth / 2, usableHeight * pageWidth / pageHeight);
   const single = w < 900 || spreadPageWidth < 360;
-  const scale = Math.min(usableWidth / (pageWidth * (single ? 1 : 2)), usableHeight / pageHeight);
-  return { single, scale, pagePixels: pageWidth * scale, heightPixels: pageHeight * scale, inset };
+  const inlineInset = Math.max(inset, turnGutter);
+  const artworkWidth = Math.max(1, w - inlineInset * 2);
+  const scale = Math.min(artworkWidth / (pageWidth * (single ? 1 : 2)), usableHeight / pageHeight);
+  return { single, scale, pagePixels: pageWidth * scale, heightPixels: pageHeight * scale, inset, inlineInset };
 }
 
 export function releaseDuration(progress: number, complete: boolean, velocity = 0, automatic = false, single = false) {
