@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useId, type ElementType } from 'react';
+import { homeCopy, fillCopy } from './homeLocale';
+import { MarkedCopy } from './MarkedCopy';
 import { LanguageSelect } from './LanguageSelect';
 import { useSiteLanguage } from './useSiteLanguage';
 import { allowPublicLanguageTools, navigationLabels } from './siteLocale';
@@ -87,6 +89,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
     setShowLanguages(allowPublicLanguageTools(pathname ?? window.location.pathname));
   }, [pathname]);
   const labels = navigationLabels(language);
+  const strings = homeCopy(language).footer;
   const { group, phase } = useLogoPulse(6);
   return (
     <>
@@ -101,12 +104,12 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
       `}</style>
 
       <div
-        className="gj-site-chrome gj-site-contact relative w-full bg-[#181818] flex flex-col items-center justify-center py-16 sm:py-24 lg:py-32 overflow-hidden"
+        lang={language} className="gj-site-chrome gj-site-contact relative w-full bg-[#181818] flex flex-col items-center justify-center py-16 sm:py-24 lg:py-32 overflow-hidden"
       >
       <div className="relative max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-md mx-auto mb-10 lg:mb-14">
           <p className="gj-section-copy mb-6">
-            Follow us on Instagram for the latest updates, behind-the-scenes content, and special announcements.
+            {strings.instagramCopy}
           </p>
           <NavigationLink
             href="https://instagram.com/grandmajazzphuket"
@@ -115,14 +118,14 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
             className="gj-cta"
           >
             <InstagramButtonLogo />
-            Follow us on Instagram
+            {strings.instagram}
           </NavigationLink>
         </div>
         <div className="relative flex flex-col lg:flex-row items-center justify-center gap-8 sm:gap-10 lg:gap-10 xl:gap-16">
           <div className="relative z-10">
             <iframe
               src="/instagram/?embed=1"
-              title="Grandma Jazz Instagram photo gallery"
+              title={strings.gallery}
               loading="lazy"
               className="block border-0 w-[calc(100vw-32px)] max-w-[320px] h-[calc((100vw-32px)*2.06667)] max-h-[660px] sm:w-[280px] sm:h-[550px] md:w-[300px] md:h-[620px] lg:w-[320px] lg:h-[650px]"
             />
@@ -130,30 +133,30 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
 
           <div className="relative z-0 text-center lg:text-left max-w-md lg:max-w-xl">
             <h2 className="gj-display-title mb-6">
-              {homepage ? <>Find us. Stay a <span className="gj-title-accent">while</span>.</> : <>Come and <span className="gj-title-accent">find</span> us.</>}
+              <MarkedCopy text={homepage ? strings.homeHeading : strings.heading} accent />
             </h2>
 
             <p className="gj-section-copy mb-5 max-w-md mx-auto lg:mx-0">
-              We’re <strong className="gj-copy-highlight">tucked into the hills above Kamala</strong>. The last turn can be easy to miss, but we’ve made finding Grandma simple.
+              <MarkedCopy text={strings.location} />
             </p>
             <p className="gj-section-copy mb-6 max-w-md mx-auto lg:mx-0">
-              Check the entrance photo and opening hours, then make your way up.
+              {strings.visitCopy}
             </p>
             <div className="flex flex-wrap justify-center gap-4 mb-8 lg:mb-5 lg:justify-start">
               <NavigationLink href={GOOGLE_MAPS_URL} data-gj-directions="footer" target="_blank" rel="noopener noreferrer" className="gj-cta">
-                Get directions <span aria-hidden="true">→</span>
+                {labels.directions} <span aria-hidden="true">→</span>
               </NavigationLink>
               <NavigationLink href="/visit/" className="gj-cta gj-cta--quiet">
-                Before you come <span aria-hidden="true">→</span>
+                {strings.before} <span aria-hidden="true">→</span>
               </NavigationLink>
             </div>
 
             <div className="mb-10 text-center lg:text-left">
               <h3 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#F5F1E6]/45 mb-3">
-                Opening hours
+                {strings.hours}
               </h3>
               <p className="text-base sm:text-lg text-[#F5F1E6]/75 leading-relaxed">
-                {BUSINESS_HOURS.display}
+                {language === 'en' ? BUSINESS_HOURS.display : fillCopy(strings.hoursValue, { opens: BUSINESS_HOURS.opens, closes: BUSINESS_HOURS.closes })}
               </p>
               <NavigationLink
                 href={GOOGLE_MAPS_URL}
@@ -161,14 +164,14 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                 rel="noopener noreferrer"
                 className="gj-cta mt-4"
               >
-                Live hours &amp; holiday updates on Google
+                {strings.liveHours}
                 <span aria-hidden="true">→</span>
               </NavigationLink>
             </div>
 
             <div className="w-full">
               <h3 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#F5F1E6]/45 mb-8 text-center lg:text-left">
-                Get in Touch
+                {strings.touch}
               </h3>
 
               <div ref={group} className="grid grid-cols-3 sm:grid-cols-6 gap-4 justify-items-center lg:justify-items-start max-w-md mx-auto lg:mx-0">
@@ -199,7 +202,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                 <NavigationLink
                   href="mailto:grandma@grandmajazz.com"
                   className="group flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#B49B73]/30 bg-transparent hover:border-[#B49B73] hover:bg-[#B49B73]/10 transition-all duration-200 ease-out hover:scale-110"
-                  title="Email: grandma@grandmajazz.com"
+                  title={strings.email + ": grandma@grandmajazz.com"}
                 >
                   <GmailIcon pulse={phase(2)} />
                 </NavigationLink>
@@ -207,7 +210,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                 <NavigationLink
                   href="tel:+66948605652"
                   className="group flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#B49B73]/30 bg-transparent hover:border-[#B49B73] hover:bg-[#B49B73]/10 transition-all duration-200 ease-out hover:scale-110"
-                  title="Phone: 094-860-5652"
+                  title={strings.phone + ": 094-860-5652"}
                 >
                   <svg className="gj-footer-icon gj-footer-icon-phone w-6 h-6 sm:w-7 sm:h-7" data-pulse={phase(3)} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
@@ -219,7 +222,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#B49B73]/30 bg-transparent hover:border-[#B49B73] hover:bg-[#B49B73]/10 transition-all duration-200 ease-out hover:scale-110"
-                  title="Play Grandma’s Groove on Spotify"
+                  title={homeCopy(language).groove + " · Spotify"}
                 >
                   <svg className="gj-footer-icon gj-footer-icon-spotify w-6 h-6 sm:w-7 sm:h-7" data-pulse={phase(4)} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.42 1.56-.299.421-1.02.599-1.559.3z"/>
@@ -232,7 +235,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                   rel="noopener noreferrer"
                   className="group flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#B49B73]/30 bg-transparent hover:border-[#B49B73] hover:bg-[#B49B73]/10 transition-all duration-200 ease-out hover:scale-110"
                   data-gj-directions="footer"
-                  title="Find us on Google Maps"
+                  title={strings.maps}
                 >
                   <MapsIcon pulse={phase(5)} />
                 </NavigationLink>
@@ -243,21 +246,21 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                   so Search Console reported "Referring page: None detected"
                   on nearly every page. These render on every page that uses
                   the Contact footer. */}
-              <nav aria-label="Site" className="mt-10 w-full">
+              <nav aria-label={strings.site} className="mt-10 w-full">
                 <h3 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#F5F1E6]/45 mb-5 text-center lg:text-left">
-                  Explore
+                  {strings.explore}
                 </h3>
-                {showLanguages && <div className="mb-4 flex justify-center lg:justify-start"><LanguageSelect /></div>}
+                {showLanguages && <div className="mb-4 flex justify-center lg:justify-start"><LanguageSelect placement="up" /></div>}
                 <ul className="flex flex-wrap gap-x-6 gap-y-3 justify-center lg:justify-start max-w-md mx-auto lg:mx-0 list-none p-0 m-0">
-                  <li><NavigationLink href="/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Home</NavigationLink></li>
+                  <li><NavigationLink href="/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">{strings.home}</NavigationLink></li>
                   <li><NavigationLink href="/visit/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Visit' : labels.visit}</span></NavigationLink></li>
                   <li><NavigationLink href="/events/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Events' : labels.events}</span></NavigationLink></li>
                   <li><NavigationLink href="/blogs/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Journal' : labels.journal}</span></NavigationLink></li>
                   <li><NavigationLink href="/products/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Shop' : labels.shop}</span></NavigationLink></li>
-                  <li><NavigationLink href="/shipping/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Delivery &amp; shopping help</NavigationLink></li>
-                  <li><NavigationLink href="/returns/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Returns</NavigationLink></li>
-                  <li><NavigationLink href="/terms/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Shopping terms</NavigationLink></li>
-                  <li><NavigationLink href="/privacy/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Privacy &amp; cookies</NavigationLink></li>
+                  <li><NavigationLink href="/shipping/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">{strings.delivery}</NavigationLink></li>
+                  <li><NavigationLink href="/returns/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">{strings.returns}</NavigationLink></li>
+                  <li><NavigationLink href="/terms/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">{strings.terms}</NavigationLink></li>
+                  <li><NavigationLink href="/privacy/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">{strings.privacy}</NavigationLink></li>
                   <li><NavigationLink href="/garments/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">Garments</NavigationLink></li>
                   <li><NavigationLink href="/family/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Family' : labels.family}</span></NavigationLink></li>
                 </ul>

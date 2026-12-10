@@ -1,5 +1,8 @@
 'use client';
 
+import { homeCopy, fillCopy } from '../../shared/site/homeLocale';
+import { MarkedCopy } from '../../shared/site/MarkedCopy';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { AnimatedSection } from '@/components/AnimatedSection';
@@ -16,7 +19,7 @@ interface IReview {
   createdAt?: string;
 }
 
-function ReviewCard({ review }: { review: IReview }) {
+function ReviewCard({ review, strings }: { review: IReview; strings: ReturnType<typeof homeCopy>['guest'] }) {
   return (
     <div className="w-[280px] min-h-[200px] bg-transparent gj-card-frame p-6 rounded-box relative overflow-hidden flex flex-col flex-shrink-0">
       {/* Match the existing five-star motif; only sourced Google excerpts
@@ -24,8 +27,8 @@ function ReviewCard({ review }: { review: IReview }) {
       <div className="flex items-center gap-3 mb-2 h-7 text-[#B49B73]">
         <span className="inline-flex text-xl" aria-hidden="true">★★★★★</span>
         {review.sourceUrl && <a href={review.sourceUrl} target="_blank" rel="noopener noreferrer"
-        aria-label={`Read ${review.userName}’s Google review${review.translated ? ' (English translation)' : ''}`}
-        title={review.translated ? 'Google review · English translation' : 'Read the original Google review'}
+        aria-label={fillCopy(strings.readReview, { name: review.userName }) + (review.translated ? ` (${strings.english})` : '')}
+        title={review.translated ? strings.english : strings.originalReview}
         className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#B49B73]/50 text-[#B49B73] hover:bg-[#B49B73]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B49B73]">
         <svg className="gj-cta-icon--pulse" data-gj-brand="google" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
           <path d="M22.56 12.25c0-.73-.06-1.42-.19-2.09H12v3.96h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.75 3.28-7.95Z" />
@@ -37,8 +40,8 @@ function ReviewCard({ review }: { review: IReview }) {
       </div>
       
       <div className="flex-grow mb-2 text-white text-sm leading-5 font-suisse-intl relative">
-        "{review.text}"
-        {review.translated && <span className="block mt-2 text-xs text-white/50">English translation</span>}
+        <span lang="en">"{review.text}"</span>
+        {review.translated && <span className="block mt-2 text-xs text-white/50">{strings.english}</span>}
       </div>
       
       {/* ชื่อผู้ใช้ */}
@@ -282,6 +285,7 @@ const loopedReviews = [0, 1, 2].flatMap(copy =>
 );
 
 export default function Review() {
+  const strings = homeCopy(useSiteLanguage().language).guest;
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -304,7 +308,7 @@ export default function Review() {
       <AnimatedSection animation="fadeIn" className="w-full">
         <div className="text-center mb-12 sm:mb-16 px-6">
           <h2 className="gj-display-title">
-            Some words <span className="gj-title-accent">stay</span> with you.
+            <MarkedCopy text={strings.heading} accent />
           </h2>
           
           {/* Decorative line */}
@@ -312,7 +316,7 @@ export default function Review() {
             <div className="h-px w-16 bg-[#F5F1E6]/20"></div>
           </div>
           <p className="gj-section-copy mt-5 max-w-2xl mx-auto">
-            People arrive from all walks of life, bringing their stories, opinions and occasionally <strong className="gj-copy-highlight">rather wonderful things to say</strong>.
+            <MarkedCopy text={strings.copy} />
           </p>
         </div>
         
@@ -321,12 +325,12 @@ export default function Review() {
           <div
             ref={scrollRef}
             className="review-scroll overflow-x-auto px-4 md:px-8 py-4"
-            aria-label="Customer quotes"
+            aria-label={strings.quotes}
           >
             <div ref={trackRef} className="flex w-max gap-6">
               {loopedReviews.map((review) => (
                 <div key={review.key} className="flex-shrink-0 w-[280px]">
-                  <ReviewCard review={review} />
+                  <ReviewCard review={review} strings={strings} />
                 </div>
               ))}
             </div>
@@ -345,9 +349,9 @@ export default function Review() {
         `}</style>
 
         <div className="flex flex-col items-center gap-3 px-6 text-center">
-          <p className="gj-section-copy">There’s always room for one more.</p>
-          <p className="gj-section-copy max-w-2xl">Put your name on Grandma’s Family wall. You don’t have to be in Phuket to be part of the story.</p>
-          <Link href="/family/" className="gj-cta mt-5">Join Grandma’s Family <span aria-hidden="true">→</span></Link>
+          <p className="gj-section-copy">{strings.room}</p>
+          <p className="gj-section-copy max-w-2xl">{strings.family}</p>
+          <Link href="/family/" className="gj-cta mt-5">{strings.cta} <span aria-hidden="true">→</span></Link>
         </div>
       </AnimatedSection>
     </div>

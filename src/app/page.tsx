@@ -1,6 +1,8 @@
 // frontend/src/app/page.tsx
 'use client';
 
+import { homeCopy } from '../../shared/site/homeLocale';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import ProductStory from '@/components/ProductStory';
@@ -48,6 +50,25 @@ const CDCardCarousel = dynamic(() => import('@/components/CDCardCarousel'), {
 });
 
 export default function Home() {
+  const { language } = useSiteLanguage();
+  const strings = homeCopy(language).intro;
+  useEffect(() => {
+    if (language === 'en') return;
+    let defaultTitle = document.title;
+    const localizeTitle = () => {
+      if (window.location.pathname !== '/' || document.title === strings.pageTitle) return;
+      defaultTitle = document.title;
+      document.title = strings.pageTitle;
+    };
+    // Next may stream the canonical English metadata after hydration.
+    const titleUpdates = new MutationObserver(localizeTitle);
+    titleUpdates.observe(document.head, { childList: true, characterData: true, subtree: true });
+    localizeTitle();
+    return () => {
+      titleUpdates.disconnect();
+      if (window.location.pathname === '/' && document.title === strings.pageTitle) document.title = defaultTitle;
+    };
+  }, [language, strings.pageTitle]);
   // State สำหรับควบคุมการแสดง HeroSection vs หน้าหลัก
   const [showHeroSection, setShowHeroSection] = useState(() => !hasCompletedHomeIntro());
   const [isRevealing, setIsRevealing] = useState(false);
@@ -371,7 +392,7 @@ export default function Home() {
     mounted && showHeroSection && !carouselReady;
 
   return (
-    <div className="flex flex-col relative bg-[#0A0A0A] text-[#F5F1E6]">
+    <div lang={language} className="flex flex-col relative bg-[#0A0A0A] text-[#F5F1E6]">
       {mounted && showHeroSection && (
         <div
           ref={introScreen}
@@ -389,7 +410,7 @@ export default function Home() {
             className={`absolute inset-0 z-50 bg-[#0A0A0A] flex items-center justify-center transition-opacity duration-700 ${pickerFading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
             role="dialog"
             aria-modal="true"
-            aria-label="Select music card"
+            aria-label={strings.choose}
           >
             <div className="w-full max-w-6xl min-w-0">
 
@@ -403,7 +424,7 @@ export default function Home() {
               />
             </div>
             {holdLoader && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#0A0A0A]" role="status" aria-label="Finding the records">
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#0A0A0A]" role="status" aria-label={strings.finding}>
                 <img src="/images/Grandma-Jazz-Logo-Heavier.webp" alt="" width={220} height={72} className="w-[min(220px,55vw)] h-auto opacity-40 grayscale" />
               </div>
             )}
@@ -413,7 +434,7 @@ export default function Home() {
                   type="button"
                   onClick={() => openMainWithoutMusic(true)}
                   className="gj-cta gj-cta--quiet gj-intro-skip pointer-events-auto relative whitespace-nowrap"
-                >Skip intro</button>
+                >{strings.skip}</button>
               </div>
             )}
           </div>
@@ -448,7 +469,7 @@ export default function Home() {
         data-revealing={isRevealing}
         className={`relative ${showHeroSection ? 'z-10 pointer-events-none' : 'pointer-events-auto'}`}
       >
-<h1 className="sr-only">Grandma Jazz — Independent Hillside Café in Kamala, Phuket</h1>
+        <h1 className="sr-only">{strings.pageTitle}</h1>
         {/* Record player slides away into the first words of the page:
             headline, one CTA, one guest's voice. Product follows. */}
         <LandingIntro />

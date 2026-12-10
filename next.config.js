@@ -40,6 +40,9 @@ const nextConfig = {
         // Keep the legacy fundraiser and Instagram service on the .com origin.
         // The origin forwards these paths to their existing persistent services.
         { source: '/fundraiser/:path*', destination: `${origin}/fundraiser/:path*` },
+        // Keep the existing phone and archive, with the recent public feed above the older grid.
+        { source: '/instagram/instagram-gallery/gallery.json', destination: '/api/instagram-gallery' },
+        { source: '/instagram/instagram-gallery/recent/:shortcode([A-Za-z0-9_-]{5,64}).jpg', destination: '/api/instagram-gallery/:shortcode' },
         { source: '/instagram/:path*', destination: `${origin}/instagram/:path*` },
         // Apply shared chrome styles to the independent event/Garments bundle.
         { source: '/assets/:asset([^/]+[.]css)', destination: '/api/platform-styles/:asset' },

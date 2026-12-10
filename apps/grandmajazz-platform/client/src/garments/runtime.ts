@@ -3,7 +3,7 @@ import type { ScreenRect, ShelfBackdrop } from "./readerFlight";
 import { paperForIssue } from "./brandPaper";
 import { fitReaderShadow } from "./readerShadow";
 import * as THREE from "three";
-import { buildCabinet, createCabinetMaterials, lightCabinet } from "./cabinet";
+import { buildCabinet, createCabinetMaterials, lightCabinet, SHELF_COVER_DEPTH } from "./cabinet";
 import { clamp01, curlPoint, cornerPeel, CORNER_PEEL_PEAK, paperFold, boundFold, mobilePaperFold, solveFoldGrip, pickupAmount, shouldCompleteGesture, type PaperFold, easeInOut, canTransition, type ReaderMode, type CurlDirection } from "./curl";
 import { buildMasterArchive, getLogicalPages, type GarmentsIssue, type MasterArchive, type MasterPage } from "./issues";
 import { PageTextures, pageTexture, warmPaperGrain } from "./textures";
@@ -425,7 +425,7 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
       const near = Math.abs(centre) < railLayout.columns / 2 + 1.5 || centre > lane.length - railLayout.columns / 2 - 1.5;
       if (visible) shelfBooks.push(book);
       if (near) railRenderBooks.push(book);
-      book.home.position.set(centre * slotWidth - book.width / 2, ((railLayout.rows - 1) * .89 - row * 1.78 - .735) * rackVerticalScale + book.height / 2, .065);
+      book.home.position.set(centre * slotWidth - book.width / 2, ((railLayout.rows - 1) * .89 - row * 1.78 - .735) * rackVerticalScale + book.height / 2, SHELF_COVER_DEPTH);
       book.home.rotation.identity();
       if (book !== active) {
         book.group.position.copy(book.home.position); book.group.quaternion.identity(); clipBook(book, true);

@@ -159,7 +159,7 @@ test('image-heavy homepage rail can use pure native iOS scrolling and load image
   assert.match(featured, /rootMargin: '500px 0px'/);
   assert.match(featured, /eagerImage=\{mediaNearby && warmCards\.has/);
   assert.match(card, /loading=\{eagerImage \? 'eager' : undefined\}/);
-  assert.match(card, /Image unavailable/);
+  assert.match(card, /failedSource === primarySource[\s\S]*?role="img"[\s\S]*?\{strings\.image\}/);
   assert.match(card, /prefetch=\{deferLinkPrefetch \? false : undefined\}/);
 });
 

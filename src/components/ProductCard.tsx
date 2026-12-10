@@ -1,6 +1,9 @@
 //src/components/ProductCard.tsx
 'use client';
 
+import type { SiteLanguage } from '../../shared/site/siteLocale';
+import { fillCopy } from '../../shared/site/homeLocale';
+import { homeUiCopy } from '@/lib/homeUiLocale';
 import Image from '@/components/ResponsiveImage';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -19,12 +22,14 @@ interface ProductProps {
   description: string;
   isOutOfStock: boolean;
   isFeatured: boolean;
+  language?: SiteLanguage;
   priority?: boolean;
   eagerImage?: boolean;
   deferLinkPrefetch?: boolean;
 }
 
-export function ProductCard({ _id, name, price, images, description, isOutOfStock, isFeatured, priority = false, eagerImage = false, deferLinkPrefetch = false }: ProductProps) {
+export function ProductCard({ _id, name, price, images, description, isOutOfStock, isFeatured, priority = false, eagerImage = false, deferLinkPrefetch = false, language = 'en' }: ProductProps) {
+  const strings = homeUiCopy(language);
   const [isHovered, setIsHovered] = useState(false);
   const [previewRequested, setPreviewRequested] = useState(false);
   const [previewLoaded, setPreviewLoaded] = useState(false);
@@ -39,7 +44,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
     e.stopPropagation();
     
     if (isOutOfStock) {
-      toast.error(`${name} is out of stock`);
+      toast.error(fillCopy(strings.outOfStock, { name }));
       return;
     }
     
@@ -67,10 +72,10 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
       <div className="relative overflow-hidden rounded-box bg-[#181818] gj-card-frame gj-product-frame transition-[transform,border-color,box-shadow] duration-300 ease-out motion-safe:hover:-translate-y-1 motion-reduce:transition-none">
         {/* Product Image */}
         <div className="relative aspect-square overflow-hidden">
-        <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} aria-label={`View ${name}`} className="absolute inset-0 z-10 rounded-box focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B49B73]" />
+        <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} aria-label={fillCopy(strings.view, { name })} className="absolute inset-0 z-10 rounded-box focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B49B73]" />
 
           {/* First Image (Always visible, fades out on hover if second image exists) */}
-          {failedSource === primarySource ? <div role="img" aria-label={`${name} image unavailable`} className="absolute inset-0 flex items-center justify-center px-5 text-center text-sm text-[#F5F1E6]/60">Image unavailable</div> : <Image
+          {failedSource === primarySource ? <div role="img" aria-label={fillCopy(strings.missing, { name })} className="absolute inset-0 flex items-center justify-center px-5 text-center text-sm text-[#F5F1E6]/60">{strings.image}</div> : <Image
             key={primarySource}
             src={primarySource}
             alt={name}
@@ -88,7 +93,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
           {hasSecondImage && previewRequested && (
             <Image
               src={images[1]}
-              alt={`${name} - view 2`}
+              alt={fillCopy(strings.alternate, { name })}
               fill
               loading="eager"
               sizes="(max-width: 1023px) 50vw, 320px"
@@ -113,7 +118,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
           {isOutOfStock && (
             <div className="absolute inset-0 bg-[#181818] bg-opacity-60 flex items-center justify-center z-20">
               <span className="bg-[#181818] px-4 py-2 text-[#E67373] uppercase text-sm font-suisse-intl-mono border border-[#E67373] rounded-control">
-                Sold Out
+                {strings.sold}
               </span>
             </div>
           )}
@@ -122,7 +127,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
           {isFeatured && !isOutOfStock && (
             <div className="absolute top-3 left-3 z-10">
               <span className="bg-[#B49B73] px-3 py-1 text-[#0A0A0A] text-xs font-bold uppercase font-suisse-intl-mono rounded-control">
-                Featured
+                {strings.featured}
               </span>
             </div>
           )}
@@ -146,7 +151,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
             }`}
           >
             {(requiresSizeSelection || requiresColourSelection) && !isOutOfStock ? (
-              <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="gj-cta gj-cta--compact w-full">{_id === SHIRT_ID ? 'Choose size and colour' : requiresColourSelection ? 'Choose colour' : 'Check size and details'}</Link>
+              <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="gj-cta gj-cta--compact w-full">{_id === SHIRT_ID ? strings.sizeColour : requiresColourSelection ? strings.colour : strings.size}</Link>
             ) : <Button
               onClick={handleAddToCart}
               fullWidth
@@ -154,7 +159,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
               rounded="default" 
               disabled={isOutOfStock}
             >
-              {isOutOfStock ? 'Sold Out' : 'Add to Cart'}
+              {isOutOfStock ? strings.sold : strings.add}
             </Button>}
           </div>
         </div>

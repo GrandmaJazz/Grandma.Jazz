@@ -3,17 +3,24 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { shelfRails } from "./navigation";
 
+const CORNICE_DEPTH_Y = .664;
+const PLINTH_DEPTH_Y = .93;
+// Bring the artwork towards the viewer, behind the brass rail at z=.225.
+export const SHELF_COVER_DEPTH = .14;
+
 export function cabinetLayout(count: number, mobile: boolean, aspect = 0, desktopColumns = 5) {
   const { columns, rows } = shelfRails(Array.from({ length: count }), mobile, desktopColumns);
   const verticalScale = .84;
-  const trimScale = .55, frameWidth = .70;
+  const trimScale = .46, frameWidth = mobile ? .44 : .65;
+  const trimHeight = CORNICE_DEPTH_Y * trimScale;
+  const plinthScale = trimHeight / PLINTH_DEPTH_Y;
   const opening = rows * 1.78;
-  const height = (opening + 1.62 * trimScale) * verticalScale;
-  const naturalWidth = columns * 1.16 + .14 + frameWidth;
+  const height = (opening + 2 * trimHeight) * verticalScale;
+  const naturalWidth = columns * (mobile ? 1.13 : 1.16) + .14 + frameWidth;
   const fittedWidth = height * aspect * .96 / .98;
   const interior = Math.max(naturalWidth, fittedWidth) - frameWidth;
   const slotWidth = (interior - .14) / columns;
-  return { columns, rows, interior, opening, width: interior + frameWidth, height, verticalScale, trimScale, sideScale: frameWidth / .98, slotWidth,
+  return { columns, rows, interior, opening, width: interior + frameWidth, height, verticalScale, trimScale, plinthScale, trimHeight, sideScale: frameWidth / .98, slotWidth,
     rowY: (row: number) => (rows - 1) * .89 - row * 1.78,
     bookX: (index: number) => (index % columns - (columns - 1) / 2) * slotWidth };
 }
@@ -102,7 +109,8 @@ export function buildCabinet(rack: THREE.Group, count: number, mobile: boolean, 
     for (let i = 0; i < positions.count; i++) {
       const px = positions.getX(i), py = positions.getY(i);
       if (Math.abs(px) > width / 2) positions.setX(i, Math.sign(px) * (width / 2 + (Math.abs(px) - width / 2) * layout.sideScale));
-      if (Math.abs(py) > height / 2) positions.setY(i, Math.sign(py) * (height / 2 + (Math.abs(py) - height / 2) * layout.trimScale));
+      if (py > height / 2) positions.setY(i, height / 2 + (py - height / 2) * layout.trimScale);
+      else if (py < -height / 2) positions.setY(i, -height / 2 + (py + height / 2) * layout.plinthScale);
     }
     geometry.computeVertexNormals();
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;

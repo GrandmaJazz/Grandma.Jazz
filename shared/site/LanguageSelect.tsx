@@ -1,17 +1,119 @@
 'use client';
-import { navigationLabels, siteLanguages, isSiteLanguage } from './siteLocale';
-import { setSiteLanguage, useSiteLanguage } from './useSiteLanguage';
 
-export function LanguageSelect({ showMore = true }: { showMore?: boolean } = {}) {
+import { useEffect, useId, useRef, useState } from 'react';
+import { navigationLabels, siteLanguages } from './siteLocale';
+import { setSiteLanguage, useSiteLanguage } from './useSiteLanguage';
+import './language-select.css';
+
+export function LanguageSelect({
+  showMore = true,
+  placement = 'end',
+}: { showMore?: boolean; placement?: 'end' | 'start' | 'up' | 'inline' } = {}) {
   const { language, suggestion } = useSiteLanguage();
   const labels = navigationLabels(language);
-  return <div className="inline-flex flex-wrap items-center justify-center gap-2">
-    <select aria-label={labels.language} lang={language} value={language}
-      className="min-h-11 max-w-36 rounded-full border border-[#B49B73]/50 bg-[#181818] px-2 text-xs text-[#F5F1E6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B49B73]"
-      onChange={event => { const value = event.currentTarget.value; if (value === 'more') window.location.assign('/language/');
-        else if (isSiteLanguage(value)) setSiteLanguage(value); }}>
-      {siteLanguages.map(([code, native]) => <option key={code} value={code} lang={code}>{native}{suggestion === code ? (' · ' + navigationLabels(code).suggested) : ''}</option>)}
-      {showMore && <option value="more" lang={language}>{labels.more}</option>}
-    </select>
-  </div>;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef(false);
+  const currentName = siteLanguages.find(([code]) => code === language)?.[1] || siteLanguages[0][1];
+  function closeAndFocus() {
+    setOpen(false);
+    button.current?.focus();
+  }
+  useEffect(() => {
+    if (!open) return;
+    if (pendingFocus.current) {
+      pendingFocus.current = false;
+      list.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    }
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    return () => document.removeEventListener('pointerdown', closeOutside, true);
+  }, [open]);
+  useEffect(() => {
+    if (!open || placement !== 'up') return;
+    const anchor = button.current;
+    const panel = list.current;
+    if (!anchor || !panel) return;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      const rect = anchor.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      // The fixed wrapper still receives hits while the bar is visually slid away.
+      const headerBottom = document.querySelector('.gj-site-header-wrap')?.getBoundingClientRect().bottom ?? 0;
+      const above = rect.top - Math.max(viewportTop, headerBottom) - 14;
+      const below = viewportBottom - rect.bottom - 14;
+      const openBelow = above < 100 && below > above;
+      panel.dataset.popupSide = openBelow ? 'down' : 'up';
+      panel.style.setProperty('--gj-language-panel-room', Math.max(0, openBelow ? below : above) + 'px');
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    window.addEventListener('scroll', fit, { capture: true, passive: true });
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', fit, true);
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      panel.style.removeProperty('--gj-language-panel-room');
+      delete panel.dataset.popupSide;
+    };
+  }, [open, placement]);
+  return (
+    <div ref={root} className="gj-language-picker" data-placement={placement} lang={language}
+      onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeAndFocus();
+          return;
+        }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        if (!open && !event.key.startsWith('Arrow')) return;
+        event.preventDefault();
+        if (!open) { pendingFocus.current = true; setOpen(true); return; }
+        const options = Array.from(list.current?.querySelectorAll<HTMLElement>('[data-language-item]') || []);
+        if (!options.length) return;
+        const index = options.indexOf(document.activeElement as HTMLElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+          : index < 0 ? event.key === 'ArrowDown' ? 0 : options.length - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
+        options[next]?.focus();
+      }}>
+      <button ref={button} type="button" className="gj-cta gj-cta--quiet gj-cta--compact gj-language-trigger"
+        aria-label={labels.language + ': ' + currentName} aria-expanded={open} aria-controls={id}
+        onClick={() => setOpen(!open)}>
+        <span lang={language}>{currentName}</span>
+        <svg aria-hidden="true" className="gj-language-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="m3.5 5.5 3.5 3.5 3.5-3.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div ref={list} id={id} className="gj-language-panel" hidden={!open} role="group" aria-label={labels.language}>
+        <ul className="gj-language-list">
+          {siteLanguages.map(([code, native]) => (
+            <li key={code}><button type="button" className="gj-language-choice" data-language-item
+              aria-pressed={code === language}
+              onClick={() => { setSiteLanguage(code); closeAndFocus(); }}>
+              <span lang={code}>{native}</span>
+              {suggestion === code && <span className="gj-language-suggestion" lang={language}>{labels.suggested}</span>}
+              {code === language && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2.5 7 5.5 10 11.5 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>}
+            </button></li>
+          ))}
+          {showMore && <li className="gj-language-more"><a className="gj-language-choice" data-language-item href="/language/">
+            <span>{labels.more}</span><span aria-hidden="true">→</span>
+          </a></li>}
+        </ul>
+      </div>
+    </div>
+  );
 }

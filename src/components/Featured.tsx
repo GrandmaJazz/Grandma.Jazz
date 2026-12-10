@@ -1,5 +1,8 @@
 'use client';
 
+import { homeCopy } from '../../shared/site/homeLocale';
+import { MarkedCopy } from '../../shared/site/MarkedCopy';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { ProductAPI } from '@/lib/api';
@@ -18,6 +21,8 @@ interface Product {
 }
 
 export default function Featured() {
+  const { language } = useSiteLanguage();
+  const strings = homeCopy(language).counter;
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [mediaNearby, setMediaNearby] = useState(false);
@@ -91,7 +96,7 @@ export default function Featured() {
     if (isLoading) {
       return (
         <div className="py-12 text-center bg-[#0A0A0A]" role="status">
-          <p className="text-[#e3dcd4]/70 font-label-mono text-sm tracking-wide">Finding pieces from the counter…</p>
+          <p className="text-[#e3dcd4]/70 font-label-mono text-sm tracking-wide">{strings.loading}</p>
         </div>
       );
     }
@@ -99,7 +104,7 @@ export default function Featured() {
     if (featuredProducts.length === 0) {
       return (
         <div className="py-12 text-center">
-          <p className="text-2xl text-[#e3dcd4]">No products found</p>
+          <p className="text-2xl text-[#e3dcd4]">{strings.empty}</p>
         </div>
       );
     }
@@ -110,7 +115,7 @@ export default function Featured() {
         <div
           ref={scrollContainerRef}
           className="overflow-x-auto pt-2 pb-6 hide-scrollbar focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#B49B73]"
-          role="region" aria-label="Products from the counter" tabIndex={0}
+          role="region" aria-label={strings.region} tabIndex={0}
         >
           <div ref={trackRef} className="flex w-max gap-6">
             {loopedProducts.map((product) => (
@@ -119,7 +124,7 @@ export default function Featured() {
                 data-featured-card data-product-id={product._id} data-product-copy={product.copy} data-warm-key={`${product.copy}-${product._id}`}
                 className="flex-shrink-0 w-[280px] sm:w-[300px] md:w-[320px] lg:w-[350px]"
               >
-                <ProductCard {...product} eagerImage={mediaNearby && warmCards.has(`${product.copy}-${product._id}`)} deferLinkPrefetch />
+                <ProductCard {...product} language={language} eagerImage={mediaNearby && warmCards.has(`${product.copy}-${product._id}`)} deferLinkPrefetch />
               </div>
             ))}
           </div>
@@ -131,13 +136,13 @@ export default function Featured() {
         <div className="grid grid-cols-4 gap-4 md:gap-6 pb-6">
           {featuredProducts.map((product) => (
             <div key={product._id}>
-              <ProductCard {...product} eagerImage={mediaNearby} deferLinkPrefetch />
+              <ProductCard {...product} language={language} eagerImage={mediaNearby} deferLinkPrefetch />
             </div>
           ))}
         </div>
       );
     }
-  }, [isLoading, featuredProducts, loopedProducts, needsScrolling, scrollContainerRef, mediaNearby, warmCards]);
+  }, [isLoading, featuredProducts, loopedProducts, needsScrolling, scrollContainerRef, mediaNearby, warmCards, strings, language]);
 
   return (
     <AnimatedSection animation="fadeIn" className="w-full pt-16 pb-6 sm:pt-24 sm:pb-8 bg-[#0A0A0A] text-[#F5F1E6] px-6 relative">
@@ -152,21 +157,21 @@ export default function Featured() {
         <div className="flex flex-wrap justify-between items-center gap-y-6">
           <div className="w-full sm:w-auto sm:max-w-2xl">
             <p className="uppercase tracking-[0.25em] text-[#B49B73]/70 text-xs sm:text-sm font-label-mono mb-2">
-              From The Counter
+              {strings.eyebrow}
             </p>
             <h2 className="gj-display-title">
-              Take <span className="gj-title-accent">a</span> little home.
+              <MarkedCopy text={strings.heading} accent />
             </h2>
             <p className="gj-section-copy mt-4">
-              Bamboo holders carved by family, Phuket-roasted coffee, things made to last and clothes worth wearing again.
+              {strings.copy}
             </p>
             <p className="gj-section-copy mt-4">
-              <strong className="gj-copy-highlight">Little reminders of a place you found along the way.</strong>
+              <strong className="gj-copy-highlight">{strings.aside}</strong>
             </p>
           </div>
 
           <Link href="/products/" className="gj-cta">
-              Shop the collection <span aria-hidden="true">→</span>
+              {strings.cta} <span aria-hidden="true">→</span>
           </Link>
         </div>
       </div>

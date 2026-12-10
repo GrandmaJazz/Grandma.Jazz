@@ -1,5 +1,8 @@
 'use client';
 
+import { homeCopy } from '../../shared/site/homeLocale';
+import { MarkedCopy } from '../../shared/site/MarkedCopy';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import type React from 'react';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
@@ -33,6 +36,8 @@ const noiseTexture = {
 };
 
 const EventBooking: React.FC = () => {
+  const { language } = useSiteLanguage();
+  const strings = homeCopy(language).sessions;
   const [eventData, setEventData] = useState<EventItem | null>(null);
   // Fetch active event data
   useEffect(() => {
@@ -80,7 +85,7 @@ const EventBooking: React.FC = () => {
   // Format date for display
   const formatEventDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(language === 'en' ? 'en-US' : language === 'th' ? 'th-TH-u-ca-gregory' : language, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -102,7 +107,7 @@ const EventBooking: React.FC = () => {
 
   // Format ticket price for display
   const formatTicketPrice = (price: number) => {
-    return price ? `$${price.toLocaleString()}` : 'Free';
+    return price ? `$${price.toLocaleString(language)}` : strings.free;
   };
 
   // Format complete event info in one line
@@ -118,19 +123,19 @@ const EventBooking: React.FC = () => {
     <section id="event-booking" className="contain-paint">
       <div className="bg-[#181818] px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 text-center">
         <p className="uppercase tracking-[0.25em] text-[#B49B73]/70 text-xs sm:text-sm font-label-mono mb-3">
-          The Sessions
+          {strings.eyebrow}
         </p>
         <h2 className="gj-display-title">
-          Come <span className="gj-title-accent">for</span> the music. Stay for the people.
+          <MarkedCopy text={strings.heading} accent />
         </h2>
         <p className="gj-section-copy max-w-2xl mx-auto mt-5">
-          At Grandma Jazz, <strong className="gj-copy-highlight">the audience is part of the performance</strong>. Musicians arrive, strangers listen, and sometimes something rather special happens.
+          <MarkedCopy text={strings.copy} />
         </p>
         <p className="gj-section-copy max-w-2xl mx-auto mt-5">
-          Every Saturday at 4:20 pm, our quiz brings people together in a different way.
+          {strings.quiz}
         </p>
         <p className="gj-section-copy max-w-2xl mx-auto mt-5">
-          Some of our musical moments are recorded in 360°, so you can take a seat from anywhere in the world.
+          {strings.film}
         </p>
         {eventData && Date.parse(eventData.eventDate) >= Date.now() - 86_400_000 && (
           <p className="font-label-mono text-[#B49B73] text-xs sm:text-sm mt-4">
@@ -162,7 +167,7 @@ const EventBooking: React.FC = () => {
           <div className="w-full max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-xl text-center">
             {/* Title */}
             <h3 className="gj-display-title mb-5 drop-shadow-2xl">
-              {eventData?.title || 'Sessions at Grandma Jazz'}
+              {eventData?.title || strings.fallback}
             </h3>
             
             {/* Book Now Button */}
@@ -171,7 +176,7 @@ const EventBooking: React.FC = () => {
                   href={EVENTS_BOOKING_URL}
                   className="gj-cta pointer-events-auto [--gj-button-bg:#0008]"
                 >
-                  See what’s on
+                  {strings.whatsOn}
                 </a>
             </div>
             
@@ -188,7 +193,7 @@ const EventBooking: React.FC = () => {
           <svg className="gj-cta-icon gj-cta-icon--pulse w-5 h-5 shrink-0 [--gj-icon-brand-color:#FF0033]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
           </svg>
-          Take a seat in 360° <span aria-hidden="true">→</span>
+          {strings.seat} <span aria-hidden="true">→</span>
         </a>
       </div>
     </section>

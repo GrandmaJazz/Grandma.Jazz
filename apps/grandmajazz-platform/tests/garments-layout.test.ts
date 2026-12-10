@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boundedPan, fitReader, gestureDirection, phoneGestureDirection, latestFrameValue, readerTiming, releaseDuration, mobilePeelStep, mobilePeelTarget, mobileReleasePhase, mobileBackPeelOpacity, tapZone, heldPinchLayout, READER_PINCH_LIMIT, DESKTOP_PAGE_TURN_GUTTER, desktopPageTurnInset } from "../client/src/garments/readerLayout";
 import { shelfAutoStep, shelfDriftDirection, shelfSpacing, archiveTurn, releaseProgress, shelfRails, shelfReadingOrder, shelfLimit, shelfCoast, shelfLoopOffset, shelfLoopCoast, shelfLoopSlot, shelfEdgeOpacity } from "../client/src/garments/navigation";
-import { cabinetLayout } from "../client/src/garments/cabinet";
+import { cabinetLayout, SHELF_COVER_DEPTH } from "../client/src/garments/cabinet";
 import * as THREE from "three";
 import { fitReaderShadow } from "../client/src/garments/readerShadow";
 
@@ -57,6 +57,21 @@ describe("continuous page transactions and shelf rails", () => {
       // The entire 4:3 cover sits below the cornice and above its shelf.
       expect((layout.rowY(0) - .735) * layout.verticalScale + 1.35).toBeLessThan((layout.opening / 2 - .01) * layout.verticalScale);
     }
+  });
+  it("balances the wood above and below and brings the intact covers closer", () => {
+    const oldHeight = (2 * 1.78 + 1.62 * .55) * .84;
+    for (const [width, height] of [[320, 390], [390, 540], [1050, 455], [1512, 600], [2048, 680]]) {
+      const mobile = width < 640;
+      const layout = cabinetLayout(14, mobile, width / height);
+      const oldWidth = Math.max(layout.columns * 1.16 + .14 + .7, oldHeight * width / height * .96 / .98);
+      const distance = (w: number, h: number) => Math.max(h / .98, w * height / width / .96) / (2 * Math.tan(Math.PI / 10));
+      const scaleGain = (distance(oldWidth, oldHeight) - .065) / (distance(layout.width, layout.height) - SHELF_COVER_DEPTH);
+      expect(scaleGain).toBeGreaterThan(1.04);
+      expect(layout.plinthScale * .93).toBeCloseTo(layout.trimScale * .664);
+      expect(layout.height).toBeLessThan(oldHeight);
+      expect(layout.slotWidth).toBeGreaterThan(mobile ? 1.12 : 1.15);
+    }
+    expect(SHELF_COVER_DEPTH).toBeLessThan(.225); // behind the brass
   });
   it("leaves editions to discover on both desktop rows with twelve editions", () => {
     const rails = shelfRails(Array.from({ length: 12 }, (_, i) => i), false);

@@ -9,7 +9,11 @@ const QUIZ_H264_SOURCE = '/videos/quiz-sessions-v2.mp4';
 const QUIZ_LEGACY_H264_SOURCE = '/videos/quiz-sessions-v1.mp4';
 const QUIZ_SCRUB_SOURCE = '/videos/quiz-piano-scrub-v1.mp4';
 
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
+import { homeUiCopy } from '@/lib/homeUiLocale';
+
 export default function SessionVideo({ source }: { source: string }) {
+  const strings = homeUiCopy(useSiteLanguage().language);
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const visible = useRef(false);
@@ -110,7 +114,7 @@ export default function SessionVideo({ source }: { source: string }) {
             poster="/videos/quiz-sessions-poster.webp"
             preload={!nearby || zoomed ? 'none' : scrubEnabled ? 'auto' : 'metadata'}
             muted loop={!scrub} playsInline
-            aria-label="A night at Grandma Jazz"
+            aria-label={strings.clip}
             className={`block h-full w-full object-cover ${zoomed || (scrub && !scrubEnabled) ? 'invisible' : ''}`}
             onError={() => {
               if (!nearby) return;
@@ -126,7 +130,7 @@ export default function SessionVideo({ source }: { source: string }) {
       {blocked && !zoomed && !scrub && (
         <button type="button" className="gj-cta gj-cta--compact absolute bottom-4 left-4 z-20 [--gj-button-bg:#0a0a0a]" onClick={() => {
           void video.current?.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
-        }}>Play video</button>
+        }}>{strings.play}</button>
       )}
     </div>
   );

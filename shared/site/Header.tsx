@@ -504,7 +504,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
                   </NavigationLink>
                 );
               })}
-              {showLanguages && <LanguageSelect />}
+              {showLanguages && <LanguageSelect placement="inline" />}
               <NavigationLink href="/garments/" aria-label="Garments magazine" onClick={handleToggleMenu}
                 className="group py-1 transition-transform duration-300 hover:scale-105">
                 <img src="/images/garments.png" alt="Garments" width={1031} height={218}

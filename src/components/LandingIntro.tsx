@@ -62,7 +62,12 @@ const BAMBOO_RATIO = '428 / 1471';
 // variants fight over source order, and the desktop rule kept losing.
 const BAMBOO_SIZE = 'gj-bamboo';
 
+import { homeCopy } from '../../shared/site/homeLocale';
+import { MarkedCopy } from '../../shared/site/MarkedCopy';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
+
 export default function LandingIntro() {
+  const strings = homeCopy(useSiteLanguage().language).intro;
   const trackRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
@@ -152,10 +157,10 @@ export default function LandingIntro() {
                 {/* Left of the bamboo — eyebrow + the statement */}
                 <div className="order-2 lg:order-1 flex flex-col items-center lg:items-end text-center lg:text-right">
                   <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
-                    Independent hillside café &nbsp;—&nbsp; Kamala, Phuket
+                    {strings.eyebrow}
                   </p>
                   <h2 className="gj-display-title mt-4 sm:mt-6">
-                    Kept in bamboo, <span className="gj-title-accent">darling</span>.
+                    <MarkedCopy text={strings.heading} accent />
                   </h2>
                 </div>
 
@@ -172,7 +177,7 @@ export default function LandingIntro() {
                 {/* Right of the bamboo — supporting line + the two actions */}
                 <div className="order-3 flex flex-col items-center lg:items-start text-center lg:text-left">
                   <p className="gj-home-copy text-[#F5F1E6]/55 max-w-xs">
-                    Bamboo holders, Phuket-roasted coffee and mountain views. No disposable baggies. A little café where <strong className="gj-copy-highlight">the people matter as much as what’s on the counter</strong>.
+                    <MarkedCopy text={strings.copy} />
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-3 mt-6 sm:mt-8">
@@ -181,13 +186,13 @@ export default function LandingIntro() {
                       data-gj-primary="true"
                       className="font-label-mono text-[#B49B73] text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#B49B73]/70 hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
                     >
-                      Come and find us
+                      {strings.visit}
                     </Link>
                     <Link
                       href="/products/"
                       className="font-label-mono text-[#F5F1E6]/50 hover:text-[#F5F1E6]/85 text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#F5F1E6]/20 hover:border-[#F5F1E6]/45 rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5F1E6]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
                     >
-                      Shop the counter
+                      {strings.shop}
                     </Link>
                   </div>
                 </div>
@@ -201,7 +206,7 @@ export default function LandingIntro() {
           <div className="shrink-0 max-w-6xl mx-auto w-full flex flex-col items-center">
             <div className="gj-divider w-full max-w-md border-t" />
             <p className="font-label-mono text-[#e3dcd4]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.28em] mt-8 sm:mt-10 mb-5 sm:mb-7">
-              As seen in
+              {strings.press}
             </p>
             <div ref={pressRef} className="flex w-full max-w-md flex-row items-center justify-center gap-x-4 min-[375px]:gap-x-6 sm:gap-x-10 lg:gap-x-12">
               <a
@@ -250,7 +255,7 @@ export default function LandingIntro() {
           <div className={`${isPlaying ? 'gj-bob' : ''} will-change-transform`}>
             <Image
               src="/images/bamboo-hero.webp"
-              alt="Grandma Jazz's signature plastic-free bamboo joint holder, cut from a single shoot and engraved with the logo"
+              alt={strings.bambooAlt}
               width={428}
               height={1471}
               priority

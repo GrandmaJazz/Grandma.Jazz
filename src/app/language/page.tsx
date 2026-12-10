@@ -4,7 +4,7 @@ import { LanguageSelect } from '../../../shared/site/LanguageSelect';
 
 export const metadata: Metadata = {
   title: 'Choose your language',
-  description: 'Choose a language for our Visit page or learn how to translate the public Grandma Jazz website in your browser.',
+  description: 'Choose a language for the Grandma Jazz homepage, Visit page and Garments newsstand, or learn how to translate the public Grandma Jazz website in your browser.',
   alternates: { canonical: '/language/' },
 };
 
@@ -19,9 +19,9 @@ export default function LanguagePage() {
     <main className="min-h-screen bg-[#0A0A0A] px-5 pb-20 pt-28 text-[#e3dcd4] sm:px-8 sm:pt-36">
       <div className="mx-auto max-w-2xl">
         <h1 className="gj-display-title">Make yourself <span className="gj-title-accent">at home</span>.</h1>
-        <p className="mt-5 leading-relaxed">Choose a language for our Visit page and some navigation links.</p>
+        <p className="mt-5 leading-relaxed">Choose a language for the homepage, Visit page, Garments newsstand and site navigation.</p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <LanguageSelect showMore={false} />
+          <LanguageSelect showMore={false} placement="start" />
           <Link className="gj-cta" href="/visit/">Open the Visit page <span aria-hidden="true">→</span></Link>
         </div>
         <section className="mt-12 border-t border-[#B49B73]/40 pt-8" aria-labelledby="translate-public-pages">

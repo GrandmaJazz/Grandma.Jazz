@@ -4,6 +4,12 @@ The homepage phone uses the existing same-origin `/instagram/?embed=1` gallery.
 The 656-post archive and assets remain on the existing VPS. No other service is
 moved. Reels remain still covers linking to their original Instagram posts.
 
+The public gallery reads that same archive and can show up to six newer
+posts from the existing Behold feed directly after the pinned posts. This is
+a display overlay, not an archive write or a complete backfill. It preserves
+archived rows, avoids duplicates by shortcode, and falls back to the archive
+if the recent feed is unavailable.
+
 ## Components
 
 - Vercel Node route: `/api/internal/instagram-sync`. Requires the exact

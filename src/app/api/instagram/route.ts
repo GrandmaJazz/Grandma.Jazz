@@ -3,45 +3,14 @@
 // Fetched server-side and cached so we stay well within Behold's free tier
 // no matter how much traffic the site gets.
 
-const FEED_ID = 'ouVgFDZCMDn3pIuVGCoa';
-const FEED_URL = `https://feeds.behold.so/${FEED_ID}`;
+import { getBeholdInstagram } from '@/lib/beholdInstagram';
 
-// Refresh at most every 6 hours (Behold updates once a day on the free plan).
 export const revalidate = 21600;
-
-interface BeholdSize {
-  mediaUrl?: string;
-}
-
-interface BeholdPost {
-  id?: string;
-  permalink?: string;
-  mediaType?: string;
-  mediaUrl?: string;
-  prunedCaption?: string;
-  caption?: string;
-  sizes?: {
-    small?: BeholdSize;
-    medium?: BeholdSize;
-    large?: BeholdSize;
-    full?: BeholdSize;
-  };
-  colorPalette?: { dominant?: string };
-}
 
 export async function GET() {
   try {
-    const res = await fetch(FEED_URL, {
-      headers: { Referer: 'https://www.grandmajazz.com/' },
-      next: { revalidate: 21600 },
-    });
-
-    if (!res.ok) {
-      return Response.json({ username: '', profilePictureUrl: null, posts: [] });
-    }
-
-    const data = await res.json();
-    const rawPosts: BeholdPost[] = Array.isArray(data?.posts) ? data.posts : [];
+    const data = await getBeholdInstagram();
+    const rawPosts = Array.isArray(data?.posts) ? data.posts : [];
 
     const posts = rawPosts.map((p) => ({
       id: p.id ?? p.permalink ?? '',

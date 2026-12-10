@@ -7,10 +7,11 @@ import { GarmentsPickupDetails, garmentsPickup } from "../../../../../shared/sit
 import { ReaderPaperFace } from "./ReaderPaperFace";
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, BookOpen, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, BookOpen, RotateCcw, X } from "lucide-react";
 import { shelfRails, shelfReadingOrder, shelfDriftDirection } from "./navigation";
 import { FitSizingLabel, FitSizingNote } from "../../../../../shared/site/GarmentsFitSizingNote";
 import { GARMENTS_INSTAGRAM_PROFILE, garmentsCurrencyLabel, garmentsEditionLabel, garmentsText } from "../../../../../shared/site/garmentsText";
+import { garmentsNewsstandCopy } from "../../../../../shared/site/garmentsNewsstandCopy";
 import { checkoutCurrencies } from "../../../../../shared/site/checkoutCurrencies";
 import { useSiteLanguage } from "../../../../../shared/site/useSiteLanguage";
 import { InstagramButtonLogo } from "../../../../../shared/site/InstagramButtonLogo";
@@ -26,6 +27,8 @@ const Scene = lazy(loadGarmentsScene);
 const browsing: ReaderStatus = { mode: "browsing", slug: null, page: 0, count: 0, zoom: 1, error: null };
 export default function GarmentsPage({ archive = false }: { archive?: boolean }) {
   const [location, navigate] = useLocation();
+  const { language } = useSiteLanguage();
+  const newsstand = garmentsNewsstandCopy(language);
   const base = archive ? "/garments/archive" : "/garments";
   const routeSlug = location.split("/")[archive ? 3 : 2];
   const [manifest, setManifest] = useState<GarmentsManifest | null>(null);
@@ -155,8 +158,9 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
           <div>
             <h1><img className="garments-section-logo" src={manifest?.logo || "/images/garments.png"} alt="Garments" onLoad={() => setLogoLoaded(true)} onError={() => setHeaderReady(true)} onAnimationEnd={event => { if (event.animationName === "garments-logo-reveal") setHeaderReady(true); }} /></h1>
           </div>
-          <section className="garments-intro" aria-label="About Garments" onAnimationEnd={event => { if (event.animationName === "garments-intro-reveal") setIntroReady(true); }}>
-            <p><strong>Vintage, up-cycled, uniquely found.</strong><span>One-of-a-kind clothes with a past, and stories worth keeping. Discover the pieces through our magazine editions.</span></p>
+          <section className="garments-intro" aria-labelledby="garments-intro-hook" lang={language} onAnimationEnd={event => { if (event.animationName === "garments-intro-reveal") setIntroReady(true); }}>
+            <h2 id="garments-intro-hook" className="gj-section-title garments-intro-hook">{newsstand.hookStart}<span className="gj-title-accent">{newsstand.hookAccent}</span></h2>
+            <p className="gj-section-copy">{newsstand.description}</p>
           </section>
           {issue && <p className="garments-issue-title">{issue.title}{issue.publicationDate && <time dateTime={issue.publicationDate}>{issue.publicationDate}</time>}</p>}
         </div>
@@ -194,11 +198,11 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
               </section>}
             <div className="garments-under-shelves">
               <div className="garments-discovery-actions">
-              <a className="gj-cta garments-social-cta" href={GARMENTS_INSTAGRAM_PROFILE} target="_blank" rel="noopener noreferrer"><InstagramButtonLogo size={16} strokeWidth={2} /><span>Garments on Instagram</span><ArrowUpRight aria-hidden="true" /></a>
+              <a className="gj-cta gj-cta--compact garments-social-cta" aria-label="Garments on Instagram" title="Ask us about availability on Instagram" href={GARMENTS_INSTAGRAM_PROFILE} target="_blank" rel="noopener noreferrer"><InstagramButtonLogo size={14} strokeWidth={2} /><span>Instagram</span></a>
               <FitSizingDisclosure />
-              <details ref={editionsMenu} className="garments-edition-details"><summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control">Editions</summary>
+              <details ref={editionsMenu} className="garments-edition-details"><summary className="gj-cta gj-cta--quiet gj-cta--compact garments-text-control" lang={language}>{newsstand.editions}</summary>
                 <div className="garments-edition-panel">
-                {!status.slug && <nav className="garments-tabs" aria-label="Publication collection"><Link className="gj-cta gj-cta--compact garments-text-control" href="/garments" aria-current={!archive ? "page" : undefined}>Newsstand</Link><Link className="gj-cta gj-cta--compact garments-text-control" href="/garments/archive" aria-current={archive ? "page" : undefined}>Archive</Link></nav>}
+                {!status.slug && <nav className="garments-tabs" aria-label="Publication collection"><Link className="gj-cta gj-cta--compact garments-text-control" href="/garments" aria-current={!archive ? "page" : undefined} lang={language}>{newsstand.newsstand}</Link><Link className="gj-cta gj-cta--compact garments-text-control" href="/garments/archive" aria-current={archive ? "page" : undefined} lang={language}>{newsstand.archive}</Link></nav>}
                 {!fallback && !immersive && <div className="garments-controls garments-reader-tools" aria-label="Reader controls">
                   {!immersive && control("Return to newsstand", <ArrowLeft />, () => scene.current?.command("close"), !issue || ["closing", "returning"].includes(status.mode))}
                   {control("Previous page", <ChevronLeft />, () => scene.current?.command("previous"), !issue || busy || status.globalPage === 0 || status.zoom > 1)}
@@ -217,7 +221,6 @@ export default function GarmentsPage({ archive = false }: { archive?: boolean })
                 </div>
               </details>
               </div>
-              <p className="garments-discovery-note">See something you love? Ask us about availability.</p>
             </div>
           </>}
       </main>

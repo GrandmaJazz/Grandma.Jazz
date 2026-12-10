@@ -1,6 +1,10 @@
 // frontend/src/components/CDCardCarousel.tsx
 'use client';
 
+import { homeCopy, fillCopy } from '../../shared/site/homeLocale';
+import { MarkedCopy } from '../../shared/site/MarkedCopy';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
+import { homeUiCopy } from '@/lib/homeUiLocale';
 import type React from 'react';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -62,6 +66,9 @@ type CardsSwiper = SwiperType & {
 };
 
 const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectionStart, onRevealStart, readyToReveal = true, onReady, onUnavailable }) => {
+  const { language } = useSiteLanguage();
+  const strings = homeCopy(language).intro;
+  const ui = homeUiCopy(language);
   // State variables
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [hasSelected, setHasSelected] = useState<boolean>(false);
@@ -331,7 +338,7 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
   // second loading logo starting up here.
   if (isLoading) {
     return loadAttempt > 0
-      ? <p className="text-center text-[#F5F1E6]" role="status">Finding the records…</p>
+      ? <p className="text-center text-[#F5F1E6]" role="status">{strings.finding}</p>
       : <div className="h-full w-full" aria-hidden="true" />;
   }
 
@@ -339,14 +346,14 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
   if (cards.length === 0) {
     return (
       <div className="flex flex-col justify-center items-center gap-5 px-6 text-center text-[#F5F1E6]" role="status">
-        <p className="text-[#B49B73] text-xl">The records aren’t ready just yet.</p>
-        <p className="text-sm">Try again, or come on in without the music.</p>
+        <p className="text-[#B49B73] text-xl">{strings.unavailable}</p>
+        <p className="text-sm">{strings.tryOrSkip}</p>
         <div className="flex flex-wrap justify-center gap-3">
           <button type="button" className="gj-cta" onClick={() => {
             setIsLoading(true);
             setLoadAttempt(attempt => attempt + 1);
-          }}>Try again</button>
-          <button type="button" className="gj-cta gj-cta--quiet" onClick={onUnavailable}>Continue without music</button>
+          }}>{strings.retry}</button>
+          <button type="button" className="gj-cta gj-cta--quiet" onClick={onUnavailable}>{strings.withoutMusic}</button>
         </div>
       </div>
     );
@@ -357,7 +364,7 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
       {/* Title Section */}
       <div className="gj-album-heading text-center opacity-0 animate-[fadeIn_0.45s_ease-out_forwards]">
         <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl text-[#F5F1E6] font-semibold mb-2">
-          Set the <span className="gj-title-accent">mood</span> with me, dear.
+          <MarkedCopy text={strings.mood} accent />
         </h2>
       </div>
 
@@ -444,7 +451,7 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
               className={`flex items-center justify-center gj-card-frame gj-album-sleeve overflow-hidden bg-black ${selectedCard?._id === card._id ? 'gj-sleeve-selected' : ''}`}
               role="button"
               tabIndex={hasSelected ? -1 : 0}
-              aria-label={card.title === 'Music Card' ? `Play record ${i % cards.length + 1}` : `Play ${card.title}`}
+              aria-label={card.title === 'Music Card' ? fillCopy(strings.playNumber, { name: String(i % cards.length + 1) }) : fillCopy(strings.playNamed, { name: card.title })}
               onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleCardClick(card, event.currentTarget); }
               }}
@@ -455,8 +462,8 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
                 style={{ pointerEvents: hasSelected ? 'none' : 'auto' }}
               >
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#0A0A0A] px-6 text-center text-[#B49B73]" aria-hidden="true">
-                  <span className="font-editorial-ultralight text-3xl">{card.title === 'Music Card' ? 'A little music.' : card.title}</span>
-                  <span className="font-label-mono text-xs tracking-[.15em]">Tap to play</span>
+                  <span className="font-editorial-ultralight text-3xl">{card.title === 'Music Card' ? strings.fallbackTitle : card.title}</span>
+                  <span className="font-label-mono text-xs tracking-[.15em]">{strings.tap}</span>
                 </div>
                 {/* Card Image */}
                 {/* Eager images avoid Safari deferring transformed covers.
@@ -487,8 +494,8 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
       {/* A small motion cue makes the card stack's swipe behavior clear. */}
       <div className="gj-album-cue text-center opacity-0 animate-[fadeIn_0.45s_ease-out_0.4s_forwards]">
         <CarouselSpeedControl
-          name="Browse records"
-          label="Hold and slide · tap a cover to play"
+          name={ui.browse}
+          label={ui.slide}
           disabled={hasSelected || cards.length < 2}
           onStep={direction => { stepAlbum(-direction, 520); }}
           onDrive={(speed, seconds, heldSeconds) => {
