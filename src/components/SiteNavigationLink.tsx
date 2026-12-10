@@ -6,15 +6,15 @@ import { GOOGLE_MAPS_URL } from "@/lib/businessDetails";
 import { trackDirections } from "@/lib/publicConversionAnalytics";
 import type { AnchorHTMLAttributes } from "react";
 
-type Props = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; directionsPlacement?: "visit" };
+type Props = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; "data-gj-directions"?: "visit" | "footer" };
 
 // Public sections share the persistent shell and its music player.
-export function SiteNavigationLink({ href, directionsPlacement, onClick, ...props }: Props) {
+export function SiteNavigationLink({ href, "data-gj-directions": placement, onClick, ...props }: Props) {
   const pathname = usePathname();
-  if (href === GOOGLE_MAPS_URL) {
+  if (href === GOOGLE_MAPS_URL && placement) {
     return <a href={href} {...props} onClick={event => {
       onClick?.(event);
-      if (!event.defaultPrevented && pathname) trackDirections(pathname, directionsPlacement ?? "footer");
+      if (!event.defaultPrevented && pathname) trackDirections(pathname, placement);
     }} />;
   }
   if (!href.startsWith("/") || href.startsWith("//")) {

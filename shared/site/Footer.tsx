@@ -140,7 +140,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
               Check the entrance photo and opening hours, then make your way up.
             </p>
             <div className="flex flex-wrap justify-center gap-4 mb-8 lg:mb-5 lg:justify-start">
-              <NavigationLink href={GOOGLE_MAPS_URL} target="_blank" rel="noopener noreferrer" className="gj-cta">
+              <NavigationLink href={GOOGLE_MAPS_URL} data-gj-directions="footer" target="_blank" rel="noopener noreferrer" className="gj-cta">
                 Get directions <span aria-hidden="true">→</span>
               </NavigationLink>
               <NavigationLink href="/visit/" className="gj-cta gj-cta--quiet">
@@ -231,6 +231,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full border border-[#B49B73]/30 bg-transparent hover:border-[#B49B73] hover:bg-[#B49B73]/10 transition-all duration-200 ease-out hover:scale-110"
+                  data-gj-directions="footer"
                   title="Find us on Google Maps"
                 >
                   <MapsIcon pulse={phase(5)} />

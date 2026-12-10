@@ -52,7 +52,7 @@ export default function VisitPage() {
             <p className="mt-6 text-[#F5F1E6]/80"><VisitTranslation text="hours">{BUSINESS_HOURS.display}</VisitTranslation></p>
             <p className="mt-2 text-sm text-[#F5F1E6]/60"><VisitTranslation text="holidays" /></p>
             <SiteNavigationLink
-              directionsPlacement="visit"
+              data-gj-directions="visit"
               href={GOOGLE_MAPS_URL}
               target="_blank"
               rel="noopener noreferrer"
