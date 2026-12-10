@@ -232,12 +232,12 @@ describe("rigid fold geometry", () => {
 });
 
 describe("corner invitation peel", () => {
-  it("moves the crease inward and brings the corner nearly upright without moving the binding", () => {
+  it("doubles the old crease reach and rolls inwards far enough to show the paper reverse without moving the binding", () => {
     for (const aspect of [1.29, 1.4, 1.6]) {
       let previousHeight = 0;
       for (const p of [0, .02, .06, CORNER_PEEL_PEAK]) {
         const fold = boundFold(cornerPeel(1, aspect, p), aspect);
-        for (const x of [0, .2, .5]) for (const y of [-aspect / 2, 0, aspect / 2]) {
+        for (const x of [0, .15, .24]) for (const y of [-aspect / 2, 0, aspect / 2]) {
           expect(foldPoint(x, y, fold)).toMatchObject({ x, y, z: 0 });
         }
         const tip = foldPoint(1, -aspect / 2, fold);
@@ -247,10 +247,11 @@ describe("corner invitation peel", () => {
         previousHeight = tip.z;
         if (p === CORNER_PEEL_PEAK) {
           const degrees = (fold.nx - fold.ny * aspect / 2 - fold.start) / fold.radius * 180 / Math.PI;
-          expect(degrees).toBeCloseTo(88.2, 5);
-          expect(tip.z).toBeGreaterThan(.15);
-          // A bottom-edge point beyond the old tiny crease now has visible lift.
-          expect(foldPoint(.82, -aspect / 2, fold).z).toBeGreaterThan(.04);
+          expect(degrees).toBeCloseTo(122.4, 5);
+          expect(fold.nx - fold.ny * aspect / 2 - fold.start).toBeCloseTo(2 * .28, 7);
+          expect(tip.z).toBeGreaterThan(.35);
+          expect(tip.x).toBeLessThan(.75);
+          expect(foldPoint(.65, -aspect / 2, fold).z).toBeGreaterThan(.1);
         }
       }
     }

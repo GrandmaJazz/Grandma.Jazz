@@ -109,14 +109,15 @@ export function shouldCompleteGesture(distance: number, velocity: number, pageWi
 }
 
 // Idle invitation only: bring the crease farther inward, with a soft roll
-// that stops just short of upright. The driven gesture is independent.
+// that folds over toward the centre and reveals the paper reverse.
+// The driven gesture is independent.
 export const CORNER_PEEL_PEAK = .12;
 export function cornerPeel(width: number, height: number, amount: number): PaperFold {
   const lift = clamp01(amount / CORNER_PEEL_PEAK);
   const heading = Math.PI * .21;
   const nx = Math.cos(heading), ny = -Math.sin(heading);
-  const reach = width * .28;
-  const peakAngle = Math.PI * .49;
+  const reach = width * .56;
+  const peakAngle = Math.PI * .68;
   const cornerProjection = width * nx - height * ny / 2;
   return { nx, ny, start: cornerProjection - reach * lift, radius: reach / peakAngle };
 }

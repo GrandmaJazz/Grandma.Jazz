@@ -194,6 +194,13 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
   --reader-upper: env(safe-area-inset-top, 0px);
   --reader-lower: env(safe-area-inset-bottom, 0px);
 }
+/* The newsstand scrolls; an open reader does not. Its accessible pages
+   and a genuinely tall notice retain their own independent scrolling. */
+html:has(body.garments-active .garments-newsstand.garments-immersive),
+body.garments-active:has(.garments-newsstand.garments-immersive) {
+  overflow: hidden; overscroll-behavior: none;
+}
+.garments-newsstand.garments-immersive { height: var(--reader-height); min-height: 0; overflow: clip; }
 .garments-immersive::before { content: ""; position: fixed; inset: 0; background: #000; z-index: 80; }
 .garments-reader-backdrop { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; background: #000; }
 .garments-return-shelf { position: absolute; opacity: 0; }
@@ -241,7 +248,7 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
 .garments-reader-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; text-align: center; transition: opacity 160ms; }
 .garments-reader-top .garments-reader-caption h2 { font: 400 13px/1.3 "Garments Sans", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .garments-immersive .garments-reader-tools {
-  position: fixed; z-index: 83; top: calc(var(--reader-top) + var(--reader-height) - var(--reader-lower) + 4px);
+  position: fixed; z-index: 83; top: calc(var(--reader-top) + var(--reader-height) - var(--reader-lower) - 52px);
   left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
   height: 48px; padding: 2px 8px; margin: 0; border: 0; gap: 4px;
   background: transparent; transition: opacity 160ms;
@@ -254,6 +261,15 @@ body.garments-active { transform: none; height: auto; width: auto; background: #
   left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
   height: calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower));
   padding: 8px 12px 24px; overflow: auto; overscroll-behavior: contain; background: #0a0a0a;
+}
+/* Keep accessible pages below the toolbar, with their own scroll area. */
+.garments-newsstand.garments-immersive .garments-fallback {
+  --garments-fallback-tools: 66px;
+  top: calc(var(--reader-top) + var(--reader-upper) + var(--garments-fallback-tools));
+  height: max(0px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - var(--garments-fallback-tools)));
+}
+@media (max-width: 480px) {
+  .garments-newsstand.garments-immersive:has(.garments-pickup-disclosure) .garments-fallback { --garments-fallback-tools: 96px; }
 }
 .garments-immersive .garments-fallback > button { display: none; }
 .garments-immersive .garments-fallback ol { display: block; margin: 0 auto; max-width: 900px; }
@@ -355,14 +371,16 @@ body:has(.garments-newsstand) { overflow: hidden; }
 .garments-fit-panel {
   position: fixed; z-index: 13;
   inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
-  bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: 360px; max-height: 55dvh; overflow: auto;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: 360px;
+  max-height: max(0px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 104px));
+  overflow: auto; overscroll-behavior: contain;
   margin-inline: auto; padding: 14px 16px; border: 1px solid #686153; border-radius: 8px;
   background: #121110; color: #f5f1e6; font: 400 13px/1.55 "Garments Sans", sans-serif;
 }
 .garments-fit-sizing-reader > summary { --gj-button-bg: #121110; }
 .garments-fit-sizing-reader .garments-fit-panel {
   top: calc(var(--reader-top, 0px) + env(safe-area-inset-top, 0px) + 64px); bottom: auto;
-  max-height: min(55dvh, calc(var(--reader-height, 100dvh) - 74px));
+  max-height: max(0px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - 80px));
 }
 .garments-fit-panel p { margin: 0 0 8px; }
 .garments-fit-panel a { display: block; width: fit-content; padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; }
@@ -382,12 +400,16 @@ body:has(.garments-newsstand) { overflow: hidden; }
 .garments-pickup-panel {
   position: fixed; z-index: 14; top: calc(var(--reader-top, 0px) + env(safe-area-inset-top, 0px) + 64px);
   inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
-  max-width: 376px; max-height: min(69dvh, calc(var(--reader-height, 100dvh) - 82px)); overflow: auto;
-  margin-inline: auto; padding: 16px 20px; border: 1px solid #686153; border-radius: 8px;
-  background: #121110; color: #f5f1e6; font: 400 14px/1.5 "Garments Sans", sans-serif;
+  max-width: 392px; max-height: max(0px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - 80px));
+  overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+  margin-inline: auto; padding: 16px 18px; border: 1px solid #686153; border-radius: 8px;
+  background: #121110; color: #f5f1e6; font: 400 14px/1.45 "Garments Sans", sans-serif;
 }
-.garments-pickup-panel p { margin: 0 0 12px; }
-.garments-pickup-panel .garments-pickup-price { color: var(--garments-accent); font-size: clamp(38px, 7vw, 56px); font-weight: 700; line-height: 1.08; }
+.garments-pickup-panel p { margin: 0 0 9px; }
+.garments-pickup-panel .garments-purchase-cue { margin-block: 13px; padding-block: 11px; border-block: 1px solid #34332f; }
+.garments-purchase-cue select { max-width: 100%; margin: 0 8px 6px 0; }
+.garments-purchase-cue [aria-live]:empty { display: none; }
+.garments-pickup-panel .garments-pickup-price { color: var(--garments-accent); font-size: clamp(32px, 4vw, 40px); font-weight: 700; line-height: 1.08; }
 .garments-pickup-accent, .garments-pickup-profile { color: var(--garments-accent); }
 .garments-pickup-profile { display: block; width: fit-content; margin-top: 8px; padding-block: 5px; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 480px) {
@@ -397,9 +419,36 @@ body:has(.garments-newsstand) { overflow: hidden; }
   .garments-reader-top:has(.garments-pickup-disclosure) > .garments-edition-status { position: absolute; top: 49px; left: 0; font-size: 9px; padding-inline: 5px; }
 }
 
-@media (max-width: 480px) {
-  .garments-reader-top:has(.garments-pickup-status) .garments-pickup-panel {
-    top: calc(var(--reader-top, 0px) + env(safe-area-inset-top, 0px) + 98px);
-    max-height: min(69dvh, calc(var(--reader-height, 100dvh) - 112px));
+/* A side dock stays beside the book on wide screens, even on an open
+   spread. It only borrows canvas room while one of the notices is open. */
+@media (min-width: 900px), (min-width: 680px) and (orientation: landscape) {
+  .garments-newsstand.garments-immersive { --garments-panel-width: clamp(290px, 26vw, 365px); }
+  .garments-reader-top :is(.garments-pickup-panel, .garments-fit-panel) {
+    width: var(--garments-panel-width); max-width: none; margin: 0;
+    top: calc(var(--reader-top) + var(--reader-upper) + 69px);
+    max-height: max(0px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - 89px));
+    overscroll-behavior: contain; overflow-wrap: anywhere;
   }
+  .garments-reader-top .garments-pickup-panel { left: calc(env(safe-area-inset-left, 0px) + 16px); right: auto; }
+  .garments-reader-top .garments-fit-panel { right: calc(env(safe-area-inset-right, 0px) + 16px); left: auto; }
+  .garments-newsstand.garments-immersive:has(.garments-pickup-disclosure[open]) :is(.garments-stage, .garments-fallback) {
+    left: calc(env(safe-area-inset-left, 0px) + var(--garments-panel-width) + 26px);
+  }
+  .garments-newsstand.garments-immersive:has(.garments-fit-sizing-reader[open]) .garments-fallback {
+    right: calc(env(safe-area-inset-right, 0px) + var(--garments-panel-width) + 26px);
+  }
+  .garments-newsstand.garments-immersive:has(.garments-reader-top :is(.garments-pickup-disclosure, .garments-fit-sizing-reader)[open]) .garments-stage {
+    width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - var(--garments-panel-width) - 26px);
+  }
+}
+/* A compact bottom notice leaves the close and size controls reachable.
+   At shorter heights only the notice itself may scroll. */
+@media (max-width: 679px), (max-width: 899px) and (orientation: portrait) {
+  .garments-reader-top :is(.garments-pickup-panel, .garments-fit-panel) {
+    top: auto;
+    bottom: max(12px, calc(var(--reader-lower) + 8px));
+    max-height: min(64dvh, max(0px, calc(var(--reader-height) - var(--reader-upper) - var(--reader-lower) - 108px)));
+    overscroll-behavior: contain; overflow-wrap: anywhere;
+  }
+  .garments-reader-top .garments-pickup-panel { padding: 14px 16px; }
 }

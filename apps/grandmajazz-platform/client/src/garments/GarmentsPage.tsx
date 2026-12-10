@@ -306,7 +306,7 @@ function PickupDisclosure({ edition, showStaticStatus }: { edition: GarmentsIssu
       });
     }}>
       <summary className="gj-cta gj-cta--compact" lang={language} aria-label={`${pickup.price} · ${garmentsText(language, "pickupDetails")} · ${garmentsEditionLabel(language, edition.issueNumber)}`} aria-controls={panelId}>{pickup.price}</summary>
-      <div id={panelId} className="garments-pickup-panel">{expanded ? <EditionPurchase slug={edition.slug} /> : null}<GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber} /></div>
+      <div id={panelId} className="garments-pickup-panel"><GarmentsPickupDetails {...pickup} issueNumber={edition.issueNumber}>{expanded && <EditionPurchase slug={edition.slug} />}</GarmentsPickupDetails></div>
     </details>
   </>;
 }

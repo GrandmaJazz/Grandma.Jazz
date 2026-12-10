@@ -2,7 +2,7 @@
 
 The existing corner-peel page-turn prompt is an approved part of the reader. Preserve it alongside the actual page turn when changing performance, buffering or touch handling.
 
-- On opening an edition, show the existing gentle lower-corner demonstration once the cover, paper reverse and decoded neighbouring preview are available. Keep its two small lifts and rests, timing, appearance and dismissal on real interaction. Do not replay it on every page.
+- On opening an edition, show the existing gentle lower-corner demonstration once the cover, paper reverse and decoded neighbouring preview are available. Keep its two soft lifts and rests, timing and dismissal on real interaction. The lower corner rolls inward over the face far enough to show the paper reverse, with twice the original reach and a fixed spine. Do not replay it on every page.
 - The prompt may use an already decoded neighbour preview. An actual turn still prepares and uploads every required full-resolution artwork/reverse before the gesture commits. Keep the current page visible while required artwork loads.
 - Slow speculative loading must leave the prompt eligible. Completion of the artwork buffer or paper reverse re-arms the pending cue. Keep timers bounded and clean them on close, blur, gesture cancellation, resize and disposal.
 - Preserve the broad fold geometry, soft initial pickup, closer engaged finger tracking, faster velocity-sensitive release, progressive reversal, one-page ordering and memory budgets. Keep native page zoom and readable accessible HTML when optional3D is unavailable.
