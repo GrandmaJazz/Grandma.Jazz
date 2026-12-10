@@ -1,3 +1,4 @@
+import { emailOnlyFamilyBookingEnabled, makeFamilyBookingLink } from "./events/familyBookingLink";
 import { familyWelcomeEnabled } from "./familyWelcome";
 import { Router } from "express";
 import { z } from "zod";
@@ -84,7 +85,13 @@ export function familySignupRouter(dependencies: SignupDependencies) {
 
       // Membership and the new transactional welcome are independent of optional marketing.
       res.set("Cache-Control", "no-store");
-      res.status(201).json({ ...member, mailchimpAdded, emailSent: false, emailQueued });
+      const now = Date.now();
+      const eventSlug = typeof req.body?.eventBookingSlug === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(req.body.eventBookingSlug)
+        ? req.body.eventBookingSlug : null;
+      const eventBookingProof = emailOnlyFamilyBookingEnabled() && eventSlug
+        ? makeFamilyBookingLink({ purpose:"new-member", memberId:member.id, email:validation.data.email,
+          eventId:eventSlug, ageConfirmed:false, issuedAt:now, expiresAt:now + 15 * 60_000 }) : undefined;
+      res.status(201).json({ ...member, mailchimpAdded, emailSent: false, emailQueued, eventBookingProof });
     } catch (error) {
       res.set("Cache-Control", "private, no-store");
       if (error instanceof FamilyDisplayNameTakenError) {

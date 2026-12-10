@@ -6,6 +6,7 @@ import { rateLimit } from "../security";
 import { registerAttendee } from "../registrationService";
 import { enqueueTicketResend } from "../emails";
 import { eventsConfig } from "../config";
+import { emailOnlyFamilyBookingEnabled, readFamilyBookingLink } from "../familyBookingLink";
 import { createHash } from "node:crypto";
 import { FERRY_SLUG, ferryAuthorized } from "../ferryBooking";
 import { familyReservationsEnabled, sendFamilyReservationCode, validReservationEmail, validateFamilyReservationCode } from "../familyReservationProof";
@@ -67,7 +68,7 @@ export function publicRouter(): Router {
   r.post("/events/:slug/family-code", rateLimit("family-code", 4, 1 / 40), async (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     try {
-      if (req.params.slug === FERRY_SLUG || !familyReservationsEnabled()) { res.status(404).json({error: "Event not found"}); return; }
+      if (req.params.slug === FERRY_SLUG || !familyReservationsEnabled() || emailOnlyFamilyBookingEnabled()) { res.status(404).json({error: "Event not found"}); return; }
       const [event] = await db.select().from(events)
         .where(and(eq(events.slug, req.params.slug), eq(events.status, "published"))).limit(1);
       if (!event || !await requiresFamily(event.businessId)) { res.status(404).json({error: "Event not found"}); return; }
@@ -103,7 +104,13 @@ export function publicRouter(): Router {
           req.body?.termsAccepted !== true || (event.minAge != null && req.body?.ageConfirmed !== true)) {
         res.status(400).json({error:"Enter your Family name and email and confirm the booking details."}); return;
       }
+      const verified = emailOnlyFamilyBookingEnabled()
+        ? readFamilyBookingLink(req.body?.eventBookingProof, "new-member") : null;
+      if (emailOnlyFamilyBookingEnabled() && (verified?.email !== email || verified?.eventId !== event.slug)) {
+        res.status(401).json({error:"Please refresh and use your signup email under “I’m already Family.”"}); return;
+      }
       const result = await registerAttendee({eventId:event.id,fullName:name,email,phone:"",
+        verifiedFamilyMemberId:verified?.memberId,
         termsAccepted:true,ageConfirmed:req.body.ageConfirmed === true,marketingConsent:false,
         idempotencyKey,source:"public",familyIdentityBooking:true});
       if (!result.ok) {
@@ -339,6 +346,7 @@ function publicEventDetail(event: typeof events.$inferSelect, venue: typeof venu
     canonicalUrl: `${eventsConfig.publicUrl}/events/${event.slug}`,
     familyRequired,
     familyIdentityBooking: familyRequired,
+    familyEmailBooking: familyRequired && emailOnlyFamilyBookingEnabled(),
     emailAvailable: familyRequired || eventsConfig.emailMode === "resend",
     registration: {
       state: reg.state,

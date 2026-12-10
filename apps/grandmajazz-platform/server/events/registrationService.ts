@@ -4,7 +4,7 @@ import { generateTicketReference, normalizeEmail, normalizePhone, ticketToken, t
 import { enqueueRegistrationConfirmation, enqueueFamilyReservationTicket } from "./emails";
 import { enqueueQuizHostSignup } from "./quizHostNotifications";
 import type { PoolClient } from "pg";
-import { indexFamilyIdentities, selectFamilyRecordForEmail } from "./familyIdentity";
+import { indexFamilyIdentities, selectFamilyRecordForEmail, selectUniqueFamilyRecordForEmail } from "./familyIdentity";
 import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, FERRY_CONFIRM_PREFIX, ferryAuthorized, ferryEmailMode, ferryIdentityMatches, enqueueFerryGuest } from "./ferryBooking";
 import { quizHostConfig } from "./quizHostNotifications";
 import { FAMILY_EVENT_NAME_BOOKED, familyDisplayNameBooked } from "../familyDisplayNameUniqueness";
@@ -30,6 +30,9 @@ export type RegistrationInput = {
   familyEmailVerified?: boolean;
   /** Dedicated name-and-email route. It must never expose the returned ticket credentials. */
   familyIdentityBooking?: boolean;
+  /** These can only come from an authenticated route, never a submitted name or id. */
+  verifiedFamilyMemberId?: string;
+  ticketDeliveredByClaimLink?: boolean;
 };
 
 export type RegistrationResult =
@@ -45,7 +48,7 @@ export type RegistrationResult =
 export async function registerAttendee(input: RegistrationInput): Promise<RegistrationResult> {
   const emailNorm = normalizeEmail(input.email);
   const phoneNorm = normalizePhone(input.phone);
-  if (!input.fullName.trim() || !emailNorm.includes("@") || (!input.familyIdentityBooking && !input.phone.trim())) {
+  if ((!input.fullName.trim() && !input.verifiedFamilyMemberId) || !emailNorm.includes("@") || (!input.familyIdentityBooking && !input.phone.trim())) {
     return { ok: false, code: "invalid", message: input.familyIdentityBooking ? "Enter your Family name and email." : "Name, email and phone are required" };
   }
   if (!input.termsAccepted) {
@@ -138,10 +141,14 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     if (enforceFamily) {
       const { rows } = await client.query(`SELECT f.id,f.title,f.name,f.email,f.created_at AS "createdAt"
         FROM family_members f LEFT JOIN family_member_moderation m ON m.member_id=f.id WHERE m.member_id IS NULL`);
-      const family = selectFamilyRecordForEmail(emailNorm, rows);
-      if (!family || (input.familyIdentityBooking && !ferryIdentityMatches(family, input.fullName))) {
+      const family = input.verifiedFamilyMemberId
+        ? selectUniqueFamilyRecordForEmail(emailNorm, rows)
+        : selectFamilyRecordForEmail(emailNorm, rows);
+      if (!family || (input.verifiedFamilyMemberId
+        ? input.verifiedFamilyMemberId !== family.id
+        : input.familyIdentityBooking && !ferryIdentityMatches(family, input.fullName))) {
         await client.query("ROLLBACK");
-        return { ok: false, code: "family_required", message: input.familyIdentityBooking
+        return { ok: false, code: "family_required", message: input.verifiedFamilyMemberId ? "We couldn’t verify your booking. Start again with the email you joined with." : input.familyIdentityBooking
           ? "We couldn’t match that pair. Try the Family name on your brick and the email you joined with."
           : "Every attendee needs their own Family name. Please join the Family or use your existing Family email." };
       }
@@ -251,7 +258,7 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     }
     await enqueueQuizHostSignup(client, registrationId);
     if (ferry && familyIdentity) await enqueueFerryGuest(client,{businessId:event.business_id,eventId:event.id,registrationId,email:emailNorm,identity:familyIdentity,reference});
-    if (enforceFamily && familyIdentity) await enqueueFamilyReservationTicket(client,{
+    if (enforceFamily && familyIdentity && !input.ticketDeliveredByClaimLink) await enqueueFamilyReservationTicket(client,{
       businessId:event.business_id, eventId:event.id, registrationId, email:emailNorm,
       ticketId, reference, eventTitle:event.title, startsAt:event.starts_at, timezone:event.timezone, identity:familyIdentity,
     });

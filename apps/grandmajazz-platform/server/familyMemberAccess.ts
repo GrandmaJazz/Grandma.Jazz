@@ -33,7 +33,7 @@ const expired = "This link or session has expired. Request a fresh link to your 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const randomToken = () => randomBytes(32).toString("base64url");
 const cookieOptions = { path: PATH, httpOnly: true, sameSite: "strict" as const, secure: true };
-const readCookie = (req: Request) => {
+export const readFamilyBrickSessionHash = (req: Request) => {
   const token = (req.headers.cookie || "").split(/;\s*/).find(value => value.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
   return token && TOKEN.test(token) ? hash(token) : null;
 };
@@ -50,7 +50,7 @@ export function familyMemberAccessRouter(dependencies: AccessDependencies) {
     return requireSameOrigin(req, res, next);
   });
   router.get("/session", rateLimit("family-brick-session", 30, 1), async (req, res) => {
-    const session = readCookie(req);
+    const session = readFamilyBrickSessionHash(req);
     if (!dependencies.enabled() || !session) { res.json({ enabled: dependencies.enabled(), member: null }); return; }
     try {
       const member = await repository.current(session);
@@ -101,7 +101,7 @@ export function familyMemberAccessRouter(dependencies: AccessDependencies) {
   }
   router.post("/title", rateLimit("family-brick-title", 10, 1 / 10), async (req, res) => {
     if (!dependencies.enabled()) { res.status(503).json({ error: failure }); return; }
-    const session = readCookie(req), parsed = titleSchema.safeParse(req.body);
+    const session = readFamilyBrickSessionHash(req), parsed = titleSchema.safeParse(req.body);
     if (!session) { noSession(res); return; }
     if (!parsed.success) { res.status(400).json({ error: "Choose a Family title." }); return; }
     try {
@@ -114,7 +114,7 @@ export function familyMemberAccessRouter(dependencies: AccessDependencies) {
   });
 
   router.post("/sign-out", rateLimit("family-brick-sign-out", 15, 1 / 10), async (req, res) => {
-    const session = readCookie(req);
+    const session = readFamilyBrickSessionHash(req);
     try {
       if (session) await repository.signOut(session);
       res.clearCookie(COOKIE, cookieOptions);

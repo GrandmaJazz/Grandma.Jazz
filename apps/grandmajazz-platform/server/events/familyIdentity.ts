@@ -2,7 +2,7 @@ import { pool } from "../db";
 import { familyDisplayName, familyTileUrl } from "../familyEmailIdentity";
 import type { EventFamilyIdentity } from "@shared/events-familyIdentity";
 
-type FamilyRow = { title: string; name: string; email: string; createdAt?: Date | string | null };
+export type FamilyRow = { title: string; name: string; email: string; createdAt?: Date | string | null };
 export const normalizeFamilyEmail = (email: string) => email.trim().toLowerCase();
 
 function storedEmail(value: string): string | null {
@@ -64,6 +64,22 @@ export function familyEmailsMatching(query: string, identities: Map<string, Even
 }
 
 /** Match an active Family record using the same canonical display-identity rules. */
+export function selectUniqueFamilyRecordForEmail(email: string, rows: (FamilyRow & { id: string })[]) {
+  const matching = rows.filter(row => storedEmail(row.email || "") === normalizeFamilyEmail(email));
+  return matching.length === 1 ? selectFamilyRecordForEmail(email, matching) : null;
+}
+
+export async function uniqueFamilyRecordForEmail(email: string) {
+  const { rows } = await pool.query<FamilyRow & { id: string }>(`SELECT f.id, f.title, f.name, f.email, f.created_at AS "createdAt"
+    FROM family_members f LEFT JOIN family_member_moderation m ON m.member_id=f.id
+    WHERE m.member_id IS NULL AND (
+      lower(btrim(f.email))=$1 OR f.email=$2 OR
+      CASE WHEN f.email ~ '^[A-Za-z0-9+/]+={0,2}$' AND length(f.email) % 4=0
+        THEN lower(btrim(encode(decode(f.email, 'base64'), 'escape')))=$1 ELSE false END)
+    LIMIT 2`, [normalizeFamilyEmail(email), Buffer.from(normalizeFamilyEmail(email)).toString("base64")]);
+  return selectUniqueFamilyRecordForEmail(email, rows);
+}
+
 export function selectFamilyRecordForEmail(email: string, rows: (FamilyRow & { id: string })[]) {
   const normalized = normalizeFamilyEmail(email);
   const identity = indexFamilyIdentities(rows).get(normalized);
