@@ -6,36 +6,25 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { useLogoPulse } from '../../shared/site/useLogoPulse';
 import '../../shared/site/site-chrome.css';
+import './landing-bamboo.css';
 import { useMusicPlayer } from '@/contexts/MusicPlayerContext';
 
 /**
  * The first thing you read once the record player slides away.
  *
  * SCROLL CHOREOGRAPHY:
- * The opening screen is PINNED. The first stretch of scroll moves nothing on
- * the page — it only lifts the bamboo up and out of the top of the frame. The
- * words, the actions and the press band all hold dead still. The moment the
- * bamboo has cleared, the pin releases and the whole page scrolls on as
- * normal. Bamboo first, page second, with no dead scroll in between.
+ * The opening screen is PINNED. The cap pops first and moves ahead of the
+ * bamboo. The body rises naturally with the page for the last quarter of the
+ * pop; the cap is still on screen at that point and keeps moving faster.
+ * The words, actions and press band stay pinned until the body clears.
  *
- * WHY THE BAMBOO IS NOT ANIMATED BY JAVASCRIPT:
- * It used to be moved by a requestAnimationFrame loop writing a transform each
- * frame. That is smooth enough on a desktop and visibly not smooth on a phone:
- * the browser scrolls on the compositor thread while JavaScript runs on the
- * main thread, so a JS-driven transform is always chasing the scroll a frame
- * behind, and during momentum scrolling it stutters.
- *
- * So the bamboo is not animated at all. It sits in its own absolutely
- * positioned layer inside the scroll track, at a fixed spot, and simply
- * scrolls away with the page exactly like any other element on any other
- * page — native, compositor-driven, perfectly smooth. What is pinned is
- * everything ELSE: the words and the press band sit in a `sticky` layer that
- * holds still while the bamboo passes them.
+ * CSS ties the lightweight cap transform to native scrolling. On older
+ * browsers only the cap's short animation is scrubbed, with no layout reads
+ * while scrolling. The body and content are always native sticky layers.
  *
  * The grid keeps a spacer where the bamboo visually sits, so the three-column
- * desktop layout and the stacked mobile layout are unchanged. JavaScript now
- * runs only on mount and on resize — never per frame — to measure two things:
- * how tall the track has to be, and where the bamboo layer sits inside it.
+ * desktop layout and the stacked mobile layout are unchanged. Measure the
+ * seat and track when the viewport or content size changes, not on scroll.
  *
  * The bamboo has a steady 88 BPM CSS bounce while the music plays.
  * Reduced-motion settings turn it off.
@@ -61,6 +50,8 @@ const BAMBOO_RATIO = '428 / 1471';
 // class rather than Tailwind variants because two competing arbitrary media
 // variants fight over source order, and the desktop rule kept losing.
 const BAMBOO_SIZE = 'gj-bamboo';
+const BAMBOO_SIZES = '(max-width: 1023px) 23vw, 180px';
+const BODY_START = .75;
 
 import { homeCopy } from '../../shared/site/homeLocale';
 import { MarkedCopy } from '../../shared/site/MarkedCopy';
@@ -71,19 +62,37 @@ export default function LandingIntro() {
   const trackRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
-  const layerRef = useRef<HTMLDivElement>(null);
+  const capRef = useRef<HTMLDivElement>(null);
 
   const { isPlaying } = useMusicPlayer();
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
 
-  // Measure on mount and on resize only. Never per frame.
   useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const nativePop = CSS.supports('animation-timeline', 'scroll(root block)')
+      && CSS.supports('animation-range-start', '1px');
+    let scrollStart = 0, popLength = 0;
+    let queued = 0, lastPosition = -1;
+    let fallbackPop: Animation | undefined;
+    const scrubFallback = () => {
+      queued = 0;
+      if (!fallbackPop || motion.matches || !popLength) return;
+      const position = Math.max(0, Math.min(1, (window.scrollY - scrollStart) / popLength));
+      if (position === lastPosition) return;
+      lastPosition = position;
+      fallbackPop.currentTime = position * 1000;
+    };
+    const onScroll = () => {
+      if (queued || !fallbackPop || motion.matches) return;
+      if ((lastPosition === 0 && window.scrollY <= scrollStart)
+        || (lastPosition === 1 && window.scrollY >= scrollStart + popLength)) return;
+      queued = requestAnimationFrame(scrubFallback);
+    };
     const measure = () => {
       const track = trackRef.current;
       const screen = screenRef.current;
       const spacer = spacerRef.current;
-      const layer = layerRef.current;
-      if (!track || !screen || !spacer || !layer) return;
+      if (!track || !screen || !spacer) return;
 
       // Measure the seat directly relative to the screen. offsetParent chains
       // can jump out of this section on Safari and reserve an enormous track.
@@ -95,26 +104,50 @@ export default function LandingIntro() {
       // scrolling reveals the rest of the content and its actions.
       screen.style.top = '0px';
 
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce) {
-        // No pin, no track, no separate layer — one ordinary screen.
+      if (motion.matches || !CSS.supports('clip-path', 'polygon(0 0, 100% 0, 100% 100%)')) {
+        // The original still is visible in the seat, with no expanded track.
         track.style.height = 'auto';
-        layer.style.display = 'none';
-        spacer.style.visibility = 'visible';
+        track.removeAttribute('data-bamboo-ready');
+        fallbackPop = undefined;
         return;
       }
 
-      layer.style.display = '';
-      spacer.style.visibility = 'hidden';
-      layer.style.top = `${top}px`;
+      const height = spacer.getBoundingClientRect().height;
+      const lift = Math.max(28, Math.min(56, Math.round(height * .10)));
+      // The record intro can translate the whole homepage by a viewport
+      // before revealing it. Use the track's layout position, not that
+      // visually shifted rectangle. None of the track's parents is sticky.
+      scrollStart = 0;
+      for (let node: HTMLElement | null = track; node; node = node.offsetParent as HTMLElement | null) {
+        scrollStart += node.offsetTop;
+      }
+      popLength = lift / BODY_START;
+      // Only the upper third of the photograph is the cap. Leave a small
+      // margin beyond it so its tilt and shadow clear the viewport as well.
+      const capExit = top + height * .334 + 24;
+      track.style.setProperty('--gj-bamboo-seat', `${top}px`);
+      track.style.setProperty('--gj-bamboo-img-height', `${height}px`);
+      track.style.setProperty('--gj-bamboo-lift', `${lift}px`);
+      track.style.setProperty('--gj-bamboo-pop-start', `${scrollStart}px`);
+      track.style.setProperty('--gj-bamboo-pop-end', `${scrollStart + popLength}px`);
+      // The cap already moves at scroll speed in its absolute layer. Add
+      // only the difference between that travel and each desired position.
+      track.style.setProperty('--gj-bamboo-pop-launch', `${popLength * .30 - capExit * .17}px`);
+      track.style.setProperty('--gj-bamboo-pop-overlap', `${lift - capExit * .51}px`);
+      track.style.setProperty('--gj-bamboo-pop-clear', `${popLength - capExit}px`);
+      track.toggleAttribute('data-bamboo-native-pop', nativePop);
+      track.setAttribute('data-bamboo-ready', '');
 
-      // The track is exactly one screen (the pin) plus the distance the bamboo
-      // has to travel to clear the top — no more. That is what makes the
-      // handover seamless: the moment the bamboo is out of sight the track is
-      // spent, so the page starts moving instead of eating a stretch of scroll
-      // that answers with nothing.
-      const travel = Math.max(0, top + spacer.offsetHeight + 16);
+      // Leave exactly enough pinned scroll for the opening and to clear the
+      // body. The content then flows on without a stop or a timed delay.
+      const travel = Math.max(0, top + height + lift + 16);
       track.style.height = `${Math.round(screen.offsetHeight + travel)}px`;
+      if (!nativePop && capRef.current?.getAnimations) {
+        fallbackPop = capRef.current.getAnimations().find(a => 'animationName' in a && a.animationName === 'gj-bamboo-pop');
+        lastPosition = -1;
+        if (queued) cancelAnimationFrame(queued);
+        scrubFallback();
+      }
     };
 
     measure();
@@ -123,6 +156,8 @@ export default function LandingIntro() {
     const t = setTimeout(measure, 250);
     window.addEventListener('resize', measure);
     window.addEventListener('orientationchange', measure);
+    if (!nativePop) window.addEventListener('scroll', onScroll, { passive: true });
+    motion.addEventListener('change', measure);
     const observer = new ResizeObserver(measure);
     if (screenRef.current) observer.observe(screenRef.current);
     if (spacerRef.current) observer.observe(spacerRef.current);
@@ -133,15 +168,18 @@ export default function LandingIntro() {
       observer.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
+      window.removeEventListener('scroll', onScroll);
+      motion.removeEventListener('change', measure);
+      if (queued) cancelAnimationFrame(queued);
     };
   }, []);
 
   return (
     <section className="relative bg-[#181818] w-full">
 
-      {/* ── The scroll track. Its height is measured at runtime; the class is
-          only a sane value for the first paint and for no-JS. */}
-      <div ref={trackRef} className="relative h-[155svh]">
+      {/* The track grows only after the first measurement. Without JS the
+          original still and opening copy remain in the normal page flow. */}
+      <div ref={trackRef} className="gj-bamboo-track relative">
 
         {/* ── The pinned layer: everything that holds still ─────────────── */}
         <div ref={screenRef} className="sticky top-0 min-h-[100svh] w-full flex flex-col px-6 sm:px-10 pt-20 pb-4 sm:pb-8">
@@ -169,10 +207,12 @@ export default function LandingIntro() {
                     the bamboo itself lives in the scrolling layer below. */}
                 <div
                   ref={spacerRef}
-                  aria-hidden="true"
                   style={{ aspectRatio: BAMBOO_RATIO }}
-                  className={`order-1 lg:order-2 flex-shrink-0 mx-auto ${BAMBOO_SIZE}`}
-                />
+                  className={`relative order-1 lg:order-2 flex-shrink-0 mx-auto ${BAMBOO_SIZE}`}
+                >
+                  <Image src="/images/bamboo-hero.webp" alt={strings.bambooAlt} width={428} height={1471}
+                    priority sizes={BAMBOO_SIZES} className="gj-bamboo-still select-none drop-shadow-2xl" draggable={false} />
+                </div>
 
                 {/* Right of the bamboo — supporting line + the two actions */}
                 <div className="order-3 flex flex-col items-center lg:items-start text-center lg:text-left">
@@ -243,25 +283,20 @@ export default function LandingIntro() {
           </div>
         </div>
 
-        {/* ── The bamboo's own layer. Absolute inside the track, so it scrolls
-            away with the page natively — no JavaScript in the scroll path at
-            all, which is what makes it smooth on a phone. `top` is set by the
-            measurement above so it lands exactly on its seat in the grid. */}
-        <div
-          ref={layerRef}
-          className="absolute left-0 right-0 z-[1] flex justify-center px-6 sm:px-10 pointer-events-none"
-          style={{ top: 0 }}
-        >
-          <div className={`${isPlaying ? 'gj-bob' : ''} will-change-transform`}>
-            <Image
-              src="/images/bamboo-hero.webp"
-              alt={strings.bambooAlt}
-              width={428}
-              height={1471}
-              priority
-              sizes="(max-width: 1024px) 45vw, 24vw"
-              className={`block w-auto object-contain select-none drop-shadow-2xl ${BAMBOO_SIZE}`}
-            />
+        {/* The cap springs ahead of the scroll before the body leaves its seat. */}
+        <div className="gj-bamboo-scenes absolute inset-x-0 z-[1] pointer-events-none">
+          <div className="gj-bamboo-body-stage">
+            <div className={`gj-bamboo-piece${isPlaying ? ' gj-bob' : ''}`}>
+              <span className="gj-bamboo-mouth" aria-hidden="true" />
+              <Image src="/images/bamboo-hero.webp" alt={strings.bambooAlt} width={428} height={1471}
+                priority sizes={BAMBOO_SIZES} className="gj-bamboo-art gj-bamboo-body-slice select-none" draggable={false} />
+            </div>
+          </div>
+          <div ref={capRef} className="gj-bamboo-cap-stage" aria-hidden="true">
+            <div className={`gj-bamboo-piece${isPlaying ? ' gj-bob' : ''}`}>
+              <Image src="/images/bamboo-hero.webp" alt="" width={428} height={1471}
+                priority sizes={BAMBOO_SIZES} className="gj-bamboo-art gj-bamboo-cap-slice select-none" draggable={false} />
+            </div>
           </div>
         </div>
       </div>
