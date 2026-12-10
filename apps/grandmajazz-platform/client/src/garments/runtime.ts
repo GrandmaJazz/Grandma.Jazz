@@ -341,12 +341,14 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     clearHint(false);
     hintAfter(delay, () => {
       if (!hintEligible || !active || mode !== "reading" || drag || busyPage || animation) return;
-      const next = archiveTurn(logical, archive.pages.length, true, "forward");
-      if (!next) return;
-      // The invitation peel can use decoded previews; only a real turn needs full detail.
-      // Keep eligibility after a slow load: buffer/paper completion will re-arm it.
-      if (!reverseAt(logical) || next.required.some(index => !textures?.get(index))) { if (++hintRetries < 20) queueHint(180); return; }
-      next.required.forEach(index => { const texture = textures?.get(index); if (texture) renderer.initTexture?.(texture); });
+      const next = readerTurn("forward");
+      if (!next || next.right < 0 || next.right === next.front) return;
+      // The invitation lifts a single cover with the camera unchanged. Wait
+      // for its own art, paper and the revealed page, not the hidden left face
+      // of a desktop spread. Decoded previews are enough for the cue.
+      const cueFaces = [next.front, next.right];
+      if (!turnReverse(next) || cueFaces.some(index => !textures?.get(index))) { if (++hintRetries < 20) queueHint(180); return; }
+      cueFaces.forEach(index => { const texture = textures?.get(index); if (texture) renderer.initTexture?.(texture); });
       hintEligible = false; hintVisible = true; direction = "forward"; corner = 1;
       // Preview the actual sheet without changing the index or widening the cover camera.
       prepareSheet(0);
@@ -670,7 +672,10 @@ export function createReader(host: HTMLDivElement, issues: GarmentsIssue[], cb: 
     active.leftGroup.visible = !narrow && !coverOnly;
     active.rightGroup.visible = narrow || archive.pages[logical]?.pageType !== "closing";
     map(active.left, leftTexture(active.rightGroup.visible ? logical - 1 : logical) || reverseAt(logical));
-    map(active.right, textures.get(logical));
+    // A speculative buffer can finish halfway through the invitation. Its
+    // refresh must not repaint the cover onto the sheet underneath the cue.
+    const underlay = hintVisible && currentTurn ? currentTurn.right : logical;
+    map(active.right, textures.get(underlay));
     active.leftStack.scale.z = Math.max(0.08, logical / n);
     active.rightStack.scale.z = Math.max(0.08, (n - logical) / n);
     active.leftGroup.rotation.set(0, 0, 0); active.leftGroup.position.z = 0;
