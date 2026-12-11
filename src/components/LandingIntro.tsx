@@ -13,13 +13,13 @@ import { useMusicPlayer } from '@/contexts/MusicPlayerContext';
  * The first thing you read once the record player slides away.
  *
  * SCROLL CHOREOGRAPHY:
- * The opening screen is PINNED. The cap pops first and moves ahead of the
- * bamboo. The body rises naturally with the page for the last quarter of the
- * pop; the cap is still on screen at that point and keeps moving faster.
+ * The opening screen is PINNED. One comfortable swipe lifts the cap and
+ * another clears the tube. The body starts rising in the last quarter of
+ * the cap lift, without a snap, timed delay, or separate gesture handler.
  * The words, actions and press band stay pinned until the body clears.
  *
  * CSS ties the lightweight cap transform to native scrolling. On older
- * browsers only the cap's short animation is scrubbed, with no layout reads
+ * browsers only the cap animation is scrubbed, with no layout reads
  * while scrolling. The body and content are always native sticky layers.
  *
  * The grid keeps a spacer where the bamboo visually sits, so the three-column
@@ -52,6 +52,7 @@ const BAMBOO_RATIO = '428 / 1471';
 const BAMBOO_SIZE = 'gj-bamboo';
 const BAMBOO_SIZES = '(max-width: 1023px) 23vw, 180px';
 const BODY_START = .75;
+const CAP_SWIPE_RATIO = .86;
 
 import { homeCopy } from '../../shared/site/homeLocale';
 import { MarkedCopy } from '../../shared/site/MarkedCopy';
@@ -113,7 +114,13 @@ export default function LandingIntro() {
       }
 
       const height = spacer.getBoundingClientRect().height;
-      const lift = Math.max(28, Math.min(56, Math.round(height * .10)));
+      // Base both swipe distances on the scene's rendered size, not time.
+      // The cap clears sooner visually, so include the small offscreen
+      // allowance and the overlapping start of the body in the balance.
+      const bodyTravel = Math.max(0, top + height + 16);
+      const capExit = top + height * .334 + 24;
+      popLength = Math.ceil(Math.max(capExit, bodyTravel * CAP_SWIPE_RATIO));
+      const lift = Math.round(popLength * BODY_START);
       // The record intro can translate the whole homepage by a viewport
       // before revealing it. Use the track's layout position, not that
       // visually shifted rectangle. None of the track's parents is sticky.
@@ -121,27 +128,20 @@ export default function LandingIntro() {
       for (let node: HTMLElement | null = track; node; node = node.offsetParent as HTMLElement | null) {
         scrollStart += node.offsetTop;
       }
-      popLength = lift / BODY_START;
-      // Only the upper third of the photograph is the cap. Leave a small
-      // margin beyond it so its tilt and shadow clear the viewport as well.
-      const capExit = top + height * .334 + 24;
       track.style.setProperty('--gj-bamboo-seat', `${top}px`);
       track.style.setProperty('--gj-bamboo-img-height', `${height}px`);
       track.style.setProperty('--gj-bamboo-lift', `${lift}px`);
       track.style.setProperty('--gj-bamboo-pop-start', `${scrollStart}px`);
       track.style.setProperty('--gj-bamboo-pop-end', `${scrollStart + popLength}px`);
-      // The cap already moves at scroll speed in its absolute layer. Add
-      // only the difference between that travel and each desired position.
-      track.style.setProperty('--gj-bamboo-pop-launch', `${popLength * .30 - capExit * .17}px`);
-      track.style.setProperty('--gj-bamboo-pop-overlap', `${lift - capExit * .51}px`);
+      // The absolute layer already travels with the page. Offset the
+      // extra scroll distance so the cap never shoots ahead of the finger.
       track.style.setProperty('--gj-bamboo-pop-clear', `${popLength - capExit}px`);
       track.toggleAttribute('data-bamboo-native-pop', nativePop);
       track.setAttribute('data-bamboo-ready', '');
 
       // Leave exactly enough pinned scroll for the opening and to clear the
       // body. The content then flows on without a stop or a timed delay.
-      const travel = Math.max(0, top + height + lift + 16);
-      track.style.height = `${Math.round(screen.offsetHeight + travel)}px`;
+      track.style.height = `${Math.round(screen.offsetHeight + lift + bodyTravel)}px`;
       if (!nativePop && capRef.current?.getAnimations) {
         fallbackPop = capRef.current.getAnimations().find(a => 'animationName' in a && a.animationName === 'gj-bamboo-pop');
         lastPosition = -1;
@@ -283,7 +283,7 @@ export default function LandingIntro() {
           </div>
         </div>
 
-        {/* The cap springs ahead of the scroll before the body leaves its seat. */}
+        {/* The cap lifts with the scroll before the body leaves its seat. */}
         <div className="gj-bamboo-scenes absolute inset-x-0 z-[1] pointer-events-none">
           <div className="gj-bamboo-body-stage">
             <div className={`gj-bamboo-piece${isPlaying ? ' gj-bob' : ''}`}>

@@ -36,7 +36,14 @@
   transform-origin: 50% 16%;
 }
 .gj-bamboo-track[data-bamboo-ready] .gj-bamboo-cap-stage {
-  animation: gj-bamboo-pop 1s linear both paused;
+  animation: gj-bamboo-pop 1s cubic-bezier(.24, .28, .68, .73) both paused;
+}
+/* The desktop masthead occupies the top of the cap's flight path. Keep the
+   cap visible a little longer so the overlap still reads below the header. */
+@media (min-width: 1050px) {
+  .gj-bamboo-track[data-bamboo-ready] .gj-bamboo-cap-stage {
+    animation-timing-function: cubic-bezier(.26, .44, .40, 1);
+  }
 }
 .gj-bamboo-track[data-bamboo-ready][data-bamboo-native-pop] .gj-bamboo-cap-stage {
   animation-duration: auto;
@@ -45,21 +52,8 @@
   animation-range: var(--gj-bamboo-pop-start) var(--gj-bamboo-pop-end);
 }
 @keyframes gj-bamboo-pop {
-  0% {
-    transform: translate3d(-50%, 0, 0);
-    animation-timing-function: cubic-bezier(.20, .05, .45, .72);
-  }
-  30% {
-    transform: translate3d(calc(-50% + 2px), var(--gj-bamboo-pop-launch), 0) rotate(1deg);
-    animation-timing-function: cubic-bezier(.24, .18, .60, .77);
-  }
-  75% {
-    transform: translate3d(calc(-50% + 8px), var(--gj-bamboo-pop-overlap), 0) rotate(3deg);
-    animation-timing-function: cubic-bezier(.32, .10, .65, .80);
-  }
-  100% {
-    transform: translate3d(calc(-50% + 15px), var(--gj-bamboo-pop-clear), 0) rotate(5deg);
-  }
+  from { transform: translate3d(-50%, 0, 0) rotate(0deg); }
+  to { transform: translate3d(calc(-50% + 15px), var(--gj-bamboo-pop-clear), 0) rotate(5deg); }
 }
 .gj-bamboo-piece, .gj-bamboo-art, .gj-bamboo-still {
   position: absolute;
