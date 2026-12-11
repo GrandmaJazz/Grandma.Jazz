@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useId, type ElementType } from 'react';
+import { useEffect, useState, useId, useRef, type ElementType } from 'react';
 import { homeCopy, fillCopy } from './homeLocale';
 import { MarkedCopy } from './MarkedCopy';
 import { LanguageSelect } from './LanguageSelect';
@@ -82,12 +82,46 @@ function MapsIcon({ pulse }: { pulse: string | undefined }) {
   );
 }
 
+function InstagramGallery({ title, defer }: { title: string; defer: boolean }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+
+  useEffect(() => {
+    if (!defer || nearViewport || !frame.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    // Browser lazy loading may already fetch the gallery on initial Visit load.
+    // Start it in time for visitors scrolling to the footer.
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '300px 0px' });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [defer, nearViewport]);
+
+  return (
+    <iframe
+      ref={frame}
+      src={!defer || nearViewport ? "/instagram/?embed=1" : undefined}
+      title={title}
+      loading={defer ? "eager" : "lazy"}
+      className="block border-0 w-[calc(100vw-32px)] max-w-[320px] h-[calc((100vw-32px)*2.06667)] max-h-[660px] sm:w-[280px] sm:h-[550px] md:w-[300px] md:h-[620px] lg:w-[320px] lg:h-[650px]"
+    />
+  );
+}
+
 export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = false, pathname }: { linkComponent?: ElementType; homepage?: boolean; pathname?: string } = {}) => {
   const { language } = useSiteLanguage();
   const [showLanguages, setShowLanguages] = useState(false);
   useEffect(() => {
     setShowLanguages(allowPublicLanguageTools(pathname ?? window.location.pathname));
   }, [pathname]);
+  const deferGallery = pathname === "/visit/" || pathname === "/visit";
   const labels = navigationLabels(language);
   const strings = homeCopy(language).footer;
   const { group, phase } = useLogoPulse(6);
@@ -123,11 +157,10 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
         </div>
         <div className="relative flex flex-col lg:flex-row items-center justify-center gap-8 sm:gap-10 lg:gap-10 xl:gap-16">
           <div className="relative z-10">
-            <iframe
-              src="/instagram/?embed=1"
+            <InstagramGallery
+              key={deferGallery ? "deferred" : "default"}
               title={strings.gallery}
-              loading="lazy"
-              className="block border-0 w-[calc(100vw-32px)] max-w-[320px] h-[calc((100vw-32px)*2.06667)] max-h-[660px] sm:w-[280px] sm:h-[550px] md:w-[300px] md:h-[620px] lg:w-[320px] lg:h-[650px]"
+              defer={deferGallery}
             />
           </div>
 
