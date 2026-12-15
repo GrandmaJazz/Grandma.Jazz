@@ -21,6 +21,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
   const emailOnly = event.familyEmailBooking === true;
+  const emailLabel = choice === "member" ? "Email you joined with" : emailOnly ? "Your email" : "Email";
   const [ticketLink, setTicketLink] = useState<string | null>(null);
   const bookingApi = apiUrl(`/api/members/access/events/${event.slug}`);
   const [age, setAge] = useState(false);
@@ -176,14 +177,18 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
     ) : (
       <BrickTile>
         <h2 className="gj-display mb-2 text-2xl text-white sm:text-3xl">Oh hey, are you <span className="text-[#B49B73]">part of the Family</span> yet?</h2>
-        <p className="mb-4 text-sm leading-relaxed text-[#e3dcd4]/90">Each person needs their own ticket under a different Family name. Joining is free, with exclusive first peeks and discounts in our online shop.</p>
+        <p className="mb-4 text-sm leading-relaxed text-[#e3dcd4]/90">
+          {emailOnly
+            ? "Coming together? Each person books separately with their own email and Family brick. Joining is free."
+            : "Each person needs their own ticket under a different Family name. Joining is free, with exclusive first peeks and discounts in our online shop."}
+        </p>
         <div className="mb-5 grid gap-2 sm:grid-cols-2" role="group" aria-label="Are you already a Family member?">
           <BrickButton type="button" variant={choice==="member" ? "solid" : "quiet"} disabled={reserve.isPending} aria-pressed={choice==="member"}
             onClick={()=>{setErrors({});reserve.reset();setChoice("member");}}>I’m already Family</BrickButton>
           <BrickButton type="button" variant={choice==="join" ? "solid" : "quiet"} disabled={reserve.isPending} aria-pressed={choice==="join"}
             onClick={()=>{setErrors({});reserve.reset();setChoice("join");}}>Join the Family</BrickButton>
         </div>
-        {choice && <form noValidate onSubmit={(e)=>{e.preventDefault();if(!reserve.isPending&&validate()) reserve.mutate();}}>
+        {choice && <form key={emailOnly ? choice : undefined} noValidate onSubmit={(e)=>{e.preventDefault();if(!reserve.isPending&&validate()) reserve.mutate();}}>
           {reserve.error instanceof Error && <StateBanner kind="error">{reserve.error.message}</StateBanner>}
           <fieldset disabled={reserve.isPending} className="min-w-0">
             {choice==="member" ? (!emailOnly && (
@@ -202,10 +207,14 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
                 </Field>
               </div>
             )}
-            <Field label={choice==="member"?"Email you joined with":"Email"} error={errors.email}
-              hint={<>{choice === "member" && emailOnly ? "We’ll use the Family brick already linked to your signup email." : "Your Family name goes on your brick, not your email. We use your email for your membership and tickets."}{" "}
+            <Field label={emailLabel} error={errors.email}
+              hint={<>{emailOnly
+                ? choice === "member"
+                  ? "On a new device, you may need to open a private link from your inbox to confirm your seat."
+                  : "Use your own email for your membership and ticket. Only your Family name goes on your brick."
+                : "Your Family name goes on your brick, not your email. We use your email for your membership and tickets."}{" "}
                 <a href="/privacy/" target="_blank" rel="noopener noreferrer" className="text-white/75 underline underline-offset-2">Privacy details</a></>} required>
-              {(id,desc)=><TextInput id={id} ref={choice === "member" && emailOnly ? first : undefined} type="email" autoComplete="email" aria-describedby={desc} aria-invalid={!!errors.email}
+              {(id,desc)=><TextInput id={id} ref={choice === "member" && emailOnly ? first : undefined} type="email" autoComplete="email" required={emailOnly || undefined} aria-describedby={desc} aria-invalid={!!errors.email}
                 maxLength={160} value={email} onChange={e=>setEmail(e.target.value)} />}
             </Field>
             <div className="absolute -left-[9999px] top-auto" aria-hidden="true">

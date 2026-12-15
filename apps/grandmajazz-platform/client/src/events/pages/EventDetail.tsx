@@ -111,7 +111,9 @@ export default function EventDetail() {
 
         {!preview && !cancelled && event.familyRequired && (
           <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#e3dcd4]/85">
-            Each person needs their own ticket under a different Family name. New here? You can join for free when you book and get your own brick on the Family Wall.
+            {event.familyEmailBooking === true
+              ? "Each person books a separate ticket using their own email and Family brick. New here? You can join for free when you book."
+              : "Each person needs their own ticket under a different Family name. New here? You can join for free when you book and get your own brick on the Family Wall."}
           </p>
         )}
 
