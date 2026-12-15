@@ -95,25 +95,25 @@ const copy = {
     "Claro. No hace falta comprar cannabis para visitar Grandma Jazz. Ven a tomar café o té de hoja suelta, hacer fotos, escuchar música o pasar una tarde sin prisas en las colinas de Kamala. Usamos granos de Chiang Mai tostados en Phuket."
   ],
   "quizQ": [
-    "When is the weekly quiz?",
-    "ควิซประจำสัปดาห์จัดวันไหน",
-    "Когда проходит еженедельная викторина?",
-    "每周的问答活动什么时候举行？",
-    "¿Cuándo es el concurso semanal de preguntas?"
+    "When is the Saturday quiz?",
+    "ควิซวันเสาร์จัดเมื่อไหร่",
+    "Когда проходит субботняя викторина?",
+    "周六问答活动什么时候举行？",
+    "¿Cuándo es el concurso de preguntas del sábado?"
   ],
   "quizA": [
-    "Every Saturday at 4:20 pm, Phuket time. Our Quiz Session is free to join. Come with friends or meet your team here. Seating is limited.",
-    "ทุกวันเสาร์ เวลา 16:20 น. ตามเวลาภูเก็ต เข้าร่วมฟรี จะมากับเพื่อนหรือมาหาทีมที่ร้านก็ได้ ที่นั่งมีจำนวนจำกัด",
-    "Каждую субботу в 16:20 по времени Пхукета. Участие бесплатное. Приходите с друзьями или найдите команду на месте. Число мест ограничено.",
-    "每周六下午 4:20（普吉当地时间）。问答活动免费，可以和朋友一起来，也可以到店后找队友。座位有限。",
-    "Todos los sábados a las 16:20, hora de Phuket. Participar es gratis. Ven con amigos o encuentra a tu equipo aquí. Las plazas son limitadas."
+    "The free quiz starts at 4:20 pm Phuket time on scheduled Saturdays. Come with friends or meet your team here. Check the Events page for dates and seats.",
+    "ควิซจัดเวลา 16:20 น. ตามเวลาภูเก็ต ในวันเสาร์ที่มีประกาศจัดงาน เข้าร่วมฟรี จะมากับเพื่อนหรือมาหาทีมที่ร้านก็ได้ ดูวันจัดและที่นั่งว่างได้ที่หน้ากิจกรรม",
+    "Бесплатная викторина начинается в 16:20 по времени Пхукета в объявленные субботы. Приходите с друзьями или найдите команду на месте. Даты и свободные места смотрите на странице событий.",
+    "免费问答活动在已公布的周六下午 4:20（普吉当地时间）开始。可以和朋友一起来，也可以到店后找队友。日期和剩余座位请查看活动页面。",
+    "El concurso gratuito empieza a las 16:20, hora de Phuket, los sábados programados. Ven con amigos o encuentra a tu equipo aquí. Consulta las fechas y plazas disponibles en la página de eventos."
   ],
   "quizTickets": [
-    "Each person needs their own free ticket under their Family name. Not part of the Family yet? You can join on the booking page.",
-    "แต่ละคนต้องจองบัตรฟรีของตัวเองโดยใช้ชื่อ Family ของตัวเอง ยังไม่ได้เป็นสมาชิก Family ใช่ไหม? สมัครได้ในหน้าจองเลย",
-    "Каждому нужен свой бесплатный билет, оформленный на своё имя в Семье. Если вы ещё не в Семье, присоединиться можно прямо при бронировании.",
-    "每位来宾都需要用自己的 Family 昵称预订一张免费票。还没加入 Family？可以直接在订票页面加入。",
-    "Cada persona necesita su propia entrada gratuita, reservada con su nombre de Familia. ¿Todavía no eres parte de la Familia? Puedes unirte en la página de reservas."
+    "Each person books their own free ticket using the email they joined the Family with. New here? You can join the Family on the booking page.",
+    "แต่ละคนจองบัตรฟรีของตัวเองด้วยอีเมลที่ใช้สมัคร Family ถ้ายังไม่ได้เป็นสมาชิก ก็สมัครได้เลยในหน้าจอง",
+    "Каждый бронирует свой бесплатный билет, указав электронную почту, с которой вступил в Семью. Если вы у нас впервые, можно вступить прямо на странице бронирования.",
+    "每位来宾都需要用加入 Family 时填写的电子邮箱预订自己的免费票。第一次来？可以在订票页面直接加入 Family。",
+    "Cada persona reserva su propia entrada gratuita con el correo con el que se unió a la Familia. Si es tu primera vez, puedes unirte en la página de reservas."
   ],
   "events": [
     "See upcoming quiz sessions",
@@ -130,11 +130,11 @@ const copy = {
     "¿Hay música en directo todas las semanas?"
   ],
   "musicA": [
-    "Live music sessions are occasional. The regular weekly gathering is our Saturday quiz. Check our events page and Instagram for announced performances.",
-    "เราจัดดนตรีสดเป็นครั้งคราว ส่วนกิจกรรมประจำสัปดาห์คือควิซวันเสาร์ ติดตามประกาศการแสดงได้จากหน้ากิจกรรมและ Instagram",
-    "Концерты проходят время от времени. Каждую неделю мы встречаемся на субботней викторине. Анонсы выступлений ищите на странице событий и в Instagram.",
-    "现场音乐演出不定期举办。我们固定的每周活动是周六问答。演出消息请查看活动页面和 Instagram。",
-    "De vez en cuando organizamos sesiones de música en directo. Nuestra cita semanal es el concurso de preguntas del sábado. Consulta la página de eventos e Instagram para ver los próximos conciertos."
+    "Live music sessions are occasional. Check our Events page and Instagram for announced performances.",
+    "เราจัดดนตรีสดเป็นครั้งคราว ติดตามประกาศการแสดงได้จากหน้ากิจกรรมและ Instagram",
+    "Концерты проходят время от времени. Анонсы выступлений ищите на странице событий и в Instagram.",
+    "现场音乐演出不定期举办。演出消息请查看活动页面和 Instagram。",
+    "De vez en cuando organizamos sesiones de música en directo. Consulta la página de eventos e Instagram para ver los próximos conciertos."
   ],
   "plasticQ": [
     "What does plastic-free mean here?",

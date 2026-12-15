@@ -83,14 +83,14 @@ export default function VisitPage() {
               <p className="gj-section-copy mt-3"><VisitTranslation text="coffeeA">Absolutely. You do not need to buy cannabis to visit Grandma Jazz. Come for coffee, loose-leaf tea, a spot to take photographs, music and <strong className="gj-copy-highlight">a slower afternoon</strong> in the Kamala hills. Our coffee uses Chiang Mai beans roasted in Phuket.</VisitTranslation></p>
             </div>
             <div>
-              <h3 className="gj-section-title"><VisitTranslation text="quizQ"><AccentText text="When is the weekly quiz?" /></VisitTranslation></h3>
-              <p className="gj-section-copy mt-3"><VisitTranslation text="quizA">Every Saturday at 4:20 pm, Phuket time. Our Quiz Session is <strong className="gj-copy-highlight">free to join</strong>. Come with friends or meet your team here. Seating is limited.</VisitTranslation></p>
-              <p className="gj-section-copy mt-3"><VisitTranslation text="quizTickets"><strong className="gj-copy-highlight">Each person needs their own free ticket</strong> under their Family name. Not part of the Family yet? You can join on the booking page.</VisitTranslation></p>
+              <h3 className="gj-section-title"><VisitTranslation text="quizQ"><AccentText text="When is the Saturday quiz?" /></VisitTranslation></h3>
+              <p className="gj-section-copy mt-3"><VisitTranslation text="quizA">The <strong className="gj-copy-highlight">free quiz</strong> starts at 4:20 pm Phuket time on scheduled Saturdays. Come with friends or meet your team here. Check the Events page for dates and seats.</VisitTranslation></p>
+              <p className="gj-section-copy mt-3"><VisitTranslation text="quizTickets"><strong className="gj-copy-highlight">Each person books their own free ticket</strong> using the email they joined the Family with. New here? You can join the Family on the booking page.</VisitTranslation></p>
               <Link href="/events/" className="gj-cta mt-4"><VisitTranslation text="events" /> <span aria-hidden="true">→</span></Link>
             </div>
             <div>
               <h3 className="gj-section-title"><VisitTranslation text="musicQ"><AccentText text="Is there live music every week?" /></VisitTranslation></h3>
-              <p className="gj-section-copy mt-3"><VisitTranslation text="musicA">Live music sessions are <strong className="gj-copy-highlight">occasional</strong>. The regular weekly gathering is our Saturday quiz. Check our events page and Instagram for announced performances.</VisitTranslation></p>
+              <p className="gj-section-copy mt-3"><VisitTranslation text="musicA">Live music sessions are <strong className="gj-copy-highlight">occasional</strong>. Check our Events page and Instagram for announced performances.</VisitTranslation></p>
             </div>
             <div>
               <h3 className="gj-section-title"><VisitTranslation text="plasticQ"><AccentText text="What does plastic-free mean here?" /></VisitTranslation></h3>
