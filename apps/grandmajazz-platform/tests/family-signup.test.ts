@@ -3,7 +3,7 @@ import express from "express";
 import request from "supertest";
 import { FamilyDisplayNameTakenError } from "../server/familyDisplayNameUniqueness";
 import { familySignupRouter, type FamilySignupStore } from "../server/familySignup";
-import { FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "../shared/family-original/marketingChoice";
+import { FAMILY_SIGNUP_EMAIL_VERSION, FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "../shared/family-original/marketingChoice";
 import type { FamilyMember } from "../shared/schema";
 import type { AdmissionResult } from "../server/mailchimpAdmission";
 
@@ -25,7 +25,8 @@ function fixture() {
       consented: choice.marketingConsent === true, copyVersion: choice.marketingConsentVersion,
       recordedAt: new Date("2026-10-20T00:00:00Z"),
     } : null),
-    admitSubscriber: vi.fn(async (): Promise<AdmissionResult> => ({ success: true, created: true })),
+    signupEmailSource: vi.fn((): "online" | "cafe" | null => null),
+    admitSubscriber: vi.fn(async (..._args: unknown[]): Promise<AdmissionResult> => ({ success: true, created: true })),
     welcomeEnabled: vi.fn(() => true),
   };
   const app = express(); app.use(express.json(), familySignupRouter(dependencies));
@@ -163,5 +164,55 @@ describe("Mailchimp-only Family signup without provider or database access", () 
     const { app, dependencies: d } = fixture();
     expect((await request(app).post("/api/members").send({ ...body, marketingConsentVersion: "unknown" })).status).toBe(400);
     expect(d.storage.createMember).not.toHaveBeenCalled(); expect(d.admitSubscriber).not.toHaveBeenCalled();
+  });
+});
+
+describe("one-step signup choice stays separate from the old review journey", () => {
+  it.each([true, false])("saves membership and records the exact tick value %s", async consent => {
+    const { app, dependencies: d } = fixture();
+    const response = await request(app).post("/api/members").send({ ...body, marketingConsent: consent, marketingConsentVersion: FAMILY_SIGNUP_EMAIL_VERSION });
+    expect(response.status).toBe(201);
+    expect(d.storage.createMember).toHaveBeenCalledWith({ title: "Cousin", name: "Séna", email: "fixture@example.invalid" }, { includeWelcomeInvitation: false });
+    expect(d.recordChoice).toHaveBeenCalledWith(member.id, { marketingConsent: consent, marketingConsentVersion: FAMILY_SIGNUP_EMAIL_VERSION });
+    expect(d.admitSubscriber).not.toHaveBeenCalled();
+  });
+
+  it("does not overwrite existing membership or consent on repeat signup", async () => {
+    const { app, dependencies: d } = fixture();
+    d.storage.findMemberByEmail.mockResolvedValue(member);
+    const response = await request(app).post("/api/members").send({ ...body, marketingConsentVersion: FAMILY_SIGNUP_EMAIL_VERSION });
+    expect(response.status).toBe(409);
+    expect(d.storage.createMember).not.toHaveBeenCalled();
+    expect(d.recordChoice).not.toHaveBeenCalled();
+    expect(d.admitSubscriber).not.toHaveBeenCalled();
+  });
+
+  it("does not interpret a missing tick state as permission", async () => {
+    const { app, dependencies: d } = fixture();
+    const response = await request(app).post("/api/members").send({ ...body, marketingConsent: undefined, marketingConsentVersion: FAMILY_SIGNUP_EMAIL_VERSION });
+    expect(response.status).toBe(400);
+    expect(d.storage.createMember).not.toHaveBeenCalled();
+    expect(d.admitSubscriber).not.toHaveBeenCalled();
+  });
+});
+
+describe("café vs online signup routing", () => {
+  it.each(["online", "cafe"] as const)("routes only new consented %s signups to their isolated source", async source => {
+    const { app, dependencies: d } = fixture();
+    d.signupEmailSource.mockReturnValue(source);
+    const sent = await request(app).post("/api/members").send({ ...body, marketingConsentVersion: FAMILY_SIGNUP_EMAIL_VERSION, cafeSignupKey: "X".repeat(43) });
+    expect(sent.status).toBe(201);
+    expect(d.signupEmailSource).toHaveBeenCalledWith("X".repeat(43));
+    expect(d.admitSubscriber).toHaveBeenCalledWith("fixture@example.invalid", "Cousin", "Séna", expect.objectContaining({ consented: true }),source);
+    expect(sent.body).not.toHaveProperty("cafeSignupKey");
+    expect(d.welcomeEnabled).not.toHaveBeenCalled();
+  });
+  it("does not route a declined choice even on the café link", async () => {
+    const { app, dependencies: d } = fixture();
+    d.signupEmailSource.mockReturnValue("cafe");
+    const sent=await request(app).post("/api/members").send({ ...body, marketingConsent: false, marketingConsentVersion: FAMILY_SIGNUP_EMAIL_VERSION, cafeSignupKey: "X".repeat(43) });
+    expect(sent.status).toBe(201);
+    expect(d.signupEmailSource).not.toHaveBeenCalled();
+    expect(d.admitSubscriber).not.toHaveBeenCalled();
   });
 });

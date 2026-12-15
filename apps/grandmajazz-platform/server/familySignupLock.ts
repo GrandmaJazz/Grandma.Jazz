@@ -26,11 +26,11 @@ export async function withFamilyMemberEmailLock<T>(
     };
     const result = await work({
       findMemberByEmail: value => storage.findMemberByEmail(value, context),
-      createMember: async member => {
+      createMember: async (member, options) => {
         await assertFamilyDisplayNameAvailable(connection, member);
         const saved = await storage.createMember(member, context);
         await enqueueFamilyOwnerJoin(connection, saved);
-        await enqueueFamilyWelcome(connection, saved);
+        await enqueueFamilyWelcome(connection, saved, options?.includeWelcomeInvitation !== false);
         return saved;
       },
     });

@@ -1,6 +1,7 @@
 import { familyEmailBookingRouter } from "./events/routes/familyEmailBooking";
 import { familyWelcomeInvitationRouter } from "./familyWelcomeInvitation";
 import { familySignupRouter } from "./familySignup";
+import { familySignupEmailSource } from "./familyCafeSignup";
 import { familyMemberAccessRouter } from "./familyMemberAccess";
 import { familyMemberAccessStore } from "./familyMemberAccessStore";
 import { sendQuizHostSmtp } from "./events/quizHostSmtp";
@@ -490,6 +491,7 @@ export async function registerRoutes(): Promise<Router> {
     withMemberEmailLock: withFamilyMemberEmailLock,
     recordChoice: recordFamilyMarketingChoice,
     admitSubscriber: addSubscriberToList,
+    signupEmailSource: familySignupEmailSource,
     welcomeEnabled: () => process.env.MAILCHIMP_WELCOME_ENABLED === "true",
   }));
 

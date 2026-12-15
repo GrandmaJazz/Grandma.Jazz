@@ -1,5 +1,6 @@
 import { apiUrl } from "@/family-original/lib/api";
-import { FAMILY_MARKETING_COPY, FAMILY_MARKETING_VERSION, type FamilyMarketingChoice } from "@shared/family-original/marketingChoice";
+import { FAMILY_CAFE_FRAGMENT, isFamilyCafeKey } from "@shared/family-original/cafeSignup";
+import { FAMILY_MARKETING_COPY, FAMILY_MARKETING_VERSION, FAMILY_SIGNUP_EMAIL_VERSION, FAMILY_SIGNUP_EMAIL_LABEL, FAMILY_SIGNUP_EMAIL_DETAIL, type FamilyMarketingChoice } from "@shared/family-original/marketingChoice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { TITLES, type FamilyMember } from '@/family-original/lib/mockData';
 import { FamilyAccessError } from '@/family-original/lib/memberAccess';
@@ -15,11 +16,12 @@ import { useBrickSceneLayout } from './brick-experience/useBrickSceneLayout';
 import './brick-experience/brick-experience.css';
 
 type Values = {title:string;name:string;email:string};
+type FamilyFormSubmission = Omit<FamilyMember,'id'> & FamilyMarketingChoice & { cafeSignupKey?: string };
 function readDraft():Values|null {
   try {const d=JSON.parse(readSession(T.draftKey)||'null');return d && (TITLES.includes(d.title) || d.title==='Friend' || d.title==='') && typeof d.name==='string' && typeof d.email==='string' ? {...d,title:d.titleChosen===true?(d.title==='Friend'?'Our':d.title):''} : null;}catch{return null;}
 }
 interface JoinFormProps {
-  onJoin:(member:Omit<FamilyMember,'id'> & FamilyMarketingChoice)=>Promise<void>;
+  onJoin:(member:FamilyFormSubmission)=>Promise<void>;
   onDuplicateSignup:()=>void;
   onWallOnly:()=>void;
   onSubmitStart:()=>void;
@@ -34,7 +36,12 @@ export function JoinForm({onJoin,onDuplicateSignup,onWallOnly,onSubmitStart,onSu
   // Membership never implies marketing permission; each visitor chooses separately.
   const [marketingConsent,setMarketingConsent]=useState(false);
   const [emailInvitation,setEmailInvitation]=useState(false);
-  useEffect(()=>{let active=true;fetch(apiUrl("/api/members/welcome-mode"),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(value=>{if(active&&value?.invitation===true)setEmailInvitation(true);}).catch(()=>{});return()=>{active=false;};},[]);
+  const [signupEmailChoice,setSignupEmailChoice]=useState(false);
+  useEffect(()=>{let active=true;fetch(apiUrl("/api/members/welcome-mode"),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(value=>{
+    if(!active)return;
+    if(value?.invitation===true)setEmailInvitation(true);
+    setSignupEmailChoice(value?.signupEmailChoice===FAMILY_SIGNUP_EMAIL_VERSION);
+  }).catch(()=>{});return()=>{active=false;};},[]);
   const pending=submitting||leaving;
   const nextReady = !!values.title && familyNicknameSchema.safeParse(values.name).success && (!emailStep || emailSchema.safeParse(values.email).success);
   const [errors,setErrors]=useState<{name?:string;email?:string;root?:string}>({});
@@ -115,7 +122,8 @@ export function JoinForm({onJoin,onDuplicateSignup,onWallOnly,onSubmitStart,onSu
     onSubmitStart();
     if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur();
     locked.current=true;setSubmitting(true);setErrors({});
-    const payload:Omit<FamilyMember,'id'> & FamilyMarketingChoice={title:values.title,name:parsed.data,email:values.email.trim(),...(!emailInvitation?{marketingConsent,marketingConsentVersion:FAMILY_MARKETING_VERSION}:{})};
+    const cafeKey = new URLSearchParams(location.hash.slice(1)).get(FAMILY_CAFE_FRAGMENT);
+    const payload:FamilyFormSubmission={...(signupEmailChoice&&marketingConsent&&isFamilyCafeKey(cafeKey)?{cafeSignupKey:cafeKey}:{}),title:values.title,name:parsed.data,email:values.email.trim(),...((signupEmailChoice||!emailInvitation)?{marketingConsent,marketingConsentVersion:signupEmailChoice?FAMILY_SIGNUP_EMAIL_VERSION:FAMILY_MARKETING_VERSION}:{})};
     try{
       await onJoin(payload);
       clearSession(T.draftKey);
@@ -202,10 +210,11 @@ export function JoinForm({onJoin,onDuplicateSignup,onWallOnly,onSubmitStart,onSu
           <label htmlFor={`email-${id}`}>Email address</label>
           <p id={`email-help-${id}`}>You can use this email to find your brick later. Already joined? Go back to the Wall and open your existing brick.</p>
           <input ref={email} id={`email-${id}`} type="email" autoComplete="email" value={values.email} onChange={e=>update('email',e.target.value)} disabled={pending} aria-describedby={`email-help-${id}${errors.email?` email-error-${id}`:''}`} aria-invalid={!!errors.email}/>
-          {!emailInvitation&&<label className="brick-marketing-choice">
+          {(signupEmailChoice||!emailInvitation)&&<label className={`brick-marketing-choice${signupEmailChoice?" brick-marketing-choice--short":""}`}>
             <input type="checkbox" checked={marketingConsent} onChange={event=>setMarketingConsent(event.target.checked)} disabled={pending} />
-            <span>{FAMILY_MARKETING_COPY} (Optional)</span>
+            <span>{signupEmailChoice?FAMILY_SIGNUP_EMAIL_LABEL:`${FAMILY_MARKETING_COPY} (Optional)`}</span>
           </label>}
+          {signupEmailChoice&&<details className="brick-marketing-details"><summary>About these emails</summary><p>{FAMILY_SIGNUP_EMAIL_DETAIL}</p></details>}
           {errors.email&&<p id={`email-error-${id}`} className="brick-error" role="alert">{errors.email}</p>}
         </div>}
         {!emailStep && <p id={`next-step-${id}`} className="family-next-step">Happy with your brick? Add your email next.</p>}

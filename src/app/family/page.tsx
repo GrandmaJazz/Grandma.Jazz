@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FAMILY_EMBED_URL } from '@/lib/externalLinks';
+import { FAMILY_CAFE_FRAGMENT, isFamilyCafeKey } from '../../../apps/grandmajazz-platform/shared/family-original/cafeSignup';
 import './family-screen.css';
 import { observeFamilyViewport } from './familyViewport';
 
@@ -11,11 +12,15 @@ export default function FamilyPage() {
   const screen = useRef<HTMLElement>(null);
   const [frameUrl, setFrameUrl] = useState(FAMILY_EMBED_URL);
   useLayoutEffect(() => {
-    const token = new URLSearchParams(location.hash.slice(1)).get("brick-access");
-    if (token) window.history.replaceState(window.history.state, "", location.pathname + location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const token = fragment.get("brick-access");
+    const cafeKey = fragment.get(FAMILY_CAFE_FRAGMENT);
+    if (token || cafeKey) window.history.replaceState(window.history.state, "", location.pathname + location.search);
     setFrameUrl(token && /^[A-Za-z0-9_-]{43}$/.test(token)
       ? FAMILY_EMBED_URL + "#brick-access=" + token
-      : FAMILY_EMBED_URL);
+      : !token && isFamilyCafeKey(cafeKey)
+        ? FAMILY_EMBED_URL + "#" + FAMILY_CAFE_FRAGMENT + "=" + cafeKey
+        : FAMILY_EMBED_URL);
   }, []);
   useLayoutEffect(() => {
     if (screen.current) return observeFamilyViewport(screen.current);

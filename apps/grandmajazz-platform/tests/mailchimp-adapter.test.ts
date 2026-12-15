@@ -4,6 +4,8 @@ import mailchimp from "@mailchimp/mailchimp_marketing";
 const sql = vi.hoisted(() => ({ query: vi.fn(async () => ({})), release: vi.fn() }));
 vi.mock("../server/db", () => ({ pool: { connect: vi.fn(async () => sql) } }));
 import { addSubscriberToList } from "../server/mailchimp";
+import { FAMILY_EMAIL_UPDATES_TAG, FAMILY_CAFE_REVIEW_TAG } from "../shared/family-original/cafeSignup";
+import { FAMILY_SIGNUP_EMAIL_VERSION } from "../shared/family-original/marketingChoice";
 
 const permission = { consented: true, copyVersion: "family-updates-2026-10-19", recordedAt: "2026-10-19T00:00:00Z" };
 const addConsentedSubscriber = (email: string, title: string, name: string) => addSubscriberToList(email, title, name, permission);
@@ -53,6 +55,25 @@ describe("Mailchimp SDK adapter without network or database access", () => {
     expect(sql.query).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock($1)", [714500495]);
     expect(sql.query).toHaveBeenCalledWith("COMMIT");
     expect(sql.release).toHaveBeenCalledOnce();
+  });
+
+  it("does not let an admin retry add the new cohort to the legacy review journey", async () => {
+    const result = await addSubscriberToList("fixture@example.invalid", "Cousin", "Fixture", { ...permission, copyVersion: FAMILY_SIGNUP_EMAIL_VERSION });
+    expect(result.success).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+    expect(sql.query).not.toHaveBeenCalled();
+  });
+
+  it.each(["online","cafe"] as const)("isolates %s tags without retriggering the old journey", async source => {
+    vi.stubEnv("FAMILY_SIGNUP_EMAIL_AUDIENCE_READY","true");
+    vi.stubEnv("FAMILY_SIGNUP_EMAIL_CHOICE","true");
+    vi.stubEnv("FAMILY_WELCOME_EMAIL_MODE","smtp");
+    vi.stubEnv("MAILCHIMP_WELCOME_ENABLED","false");
+    const choice={...permission,copyVersion:FAMILY_SIGNUP_EMAIL_VERSION};
+    expect(await addSubscriberToList("fixture@example.invalid", "Cousin", "Fixture", choice, source)).toEqual({success:true,created:true});
+    const body=request.mock.calls.find(a=>a[1]==="POST")?.[6];
+    expect(body.tags).toEqual(source==="cafe"?[FAMILY_EMAIL_UPDATES_TAG,FAMILY_CAFE_REVIEW_TAG]:[FAMILY_EMAIL_UPDATES_TAG]);
+    expect(body.tags).not.toContain("family-member");
   });
 
   it("counts unsubscribed and non-subscribed contacts towards admission", async () => {

@@ -3,13 +3,15 @@ import { pool } from "./db";
 import { storage } from "./storage";
 import { addSubscriberToList } from "./mailchimp";
 import { rateLimit } from "./events/security";
-import { familyWelcomeEnabled, invitationHash, FAMILY_WELCOME_CONSENT_COPY, FAMILY_WELCOME_CONSENT_VERSION } from "./familyWelcome";
+import { familyWelcomeEnabled, familySignupEmailChoiceEnabled, invitationHash, FAMILY_WELCOME_CONSENT_COPY, FAMILY_WELCOME_CONSENT_VERSION } from "./familyWelcome";
+
+import { FAMILY_SIGNUP_EMAIL_VERSION } from "../shared/family-original/marketingChoice";
 
 export function familyWelcomeInvitationRouter() {
   const router = Router();
   router.get("/welcome-mode", (_req,res) => {
     res.set("Cache-Control","no-store");
-    res.json({ invitation: familyWelcomeEnabled() });
+    res.json({ invitation: familyWelcomeEnabled(), ...(familySignupEmailChoiceEnabled() ? { signupEmailChoice: FAMILY_SIGNUP_EMAIL_VERSION } : {}) });
   });
   router.post("/email-permission",rateLimit("family-email-invitation",10,1/10),async (req,res) => {
     res.set("Cache-Control","no-store");

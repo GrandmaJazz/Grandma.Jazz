@@ -4,15 +4,16 @@ import { Router } from "express";
 import { z } from "zod";
 import { insertFamilyMemberSchema, type FamilyMember, type InsertFamilyMember } from "../shared/schema";
 import {
-  familyMarketingChoiceSchema, hasRecordedMarketingPermission,
+  FAMILY_SIGNUP_EMAIL_VERSION, familyMarketingChoiceSchema, hasRecordedMarketingPermission,
   type FamilyMarketingChoice, type RecordedMarketingPermission,
 } from "../shared/family-original/marketingChoice";
 import { FAMILY_DISPLAY_NAME_TAKEN, FamilyDisplayNameTakenError } from "./familyDisplayNameUniqueness";
 import type { AdmissionResult } from "./mailchimpAdmission";
+import type { FamilySignupEmailSource } from "../shared/family-original/cafeSignup";
 
 export type FamilySignupStore = {
   findMemberByEmail(email: string): Promise<FamilyMember | null>;
-  createMember(member: InsertFamilyMember): Promise<FamilyMember>;
+  createMember(member: InsertFamilyMember, options?: { includeWelcomeInvitation: false }): Promise<FamilyMember>;
 };
 
 type SignupDependencies = {
@@ -23,7 +24,8 @@ type SignupDependencies = {
   };
   withMemberEmailLock<T>(email: string, work: (members: FamilySignupStore) => Promise<T>): Promise<T>;
   recordChoice(memberId: string, choice: FamilyMarketingChoice): Promise<RecordedMarketingPermission | null>;
-  admitSubscriber(email: string, title: string, name: string, permission: RecordedMarketingPermission): Promise<AdmissionResult>;
+  admitSubscriber(email: string, title: string, name: string, permission: RecordedMarketingPermission, source?: FamilySignupEmailSource): Promise<AdmissionResult>;
+  signupEmailSource?(key: unknown): FamilySignupEmailSource | null;
   welcomeEnabled(): boolean;
 };
 
@@ -48,6 +50,7 @@ export function familySignupRouter(dependencies: SignupDependencies) {
     const choice = familyMarketingChoiceSchema.safeParse(req.body);
     if (!validation.success) { res.status(400).json({ error: validation.error.message }); return; }
     if (!choice.success) { res.status(400).json({ error: "Please review the email updates choice." }); return; }
+    const oneStepChoice = choice.data.marketingConsentVersion === FAMILY_SIGNUP_EMAIL_VERSION;
     try {
       // Also protect clients that skip the lookup or retry the POST. Existing
       // Family records keep their original identity and recorded choice.
@@ -55,7 +58,9 @@ export function familySignupRouter(dependencies: SignupDependencies) {
         const existing = await members.findMemberByEmail(validation.data.email);
         return existing
           ? { member: existing, created: false }
-          : { member: await members.createMember(validation.data), created: true };
+          : { member: oneStepChoice
+              ? await members.createMember(validation.data, { includeWelcomeInvitation: false })
+              : await members.createMember(validation.data), created: true };
       });
       const member = selection.member;
       if (!selection.created) {
@@ -73,15 +78,20 @@ export function familySignupRouter(dependencies: SignupDependencies) {
       let emailQueued = familyWelcomeEnabled();
       let mailchimpAdded = false;
       if (permission && hasRecordedMarketingPermission(permission)) {
-        const admission = await dependencies.admitSubscriber(validation.data.email, member.title, member.name, permission);
-        if (admission.success) {
+        const args = [validation.data.email, member.title, member.name, permission] as const;
+        const source = oneStepChoice ? dependencies.signupEmailSource?.(req.body?.cafeSignupKey) : null;
+        // Only the new, verified routing can admit the new cohort. Old
+        // clients and queued legacy emails keep their existing behavior.
+        const admission = oneStepChoice
+          ? (source && await dependencies.admitSubscriber(...args, source))
+          : await dependencies.admitSubscriber(...args);
+        if (admission?.success) {
           mailchimpAdded = true;
           await dependencies.storage.updateMailchimpStatus(member.id, true);
-          // This flag is enabled only after the provider welcome is verified
-          // active. API admission establishes a trigger, never delivery.
-          emailQueued = emailQueued || (admission.created && dependencies.welcomeEnabled());
+          if (!oneStepChoice) emailQueued = emailQueued || (admission.created && dependencies.welcomeEnabled());
         }
       }
+
 
       // Membership and the new transactional welcome are independent of optional marketing.
       res.set("Cache-Control", "no-store");

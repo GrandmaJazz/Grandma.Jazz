@@ -165,3 +165,8 @@ html:has(.family-page) { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   .family-page:has(.family-join-scene:not([hidden]) .brick-experience[data-email-step="true"]) .family-foreground { min-height:540px; }
   .brick-email-step .brick-email-request { display:block; font-size:12px; line-height:1.4; }
 }
+
+.brick-email-step .brick-marketing-choice--short { min-height:44px; margin-top:5px; align-items:center; letter-spacing:normal; }
+.brick-email-step .brick-marketing-details { color:#b8ae9e; margin:0 0 4px 28px; font:12px/1.4 system-ui,sans-serif; }
+.brick-email-step .brick-marketing-details summary { display:inline-block; cursor:pointer; text-decoration:underline; padding-bottom:5px; }
+.brick-email-step .brick-marketing-details p { display:block; color:inherit; margin:0 0 8px; }

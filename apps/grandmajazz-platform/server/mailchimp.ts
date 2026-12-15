@@ -1,4 +1,6 @@
-import { hasRecordedMarketingPermission, type RecordedMarketingPermission } from "../shared/family-original/marketingChoice";
+import { FAMILY_SIGNUP_EMAIL_VERSION, hasRecordedMarketingPermission, type RecordedMarketingPermission } from "../shared/family-original/marketingChoice";
+import { FAMILY_CAFE_REVIEW_TAG, FAMILY_EMAIL_UPDATES_TAG, type FamilySignupEmailSource } from "../shared/family-original/cafeSignup";
+import { familySignupEmailChoiceEnabled } from "./familyWelcome";
 import { familyTileUrl } from "./familyEmailIdentity";
 import mailchimp from "@mailchimp/mailchimp_marketing";
 import { createHash } from "crypto";
@@ -43,8 +45,15 @@ export async function addSubscriberToList(
   title: string,
   name: string,
   permission?: RecordedMarketingPermission | null,
+  source?: FamilySignupEmailSource,
 ): Promise<AdmissionResult> {
   if (!hasRecordedMarketingPermission(permission)) return { success: false, created: false, error: "Email updates held: marketing permission is not recorded" };
+  const newChoice = permission?.copyVersion === FAMILY_SIGNUP_EMAIL_VERSION;
+  const stagedAdmission = familySignupEmailChoiceEnabled() && process.env.FAMILY_SIGNUP_EMAIL_AUDIENCE_READY === "true";
+  // Admin retries and old clients cannot apply a café tag.
+  if ((newChoice && (!source || !stagedAdmission)) || (!newChoice && source)) {
+    return { success: false, created: false, error: "New signup choice recorded; separate visit-aware audience routing not enabled" };
+  }
   const config = getConfig();
 
   if (!isConfigured) {
@@ -122,7 +131,9 @@ export async function addSubscriberToList(
           // contexts. Keep a separate text URL for the tile download button.
           ...(tileUrl ? { TILEURL: tileUrl, TILELINK: tileUrl } : {}),
         },
-        tags: ["family-member", "wall-signup"],
+        tags: newChoice
+          ? (source === "cafe" ? [FAMILY_EMAIL_UPDATES_TAG, FAMILY_CAFE_REVIEW_TAG] : [FAMILY_EMAIL_UPDATES_TAG])
+          : ["family-member", "wall-signup"],
       });
     },
   });
