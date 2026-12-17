@@ -1,4 +1,5 @@
 import { VisitTranslation, visitCopy } from './VisitTranslation';
+import { VisitDrinks } from './VisitDrinks';
 import { visitLanguages, visitPath, type VisitLanguage } from '../../../shared/site/visitLocale';
 import { SiteNavigationLink } from '@/components/SiteNavigationLink';
 import { AccentText } from '@/components/AccentText';
@@ -66,6 +67,8 @@ export function VisitPageContent({ language }: { language: VisitLanguage }) {
             </p>
           </div>
         </div>
+
+        <VisitDrinks language={language} />
 
         <section className="mt-12 max-w-2xl" aria-labelledby="visit-cafe-shop">
           <h2 id="visit-cafe-shop" className="gj-section-title"><VisitTranslation language={language} text="cafeQ"><AccentText text="A weed shop and a café?" /></VisitTranslation></h2>
