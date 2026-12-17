@@ -4,6 +4,7 @@ import { useEffect, useState, useId, useRef, type ElementType } from 'react';
 import { homeCopy, fillCopy } from './homeLocale';
 import { MarkedCopy } from './MarkedCopy';
 import { LanguageSelect } from './LanguageSelect';
+import { visitLanguageFromPath, visitPath } from './visitLocale';
 import { useSiteLanguage } from './useSiteLanguage';
 import { allowPublicLanguageTools, navigationLabels } from './siteLocale';
 
@@ -121,7 +122,9 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
   useEffect(() => {
     setShowLanguages(allowPublicLanguageTools(pathname ?? window.location.pathname));
   }, [pathname]);
-  const deferGallery = pathname === "/visit/" || pathname === "/visit";
+  const currentVisitLanguage = visitLanguageFromPath(pathname ?? "");
+  const deferGallery = Boolean(currentVisitLanguage);
+  const localizedVisitHref = visitPath(currentVisitLanguage || language);
   const labels = navigationLabels(language);
   const strings = homeCopy(language).footer;
   const { group, phase } = useLogoPulse(6);
@@ -179,7 +182,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
               <NavigationLink href={GOOGLE_MAPS_URL} data-gj-directions="footer" target="_blank" rel="noopener noreferrer" className="gj-cta">
                 {labels.directions} <span aria-hidden="true">→</span>
               </NavigationLink>
-              <NavigationLink href="/visit/" className="gj-cta gj-cta--quiet">
+              <NavigationLink href={localizedVisitHref} className="gj-cta gj-cta--quiet">
                 {strings.before} <span aria-hidden="true">→</span>
               </NavigationLink>
             </div>
@@ -283,10 +286,10 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
                 <h3 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#F5F1E6]/45 mb-5 text-center lg:text-left">
                   {strings.explore}
                 </h3>
-                {showLanguages && <div className="mb-4 flex justify-center lg:justify-start"><LanguageSelect placement="up" /></div>}
+                {showLanguages && <div className="mb-4 flex justify-center lg:justify-start"><LanguageSelect pathname={pathname} linkComponent={NavigationLink} placement="up" /></div>}
                 <ul className="flex flex-wrap gap-x-6 gap-y-3 justify-center lg:justify-start max-w-md mx-auto lg:mx-0 list-none p-0 m-0">
                   <li><NavigationLink href="/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200">{strings.home}</NavigationLink></li>
-                  <li><NavigationLink href="/visit/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Visit' : labels.visit}</span></NavigationLink></li>
+                  <li><NavigationLink href={localizedVisitHref} className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Visit' : labels.visit}</span></NavigationLink></li>
                   <li><NavigationLink href="/events/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Events' : labels.events}</span></NavigationLink></li>
                   <li><NavigationLink href="/blogs/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Journal' : labels.journal}</span></NavigationLink></li>
                   <li><NavigationLink href="/products/" className="font-label-mono normal-case tracking-[0.12em] text-sm text-[#F5F1E6]/60 hover:text-[#B49B73] transition-colors duration-200"><span lang={language}>{language === 'en' ? 'Shop' : labels.shop}</span></NavigationLink></li>

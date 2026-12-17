@@ -68,7 +68,8 @@
   text-decoration: none;
   cursor: pointer;
 }
-.gj-language-picker .gj-language-choice[aria-pressed="true"] { color: #cbb58f; background: rgb(180 155 115 / .12); }
+.gj-language-picker .gj-language-choice[aria-pressed="true"],
+.gj-language-picker .gj-language-choice[aria-current="page"] { color: #cbb58f; background: rgb(180 155 115 / .12); }
 .gj-language-picker .gj-language-choice:focus-visible { outline: 1px solid #b49b73; outline-offset: -1px; }
 @media (hover: hover) {
   .gj-language-picker .gj-language-choice:hover { background: rgb(180 155 115 / .17); }

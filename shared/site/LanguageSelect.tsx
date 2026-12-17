@@ -1,23 +1,31 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ElementType } from 'react';
 import { navigationLabels, siteLanguages } from './siteLocale';
 import { setSiteLanguage, useSiteLanguage } from './useSiteLanguage';
+import { visitLanguageFromPath, visitLanguages, visitPath } from './visitLocale';
 import './language-select.css';
 
 export function LanguageSelect({
   showMore = true,
   placement = 'end',
-}: { showMore?: boolean; placement?: 'end' | 'start' | 'up' | 'inline' } = {}) {
-  const { language, suggestion } = useSiteLanguage();
-  const labels = navigationLabels(language);
+  pathname,
+  linkComponent: NavigationLink = 'a',
+}: { showMore?: boolean; placement?: 'end' | 'start' | 'up' | 'inline'; pathname?: string; linkComponent?: ElementType } = {}) {
+  const { language: siteLanguage, suggestion } = useSiteLanguage();
+  const visitLanguage = visitLanguageFromPath(pathname || '');
+  const language = visitLanguage || siteLanguage;
+  const choices = visitLanguage ? visitLanguages : siteLanguages;
+  const labels = language === 'ar'
+    ? { language: 'لغة صفحة الزيارة', suggested: 'مقترحة', more: 'لغات أخرى…' }
+    : navigationLabels(language);
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
-  const currentName = siteLanguages.find(([code]) => code === language)?.[1] || siteLanguages[0][1];
+  const currentName = choices.find(([code]) => code === language)?.[1] || siteLanguages[0][1];
   function closeAndFocus() {
     setOpen(false);
     button.current?.focus();
@@ -26,7 +34,7 @@ export function LanguageSelect({
     if (!open) return;
     if (pendingFocus.current) {
       pendingFocus.current = false;
-      list.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+      list.current?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current="page"]')?.focus();
     }
     const closeOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
@@ -98,17 +106,28 @@ export function LanguageSelect({
       </button>
       <div ref={list} id={id} className="gj-language-panel" hidden={!open} role="group" aria-label={labels.language}>
         <ul className="gj-language-list">
-          {siteLanguages.map(([code, native]) => (
-            <li key={code}><button type="button" className="gj-language-choice" data-language-item
-              aria-pressed={code === language}
-              onClick={() => { setSiteLanguage(code); closeAndFocus(); }}>
+          {choices.map(([code, native]) => {
+            const selected = code === language;
+            const content = <>
               <span lang={code}>{native}</span>
               {suggestion === code && <span className="gj-language-suggestion" lang={language}>{labels.suggested}</span>}
-              {code === language && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
+              {selected && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
                 <path d="M2.5 7 5.5 10 11.5 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>}
-            </button></li>
-          ))}
+            </>;
+            return <li key={code}>{visitLanguage ? (
+              <NavigationLink href={visitPath(code)} hrefLang={code} className="gj-language-choice" data-language-item
+                aria-current={selected ? 'page' : undefined}
+                onClick={() => { if (code !== 'ar') setSiteLanguage(code); closeAndFocus(); }}>
+                {content}
+              </NavigationLink>
+            ) : (
+              <button type="button" className="gj-language-choice" data-language-item aria-pressed={selected}
+                onClick={() => { if (code !== 'ar') setSiteLanguage(code); closeAndFocus(); }}>
+                {content}
+              </button>
+            )}</li>;
+          })}
           {showMore && <li className="gj-language-more"><a className="gj-language-choice" data-language-item href="/language/">
             <span>{labels.more}</span><span aria-hidden="true">→</span>
           </a></li>}

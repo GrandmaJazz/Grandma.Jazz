@@ -57,9 +57,11 @@ const CAP_SWIPE_RATIO = .86;
 import { homeCopy } from '../../shared/site/homeLocale';
 import { MarkedCopy } from '../../shared/site/MarkedCopy';
 import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
+import { visitPath } from '../../shared/site/visitLocale';
 
 export default function LandingIntro() {
-  const strings = homeCopy(useSiteLanguage().language).intro;
+  const { language } = useSiteLanguage();
+  const strings = homeCopy(language).intro;
   const trackRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
@@ -222,7 +224,7 @@ export default function LandingIntro() {
 
                   <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-3 mt-6 sm:mt-8">
                     <Link
-                      href="/visit/"
+                      href={visitPath(language)}
                       data-gj-primary="true"
                       className="font-label-mono text-[#B49B73] text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#B49B73]/70 hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
                     >

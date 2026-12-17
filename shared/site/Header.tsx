@@ -327,7 +327,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
 
               {/* Desktop Right Nav */}
               <div className="flex items-center gap-4">
-                {showLanguages && <LanguageSelect />}
+                {showLanguages && <LanguageSelect pathname={pathname} linkComponent={NavigationLink} />}
                 <NavigationLink href="/garments/" aria-label="Garments magazine" className="group shrink-0">
                   <img src="/images/garments.png" alt="Garments" width={1031} height={218}
                     className="h-6 w-auto max-w-28 object-contain transition-transform duration-300 group-hover:scale-105" />
@@ -504,7 +504,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
                   </NavigationLink>
                 );
               })}
-              {showLanguages && <LanguageSelect placement="inline" />}
+              {showLanguages && <LanguageSelect pathname={pathname} linkComponent={NavigationLink} placement="inline" />}
               <NavigationLink href="/garments/" aria-label="Garments magazine" onClick={handleToggleMenu}
                 className="group py-1 transition-transform duration-300 hover:scale-105">
                 <img src="/images/garments.png" alt="Garments" width={1031} height={218}

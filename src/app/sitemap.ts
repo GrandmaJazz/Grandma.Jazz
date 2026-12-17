@@ -3,6 +3,9 @@ import { getPublishedEvents } from "@/lib/publishedEvents";
 import { withEventAnnouncements } from "@/lib/eventAnnouncements";
 import { getGarmentsEditions } from "@/lib/garmentsSeo";
 
+import { visitLanguages, visitPath } from "../../shared/site/visitLocale";
+import { visitAlternates } from "./visit/visitMetadata";
+
 export const dynamic = "force-dynamic";
 
 const baseUrl = "https://www.grandmajazz.com";
@@ -49,11 +52,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.7,
     },
-    {
-      url: `${baseUrl}/visit/`,
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
+    ...visitLanguages.map(([language]) => ({
+      url: baseUrl + visitPath(language),
+      changeFrequency: "monthly" as const,
+      priority: language === "en" ? 0.9 : 0.8,
+      alternates: { languages: visitAlternates },
+    })),
     ...["returns", "terms", "privacy"].map((path) => ({
       url: `${baseUrl}/${path}/`,
       changeFrequency: "yearly" as const,
