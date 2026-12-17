@@ -96,13 +96,29 @@ test('events merge chronologically, keep ongoing dates, and archive newest first
   assert.equal(buildEventListing(published,[],new Date('2026-10-31T12:20:00Z')).past[0].title,'Quiz Sessions');
 });
 
-const { publishedEventSchema } = load('eventSeo');
+const { eventShareImage, publishedEventSchema, quizDiscovery } = load('eventSeo');
 test('published event schema retains real duration and cancellation without invented availability', () => {
-  const event = {slug:'quiz-session-2026-11-07',title:'Quiz Session',startsAt:'2026-11-07T09:20:00.000Z',endsAt:'2026-11-07T11:20:00.000Z',status:'published',registration:{state:'full'},venue:{name:'Grandma Jazz',addressLine1:'13/20 Moo 6',city:'Kamala',country:'TH'}};
+  const event = {slug:'quiz-session-2026-11-07',title:'Quiz Session',startsAt:'2026-11-07T09:20:00.000Z',endsAt:'2026-11-07T11:20:00.000Z',status:'published',registration:{state:'full'},venue:{name:'Grandma Jazz',addressLine1:'W7VH+67R, Kamala Beach',city:'Kamala',country:'TH'}};
   const schema = publishedEventSchema(event);
   assert.equal(schema.endDate, event.endsAt);
   assert.equal(schema.url, 'https://www.grandmajazz.com/events/quiz-session-2026-11-07/');
   assert.equal(schema.offers, undefined);
   assert.equal(schema.location.address.streetAddress, '13/20 Moo 6');
+  assert.equal(schema.location.address.postalCode, '83150');
+  assert.equal(publishedEventSchema({...event,slug:'live-music'}).location.address.streetAddress, 'W7VH+67R, Kamala Beach');
+  assert.equal(publishedEventSchema({...event,venue:{name:'Other Venue',addressLine1:'Different road'}}).location.address.streetAddress, 'Different road');
   assert.equal(publishedEventSchema({...event,status:'cancelled'}).eventStatus,'https://schema.org/EventCancelled');
+});
+
+test('only upcoming public quiz links get the café photo as the share fallback', () => {
+  const event = {slug:'quiz-session-2026-12-19',startsAt:'2026-12-19T09:20:00Z',endsAt:'2026-12-19T11:20:00Z',status:'published',registration:{state:'open'}};
+  const upcoming = quizDiscovery(event, Date.parse('2026-12-17T05:30:00Z'));
+  const past = quizDiscovery(event, Date.parse(event.endsAt));
+  const card = eventShareImage(event, upcoming);
+  assert.equal(card.url, '/images/events/saturday-quiz-share.jpg');
+  assert.equal(card.width, 1280);
+  assert.match(upcoming.description, /Come solo or with friends.*Join the Family/);
+  assert.equal(eventShareImage({ ...event, heroImagePath: '/original.jpg' }, upcoming).url, '/original.jpg');
+  assert.equal(eventShareImage(event, past).url, '/images/og-image.jpg');
+  assert.equal(eventShareImage(event, null).url, '/images/og-image.jpg');
 });

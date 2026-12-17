@@ -3,7 +3,7 @@ import { getPublishedEvent } from '@/lib/publishedEvents';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { publishedEventSchema, quizDiscovery } from '@/lib/eventSeo';
+import { eventShareImage, publishedEventSchema, quizDiscovery } from '@/lib/eventSeo';
 import { SITE_URL, serializeJsonLd } from '@/lib/structuredData';
 import { eventRoute } from '@/lib/publicationRoutes';
 
@@ -21,11 +21,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { route, event, discovery } = await details(params);
   const title = discovery?.title || event.title;
   const description = discovery?.description || event.subtitle || 'Events and gatherings at Grandma Jazz, Kamala, Phuket.';
+  const image = eventShareImage(event, route.registration ? null : discovery);
   return {
     title, description,
     alternates: { canonical: route.canonical },
-    openGraph: { title, description, url: `${SITE_URL}${route.canonical}`, type: 'website', images: [event.heroImagePath || '/images/og-image.jpg'] },
-    twitter: { card: 'summary_large_image', title, description, images: [event.heroImagePath || '/images/og-image.jpg'] },
+    openGraph: { title, description, url: `${SITE_URL}${route.canonical}`, type: 'website', images: [image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
     // Keep past quiz links working without letting them compete with the next date.
     ...(route.registration || discovery?.past ? { robots: { index: false, follow: true } } : {}),
   };
