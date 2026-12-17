@@ -2,7 +2,8 @@ import PlatformPublicationFrame from '@/components/PlatformPublicationFrame';
 import { getPublishedEvent } from '@/lib/publishedEvents';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { publishedEventSchema } from '@/lib/eventSeo';
+import Link from 'next/link';
+import { publishedEventSchema, quizDiscovery } from '@/lib/eventSeo';
 import { SITE_URL, serializeJsonLd } from '@/lib/structuredData';
 import { eventRoute } from '@/lib/publicationRoutes';
 
@@ -14,20 +15,37 @@ async function details(params: Props['params']) {
   if (!route) notFound();
   const event = await getPublishedEvent(route.slug);
   if (!event) notFound();
-  return { route, event };
+  return { route, event, discovery: quizDiscovery(event) };
 }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { route, event } = await details(params);
+  const { route, event, discovery } = await details(params);
+  const title = discovery?.title || event.title;
+  const description = discovery?.description || event.subtitle || 'Events and gatherings at Grandma Jazz, Kamala, Phuket.';
   return {
-    title: event.title, description: event.subtitle || 'Events and gatherings at Grandma Jazz, Kamala, Phuket.',
+    title, description,
     alternates: { canonical: route.canonical },
-    openGraph: { title: event.title, description: event.subtitle || 'Events and gatherings at Grandma Jazz, Kamala, Phuket.', url: `${SITE_URL}${route.canonical}`, type: 'website', images: [event.heroImagePath || '/images/og-image.jpg'] },
-    twitter: { card: 'summary_large_image', title: event.title, description: event.subtitle || 'Events and gatherings at Grandma Jazz, Kamala, Phuket.', images: [event.heroImagePath || '/images/og-image.jpg'] },
-    // Reservation forms are steps within an event, not additional search pages.
-    ...(route.registration ? { robots: { index: false, follow: true } } : {}),
+    openGraph: { title, description, url: `${SITE_URL}${route.canonical}`, type: 'website', images: [event.heroImagePath || '/images/og-image.jpg'] },
+    twitter: { card: 'summary_large_image', title, description, images: [event.heroImagePath || '/images/og-image.jpg'] },
+    // Keep past quiz links working without letting them compete with the next date.
+    ...(route.registration || discovery?.past ? { robots: { index: false, follow: true } } : {}),
   };
 }
 export default async function EventPublication({ params }: Props) {
-  const { route, event } = await details(params);
-  return <>{!route.registration && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(publishedEventSchema(event)) }} />}{event && <div className="sr-only"><h1>{event.title}</h1><p>{event.subtitle}</p><time dateTime={event.startsAt}>{event.startsAt}</time><p>{event.venueName || 'Grandma Jazz, Kamala, Phuket'}</p></div>}<PlatformPublicationFrame section="events" /></>;
+  const { route, event, discovery } = await details(params);
+  const pastQuizNotice = !route.registration && discovery?.past ? (
+    <aside aria-label="Past quiz" className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-[#B49B73]/40 px-4 py-2 text-center text-sm text-[#e3dcd4]">
+      <span>This quiz has already happened.</span>
+      <Link href="/events/" className="inline-flex min-h-9 items-center text-[#E5CB9B] underline underline-offset-4">See upcoming quiz dates</Link>
+    </aside>
+  ) : undefined;
+  return <>
+    {!route.registration && !discovery?.past && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(publishedEventSchema(event)) }} />}
+    <div className="sr-only">
+      <h1>{discovery?.title || event.title}</h1>
+      <p>{discovery?.description || event.subtitle}</p>
+      <time dateTime={event.startsAt}>{event.startsAt}</time>
+      <p>{event.venueName || 'Grandma Jazz, Kamala, Phuket'}</p>
+    </div>
+    <PlatformPublicationFrame section="events" topNotice={pastQuizNotice} />
+  </>;
 }

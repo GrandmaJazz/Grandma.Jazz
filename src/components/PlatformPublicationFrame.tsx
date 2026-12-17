@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
 import { useUI } from '@/contexts/UIContext';
@@ -12,7 +12,7 @@ import './platform-publication.css';
 
 // The publication keeps its independent renderer, while the surrounding site
 // and its single audio instance survive navigation into and out of the reader.
-export default function PlatformPublicationFrame({ section }: { section: 'garments' | 'events' }) {
+export default function PlatformPublicationFrame({ section, topNotice }: { section: 'garments' | 'events'; topNotice?: ReactNode }) {
   const pathname = usePathname() || `/${section}/`;
   const router = useRouter();
   const { setIsCartOpen, addGarment } = useCart();
@@ -66,6 +66,7 @@ export default function PlatformPublicationFrame({ section }: { section: 'garmen
   }, [section, router, setIsCartOpen, openLoginModal, addGarment]);
 
   return <section className="gj-publication-screen" data-publication-section={section} aria-label={section === 'garments' ? 'Garments magazine archive' : 'Grandma Jazz event'}>
+    {topNotice}
     <iframe ref={frame} data-gj-publication="true" src={`${initialPath.current}?embedded=1`} title={section === 'garments' ? 'Garments newsstand and continuous magazine reader' : 'Event details and booking'} className="gj-publication-frame" onLoad={() => { sync(); window.dispatchEvent(new Event('gj:content-layout')); }} />
   </section>;
 }

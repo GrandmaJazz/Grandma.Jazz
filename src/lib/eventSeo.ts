@@ -19,3 +19,22 @@ export function publishedEventSchema(event: PublicEventDetail) {
     // The public API does not expose a ticket price. Do not invent offers.
   };
 }
+
+// Limit this policy to the dated public quiz series, not one-off or private events.
+export function quizDiscovery(event: PublicEventDetail, now = Date.now()) {
+  const start = Date.parse(event.startsAt);
+  if (!/^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug) || !Number.isFinite(start)) return null;
+  if (event.status === 'cancelled' || event.registration.state === 'cancelled') return null;
+  const end = Date.parse(event.endsAt);
+  const past = Number.isFinite(end) && end >= start && end <= now;
+  const timezone = 'Asia/Bangkok';
+  const date = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, dateStyle: 'long' }).format(start);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(start);
+  return {
+    past,
+    title: `${past ? 'Past Quiz' : 'Free Quiz'} in Kamala, Phuket · ${date}`,
+    description: past
+      ? `The ${date} quiz at Grandma Jazz has ended. See upcoming dates on the Events page.`
+      : `Join the free Grandma Jazz quiz on ${date} at ${time} Phuket time in Kamala. See the event for seat availability.`,
+  };
+}

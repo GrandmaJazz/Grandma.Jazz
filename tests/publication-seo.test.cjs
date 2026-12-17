@@ -74,3 +74,25 @@ test('event detail keeps historical URLs and excludes draft previews without mas
   assert.equal(await getPublishedEvent('missing'),null);
   await assert.rejects(getPublishedEvent('outage'),/503/);
 });
+
+test('dated quizzes stay discoverable until the session is over, with Phuket-local date and time', () => {
+  const { quizDiscovery } = load('eventSeo');
+  const quiz = {
+    slug: 'quiz-session-2026-12-19',
+    startsAt: '2026-12-19T09:20:00.000Z',
+    endsAt: '2026-12-19T11:20:00.000Z',
+    registration: { state: 'open' },
+  };
+  const before = quizDiscovery(quiz, Date.parse('2026-12-17T05:30:00Z'));
+  assert.equal(before.past, false);
+  assert.match(before.title, /Free Quiz in Kamala, Phuket · 19 December 2026/);
+  assert.match(before.description, /4:20\s*pm Phuket time/i);
+  assert.equal(quizDiscovery(quiz, Date.parse('2026-12-19T10:30:00Z')).past, false);
+  const after = quizDiscovery(quiz, Date.parse(quiz.endsAt));
+  assert.equal(after.past, true);
+  assert.match(after.description, /has ended/);
+  assert.equal(quizDiscovery({ ...quiz, endsAt: '' }, Date.parse('2026-12-20')).past, false);
+  assert.equal(quizDiscovery({ ...quiz, slug: 'private-event' }), null);
+  assert.equal(quizDiscovery({ ...quiz, status: 'cancelled' }), null);
+  assert.equal(quizDiscovery({ ...quiz, registration: { state: 'cancelled' } }), null);
+});
