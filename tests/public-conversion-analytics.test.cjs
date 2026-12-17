@@ -16,13 +16,13 @@ function setup({ analytics = true, privacySignal = false } = {}) {
     gjPrivacyChoice: { version: 1, analytics, marketing: false, savedAt: Date.now() },
     gtag: (...args) => events.push(JSON.parse(JSON.stringify(args))),
   };
-  function load(name) {
-    const file = path.join(__dirname, '../src/lib', `${name}.ts`);
+  function load(name, parent = path.join(__dirname, '../src/lib')) {
+    const file = path.resolve(parent, `${name}.ts`);
     const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText;
     const module = { exports: {} };
-    vm.runInNewContext(source, { module, exports: module.exports, window, URL, require: load });
+    vm.runInNewContext(source, { module, exports: module.exports, window, URL, require: name => load(name, path.dirname(file)) });
     return module.exports;
   }
   return { ...load('publicConversionAnalytics'), events, window };
@@ -69,4 +69,29 @@ test('analytics tag failure does not interrupt links or registrations', () => {
   window.gtag = () => { throw Error('blocked'); };
   assert.doesNotThrow(() => trackDirections('/', 'footer'));
   assert.doesNotThrow(() => trackQuizBooking(registration, slug));
+});
+
+test('translated Visit directions count with consent on the canonical public path', () => {
+  const { trackDirections, events } = setup();
+  const urls = ['/visit/ar', '/visit/ru/', '/visit/th/', '/visit/es', '/visit/zh-hans/'];
+  for (const url of urls) trackDirections(url, 'visit');
+  assert.deepEqual(events, urls.map(url => [
+    'event', 'directions_click', {
+      placement: 'visit', page_location: 'https://www.grandmajazz.com' + url.replace(/\/?$/, '/'), page_referrer: '',
+    },
+  ]));
+});
+
+test('translated directions preserve consent and block private data paths', () => {
+  for (const options of [{ analytics: false }, { privacySignal: true }]) {
+    const { trackDirections, events } = setup(options);
+    trackDirections('/visit/ar/', 'visit');
+    trackDirections('/visit/ru/', 'footer');
+    assert.deepEqual(events, []);
+  }
+  const { trackDirections, events } = setup();
+  for (const pathname of ['/visit/ar/?email=example', '/visit/ru/#private', '/visit/ru/extra/', '/visit/other/', '/private/visit/ar/']) {
+    trackDirections(pathname, 'visit');
+  }
+  assert.deepEqual(events, []);
 });

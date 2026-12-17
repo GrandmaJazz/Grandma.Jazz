@@ -1,4 +1,5 @@
 import { permitsAnalytics } from './privacyChoices';
+import { visitLanguageFromPath, visitPath } from '../../shared/site/visitLocale';
 
 type AnalyticsWindow = Window & { gtag?: (...args: unknown[]) => void };
 const quizSlug = /^quiz-session-\d{4}-\d{2}-\d{2}$/;
@@ -22,8 +23,9 @@ function emit(
 }
 
 export function trackDirections(path: string, placement: 'visit' | 'footer') {
-  if (!publicDirectionsPage.test(path)) return;
-  emit('directions_click', path, { placement });
+  const language = visitLanguageFromPath(path);
+  if (!language && !publicDirectionsPage.test(path)) return;
+  emit('directions_click', language ? visitPath(language) : path, { placement });
 }
 
 export function trackQuizBooking(path: string, slug: unknown) {
