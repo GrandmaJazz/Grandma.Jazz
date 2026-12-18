@@ -36,8 +36,18 @@ export async function POST(request: Request, {params}: {params: Promise<{invite:
   try {
     const platform=(process.env.EVENTS_PLATFORM_ORIGIN || 'https://185-111-159-228.sslip.io').replace(/\/+$/,'');
     if (!platform.startsWith('https://')) return reply(503,{error:'Reservations are temporarily unavailable. Contact AC.'});
-    const response=await fetch(platform+'/events/api/v1/private/ferry/register',{method:'POST',headers:{'Content-Type':'application/json','X-GJ-Ferry-Key':process.env.PRIVATE_FERRY_BACKEND_KEY!},body:JSON.stringify({family:data.family,email:data.email,phone:data.phone,termsAccepted:true,ageConfirmed:true}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
-    const result=await response.json().catch(()=>null);
+    const signal=AbortSignal.timeout(12000);
+    const send=(family:string)=>fetch(platform+'/events/api/v1/private/ferry/register',{method:'POST',headers:{'Content-Type':'application/json','X-GJ-Ferry-Key':process.env.PRIVATE_FERRY_BACKEND_KEY!},body:JSON.stringify({family,email:data.email,phone:data.phone,termsAccepted:true,ageConfirmed:true}),cache:'no-store',redirect:'error',signal});
+    let response=await send(data.family);
+    let result=await response.json().catch(()=>null);
+    // Older booking servers reject cosmetic spacing differences. Preserve the exact
+    // submitted name first; retry only after the backend explicitly rejects identity
+    // (its transaction has rolled back). Never retry a conflict, timeout or outage.
+    const cleanedName=data.family.normalize('NFC').replace(/[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();
+    if (response.status===400 && result?.error==='Use your exact active Family name and the email you joined with, or join the Family first.' && cleanedName && cleanedName!==data.family && !signal.aborted) {
+      response=await send(cleanedName);
+      result=await response.json().catch(()=>null);
+    }
     if (response.status===201 && result?.ok===true) return reply(201,{ok:true,duplicate:result.duplicate===true});
     if ([400,409].includes(response.status) && typeof result?.error==='string') return reply(response.status,{error:result.error.slice(0,240)});
     if (response.status===429) return reply(429,{error:'Please wait a few minutes before trying again. If you still need help, contact AC.'});

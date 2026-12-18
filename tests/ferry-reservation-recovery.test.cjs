@@ -23,7 +23,8 @@ async function fixture(t, response, overrides = {}, origin = 'https://www.grandm
   Object.assign(process.env, keys);
   t.after(() => { for (const [key, value] of Object.entries(prior)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
   t.mock.method(Date, 'now', () => Date.parse('2026-12-18T12:00:00Z'));
-  const fetch = t.mock.method(globalThis, 'fetch', async () => response);
+  const responses = Array.isArray(response) ? [...response] : null;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => responses ? responses.shift() : response);
   const { POST, GET } = await loadRoute();
   const payload = { family: 'Sister Sena', email: 'sena@example.invalid', phone: '+66 (81) 234-5678', termsAccepted: true, ageConfirmed: true, ...overrides };
   const request = new Request('https://www.grandmajazz.com/private/ferry-christmas/' + invite, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -70,4 +71,47 @@ test('Ferry invitation explains the full brick name, browser fallback and privat
   assert.match(html, /Safari or Chrome/);
   assert.match(html, /฿2,000 per person/);
   assert.match(page.headers.get('x-robots-tag'), /noindex/);
+});
+
+const identityMismatch = () => Response.json({ error: 'Use your exact active Family name and the email you joined with, or join the Family first.' }, { status: 400 });
+test('Ferry retries an explicit identity rejection with cosmetic spacing corrected, preserving email and phone', async t => {
+  const { result, fetch } = await fixture(t, [identityMismatch(), Response.json({ok:true,duplicate:false},{status:201})], { family: 'Sister\u00a0  Se\u200bna' });
+  assert.equal(result.status, 201);
+  assert.equal(fetch.mock.callCount(), 2);
+  const first = JSON.parse(fetch.mock.calls[0].arguments[1].body);
+  const second = JSON.parse(fetch.mock.calls[1].arguments[1].body);
+  assert.equal(first.family, 'Sister\u00a0  Se\u200bna');
+  assert.deepEqual(second, {...first,family:'Sister Sena'});
+  assert.equal(fetch.mock.calls[0].arguments[1].signal, fetch.mock.calls[1].arguments[1].signal);
+});
+test('Ferry never retries an uncertain response even if the name has extra whitespace', async t => {
+  const { result, fetch } = await fixture(t, Response.json({}, {status:503}), {family:'Sister  Sena'});
+  assert.equal(result.status, 503);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+test('Ferry never retries an unrelated validation error', async t => {
+  const { result, fetch } = await fixture(t, Response.json({error:'Enter a valid mobile number.'},{status:400}), {family:'Sister  Sena'});
+  assert.equal(result.status, 400);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+test('Ferry does not alter a valid original identity which the older server accepts', async t => {
+  const { result, fetch } = await fixture(t, Response.json({ok:true,duplicate:true},{status:201}), {family:'Sister  Sena'});
+  assert.equal(result.status, 201);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(JSON.parse(fetch.mock.calls[0].arguments[1].body).family,'Sister  Sena');
+});
+test('Ferry does not retry an incorrect title, nickname or email without cosmetic differences', async t => {
+  const { result, fetch } = await fixture(t, identityMismatch(), {family:'Brother Sena'});
+  assert.equal(result.status, 400);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+test('Ferry never retries a seat conflict when cosmetic whitespace is present', async t => {
+  const { result, fetch } = await fixture(t, Response.json({error:'There is already a seat under that Family name.'},{status:409}), {family:'Sister  Sena'});
+  assert.equal(result.status, 409);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+test('Ferry stops after a second explicit rejection', async t => {
+  const { result, fetch } = await fixture(t, [identityMismatch(), identityMismatch()], {family:'Sister  Sena'});
+  assert.equal(result.status, 400);
+  assert.equal(fetch.mock.callCount(), 2);
 });
