@@ -1,40 +1,16 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { useLogoPulse } from '../../shared/site/useLogoPulse';
 import '../../shared/site/site-chrome.css';
 import './landing-bamboo.css';
-import { useMusicPlayer } from '@/contexts/MusicPlayerContext';
+import { useBambooClose } from './useBambooClose';
 
-/**
- * The first thing you read once the record player slides away.
- *
- * SCROLL CHOREOGRAPHY:
- * The opening screen is PINNED. One comfortable swipe lifts the cap and
- * another clears the tube. The body starts rising in the last quarter of
- * the cap lift, without a snap, timed delay, or separate gesture handler.
- * The words, actions and press band stay pinned until the body clears.
- *
- * CSS ties the lightweight cap transform to native scrolling. On older
- * browsers only the cap animation is scrubbed, with no layout reads
- * while scrolling. The body and content are always native sticky layers.
- *
- * The grid keeps a spacer where the bamboo visually sits, so the three-column
- * desktop layout and the stacked mobile layout are unchanged. Measure the
- * seat and track when the viewport or content size changes, not on scroll.
- *
- * The bamboo has a steady 88 BPM CSS bounce while the music plays.
- * Reduced-motion settings turn it off.
- *
- * STICKY GOTCHA — the pin depends on NOTHING between here and the viewport
- * being a scroll container or having a transform. That includes <body>: see
- * the note in globals.css. `overflow-x: hidden` on <body> is not the free pass
- * it looks like, and it silently killed this pin once already.
- */
-
+/** Homepage introduction. The copy and actions stay pinned while the bamboo
+ * closes and leaves, with an original photo fallback until the art is ready. */
 // The bamboo cut-out's true proportions. The spacer below must match them
 // exactly or the layer and the gap it fills drift apart.
 const BAMBOO_RATIO = '428 / 1471';
@@ -51,8 +27,6 @@ const BAMBOO_RATIO = '428 / 1471';
 // variants fight over source order, and the desktop rule kept losing.
 const BAMBOO_SIZE = 'gj-bamboo';
 const BAMBOO_SIZES = '(max-width: 1023px) 23vw, 180px';
-const BODY_START = .75;
-const CAP_SWIPE_RATIO = .86;
 
 import { homeCopy } from '../../shared/site/homeLocale';
 import { MarkedCopy } from '../../shared/site/MarkedCopy';
@@ -65,116 +39,9 @@ export default function LandingIntro() {
   const trackRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
-  const capRef = useRef<HTMLDivElement>(null);
-
-  const { isPlaying } = useMusicPlayer();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
-
-  useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const nativePop = CSS.supports('animation-timeline', 'scroll(root block)')
-      && CSS.supports('animation-range-start', '1px');
-    let scrollStart = 0, popLength = 0;
-    let queued = 0, lastPosition = -1;
-    let fallbackPop: Animation | undefined;
-    const scrubFallback = () => {
-      queued = 0;
-      if (!fallbackPop || motion.matches || !popLength) return;
-      const position = Math.max(0, Math.min(1, (window.scrollY - scrollStart) / popLength));
-      if (position === lastPosition) return;
-      lastPosition = position;
-      fallbackPop.currentTime = position * 1000;
-    };
-    const onScroll = () => {
-      if (queued || !fallbackPop || motion.matches) return;
-      if ((lastPosition === 0 && window.scrollY <= scrollStart)
-        || (lastPosition === 1 && window.scrollY >= scrollStart + popLength)) return;
-      queued = requestAnimationFrame(scrubFallback);
-    };
-    const measure = () => {
-      const track = trackRef.current;
-      const screen = screenRef.current;
-      const spacer = spacerRef.current;
-      if (!track || !screen || !spacer) return;
-
-      // Measure the seat directly relative to the screen. offsetParent chains
-      // can jump out of this section on Safari and reserve an enormous track.
-      const top = spacer.getBoundingClientRect().top - screen.getBoundingClientRect().top;
-
-      // Pin immediately, including when the content is taller than the viewport.
-      // A negative top lets the whole page move before the bamboo, especially
-      // on Safari with its toolbars visible. After the bamboo clears, native
-      // scrolling reveals the rest of the content and its actions.
-      screen.style.top = '0px';
-
-      if (motion.matches || !CSS.supports('clip-path', 'polygon(0 0, 100% 0, 100% 100%)')) {
-        // The original still is visible in the seat, with no expanded track.
-        track.style.height = 'auto';
-        track.removeAttribute('data-bamboo-ready');
-        fallbackPop = undefined;
-        return;
-      }
-
-      const height = spacer.getBoundingClientRect().height;
-      // Base both swipe distances on the scene's rendered size, not time.
-      // The cap clears sooner visually, so include the small offscreen
-      // allowance and the overlapping start of the body in the balance.
-      const bodyTravel = Math.max(0, top + height + 16);
-      const capExit = top + height * .334 + 24;
-      popLength = Math.ceil(Math.max(capExit, bodyTravel * CAP_SWIPE_RATIO));
-      const lift = Math.round(popLength * BODY_START);
-      // The record intro can translate the whole homepage by a viewport
-      // before revealing it. Use the track's layout position, not that
-      // visually shifted rectangle. None of the track's parents is sticky.
-      scrollStart = 0;
-      for (let node: HTMLElement | null = track; node; node = node.offsetParent as HTMLElement | null) {
-        scrollStart += node.offsetTop;
-      }
-      track.style.setProperty('--gj-bamboo-seat', `${top}px`);
-      track.style.setProperty('--gj-bamboo-img-height', `${height}px`);
-      track.style.setProperty('--gj-bamboo-lift', `${lift}px`);
-      track.style.setProperty('--gj-bamboo-pop-start', `${scrollStart}px`);
-      track.style.setProperty('--gj-bamboo-pop-end', `${scrollStart + popLength}px`);
-      // The absolute layer already travels with the page. Offset the
-      // extra scroll distance so the cap never shoots ahead of the finger.
-      track.style.setProperty('--gj-bamboo-pop-clear', `${popLength - capExit}px`);
-      track.toggleAttribute('data-bamboo-native-pop', nativePop);
-      track.setAttribute('data-bamboo-ready', '');
-
-      // Leave exactly enough pinned scroll for the opening and to clear the
-      // body. The content then flows on without a stop or a timed delay.
-      track.style.height = `${Math.round(screen.offsetHeight + lift + bodyTravel)}px`;
-      if (!nativePop && capRef.current?.getAnimations) {
-        fallbackPop = capRef.current.getAnimations().find(a => 'animationName' in a && a.animationName === 'gj-bamboo-pop');
-        lastPosition = -1;
-        if (queued) cancelAnimationFrame(queued);
-        scrubFallback();
-      }
-    };
-
-    measure();
-    // Fonts and the image itself settle after first paint and change the
-    // measurement, so take it again once things have landed.
-    const t = setTimeout(measure, 250);
-    window.addEventListener('resize', measure);
-    window.addEventListener('orientationchange', measure);
-    if (!nativePop) window.addEventListener('scroll', onScroll, { passive: true });
-    motion.addEventListener('change', measure);
-    const observer = new ResizeObserver(measure);
-    if (screenRef.current) observer.observe(screenRef.current);
-    if (spacerRef.current) observer.observe(spacerRef.current);
-    if (document.fonts?.ready) document.fonts.ready.then(measure).catch(() => {});
-
-    return () => {
-      clearTimeout(t);
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('orientationchange', measure);
-      window.removeEventListener('scroll', onScroll);
-      motion.removeEventListener('change', measure);
-      if (queued) cancelAnimationFrame(queued);
-    };
-  }, []);
+  useBambooClose(trackRef, screenRef, spacerRef, canvasRef);
 
   return (
     <section className="relative bg-[#181818] w-full">
@@ -199,7 +66,7 @@ export default function LandingIntro() {
                   <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
                     {strings.eyebrow}
                   </p>
-                  <h2 className="gj-display-title mt-4 sm:mt-6">
+                  <h2 className="gj-display-title gj-bamboo-closure-copy mt-4 sm:mt-6">
                     <MarkedCopy text={strings.heading} accent />
                   </h2>
                 </div>
@@ -214,6 +81,7 @@ export default function LandingIntro() {
                 >
                   <Image src="/images/bamboo-hero.webp" alt={strings.bambooAlt} width={428} height={1471}
                     priority sizes={BAMBOO_SIZES} className="gj-bamboo-still select-none drop-shadow-2xl" draggable={false} />
+                  <canvas ref={canvasRef} width={128} height={586} className="gj-bamboo-close-art" aria-hidden="true" />
                 </div>
 
                 {/* Right of the bamboo — supporting line + the two actions */}
@@ -285,22 +153,6 @@ export default function LandingIntro() {
           </div>
         </div>
 
-        {/* The cap lifts with the scroll before the body leaves its seat. */}
-        <div className="gj-bamboo-scenes absolute inset-x-0 z-[1] pointer-events-none">
-          <div className="gj-bamboo-body-stage">
-            <div className={`gj-bamboo-piece${isPlaying ? ' gj-bob' : ''}`}>
-              <span className="gj-bamboo-mouth" aria-hidden="true" />
-              <Image src="/images/bamboo-hero.webp" alt={strings.bambooAlt} width={428} height={1471}
-                priority sizes={BAMBOO_SIZES} className="gj-bamboo-art gj-bamboo-body-slice select-none" draggable={false} />
-            </div>
-          </div>
-          <div ref={capRef} className="gj-bamboo-cap-stage" aria-hidden="true">
-            <div className={`gj-bamboo-piece${isPlaying ? ' gj-bob' : ''}`}>
-              <Image src="/images/bamboo-hero.webp" alt="" width={428} height={1471}
-                priority sizes={BAMBOO_SIZES} className="gj-bamboo-art gj-bamboo-cap-slice select-none" draggable={false} />
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );
