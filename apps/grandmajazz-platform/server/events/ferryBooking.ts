@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { EventFamilyIdentity } from "@shared/events-familyIdentity";
 import { escapeHtml } from "./content";
+import { normalizeFamilyDisplayName } from "../familyDisplayNameUniqueness";
 
 export const FERRY_SLUG = "ferry-christmas";
 export const FERRY_CAPACITY = 10;
@@ -18,7 +19,7 @@ export function ferryAuthorized(value: unknown): boolean {
   return timingSafeEqual(hash(value), hash(secret));
 }
 export function ferryIdentityMatches(identity: EventFamilyIdentity | null | undefined, name: string): identity is EventFamilyIdentity {
-  return !!identity && identity.displayName.trim().normalize("NFC").toLowerCase() === name.trim().normalize("NFC").toLowerCase();
+  return !!identity && normalizeFamilyDisplayName(identity.displayName) === normalizeFamilyDisplayName(name);
 }
 export function renderFerryGuestConfirmation(identity: EventFamilyIdentity, reference: string) {
   const name = escapeHtml(identity.displayName);
