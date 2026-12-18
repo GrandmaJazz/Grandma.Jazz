@@ -41,8 +41,9 @@ export default function LandingIntro() {
   const spacerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const liftRef = useRef<HTMLDivElement>(null);
+  const gpuRef = useRef<HTMLCanvasElement>(null);
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
-  useBambooClose(trackRef, screenRef, spacerRef, canvasRef, liftRef);
+  useBambooClose(trackRef, screenRef, spacerRef, canvasRef, liftRef, gpuRef);
 
   return (
     <section className="relative bg-[#181818] w-full">
@@ -78,11 +79,12 @@ export default function LandingIntro() {
                 <div
                   ref={spacerRef}
                   style={{ aspectRatio: BAMBOO_RATIO }}
-                  className={`relative order-1 lg:order-2 flex-shrink-0 mx-auto ${BAMBOO_SIZE}`}
+                  className={`gj-bamboo-seat relative order-1 lg:order-2 flex-shrink-0 mx-auto ${BAMBOO_SIZE}`}
                 >
                   <Image src="/images/bamboo-hero.webp" alt={strings.bambooAlt} width={428} height={1471}
                     priority sizes={BAMBOO_SIZES} className="gj-bamboo-still select-none drop-shadow-2xl" draggable={false} />
                   <canvas ref={canvasRef} width={128} height={586} className="gj-bamboo-close-art" aria-hidden="true" />
+                  <canvas ref={gpuRef} width={128} height={586} className="gj-bamboo-close-art gj-bamboo-gpu" aria-hidden="true" />
                   <span className="gj-bamboo-hover-cap" aria-hidden="true" />
                   <span className="gj-bamboo-hover-tube" aria-hidden="true" />
                 </div>

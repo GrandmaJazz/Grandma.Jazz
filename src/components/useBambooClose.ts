@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type RefObject } from 'react';
+import { createBambooWarp } from './bambooWarp';
 
 const directory = '/images/bamboo-close-v1';
 const width = 128;
@@ -25,10 +26,11 @@ export function useBambooClose(
   spacerRef: RefObject<HTMLDivElement>,
   canvasRef: RefObject<HTMLCanvasElement>,
   liftRef: RefObject<HTMLDivElement>,
+  gpuRef: RefObject<HTMLCanvasElement>,
 ) {
   useEffect(() => {
     const track = trackRef.current, screen = screenRef.current, spacer = spacerRef.current;
-    const canvas = canvasRef.current, lift = liftRef.current;
+    const canvas = canvasRef.current, lift = liftRef.current, gpuCanvas = gpuRef.current;
     const context = canvas?.getContext('2d');
     if (!track || !screen || !spacer || !canvas || !lift || !context) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,7 +38,8 @@ export function useBambooClose(
     let turns: HTMLImageElement[] | undefined;
     let loadStarted = false, disposed = false, active = false;
     let frameRequest = 0, previousFrame = -1, stage = '';
-    let start = 0, close = 1, exit = 1;
+    let start = 0, close = 1, exit = 1, measuredWidth = 0;
+    let warp: ReturnType<typeof createBambooWarp>;
     let capSeed = 0, tubeSeed = 0, lastMix = -1, artScale = 1;
     const hoverCap = spacer.querySelector('.gj-bamboo-hover-cap');
     const hoverTube = spacer.querySelector('.gj-bamboo-hover-tube');
@@ -70,7 +73,9 @@ export function useBambooClose(
       const turn = Math.round(within(distance / close, 1) * lastFrame);
       const h = within(distance / Math.min(40, close * .09), 1);
       const mix = 1 - h * h * (3 - 2 * h);
-      if (turn !== previousFrame || current !== stage || mix !== lastMix) {
+      if (warp) {
+        warp.draw(within(distance / close, 1), turn, capSeed * mix, tubeSeed * mix);
+      } else if (turn !== previousFrame || current !== stage || mix !== lastMix) {
         const image = turns[Math.floor(turn / cells)];
         const slot = turn % cells;
         const x = slot % 4 * width, y = Math.floor(slot / 4) * height;
@@ -102,7 +107,12 @@ export function useBambooClose(
       if (reduce.matches || !turns) { reset(); return; }
       start = rangeStart(track);
       if (!active && window.scrollY > start + 64) return;
-      close = Math.max(260, Math.min(470, Math.round(window.innerHeight * .58)));
+      // Safari's address bar can resize the visual viewport mid-swipe.
+      // Preserve the gesture scale until the layout width actually changes.
+      if (measuredWidth !== window.innerWidth) {
+        measuredWidth = window.innerWidth;
+        close = Math.max(260, Math.min(470, Math.round(window.innerHeight * .58)));
+      }
       const screenRect = screen.getBoundingClientRect();
       const seatRect = spacer.getBoundingClientRect();
       const trackRect = track.getBoundingClientRect();
@@ -119,6 +129,7 @@ export function useBambooClose(
       lift.style.width = `${canvasRect.width}px`;
       lift.style.height = `${artHeight}px`;
       track.style.height = `${Math.ceil(screen.offsetHeight + close + exit)}px`;
+      track.style.setProperty('--gj-close-distance', String(close));
       active = true;
       if (frameRequest) cancelAnimationFrame(frameRequest);
       draw();
@@ -137,13 +148,29 @@ export function useBambooClose(
       if (reduce.matches || loadStarted) return;
       loadStarted = true;
       Promise.all(Array.from({ length: 6 }, (_, i) => takeImage(`turn-${i}`)))
-        .then((images) => { if (!disposed) { turns = images; measure(); } })
+        .then((images) => {
+          if (disposed) return;
+          turns = images;
+          if (gpuCanvas) {
+            try { warp = createBambooWarp(gpuCanvas, images); } catch { /* Keep 2D fallback. */ }
+          }
+          if (warp) track?.setAttribute('data-bamboo-continuous', '');
+          measure();
+        })
         .catch(() => { if (!disposed) reset(); });
     }
     function onScroll() {
       if (active) requestFrame();
       else if (turns && !reduce.matches && track && window.scrollY <= rangeStart(track) + 64) measure();
     }
+    function contextLost(e: Event) {
+      e.preventDefault();
+      warp = undefined;
+      track?.removeAttribute('data-bamboo-continuous');
+      previousFrame = -1;
+      requestFrame();
+    }
+    gpuCanvas?.addEventListener('webglcontextlost', contextLost);
     function motionChanged() { load(); measure(); }
     const observer = new ResizeObserver(measure);
     observer.observe(screen);
@@ -160,8 +187,11 @@ export function useBambooClose(
       window.removeEventListener('scroll', onScroll);
       reduce.removeEventListener('change', motionChanged);
       if (frameRequest) cancelAnimationFrame(frameRequest);
+      gpuCanvas?.removeEventListener('webglcontextlost', contextLost);
+      warp?.dispose();
+      track.removeAttribute('data-bamboo-continuous');
       for (const img of originals) { img.onload = null; img.onerror = null; }
       reset();
     };
-  }, [trackRef, screenRef, spacerRef, canvasRef, liftRef]);
+  }, [trackRef, screenRef, spacerRef, canvasRef, liftRef, gpuRef]);
 }

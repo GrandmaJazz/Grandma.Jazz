@@ -15,7 +15,7 @@
 @media (max-width: 1023px) {
   .gj-bamboo-close-art, .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
     --gj-bamboo-art-top: 8%;
-    --gj-bamboo-art-height: 94%;
+    --gj-bamboo-art-height: 92%;
   }
 }
 .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
@@ -50,6 +50,12 @@
   43% { transform: translate3d(-50%, -5.3px, 0); }
   81% { transform: translate3d(-50%, 1.8px, 0); }
 }
+/* Keep the hover and turn within the artwork's allocated seat. The
+   closed piece rolls onto its own native lift layer above this boundary. */
+.gj-bamboo-seat { overflow: clip; }
+.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-gpu { visibility: hidden; }
+.gj-bamboo-track[data-bamboo-continuous][data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-close-art:not(.gj-bamboo-gpu) { visibility: hidden; }
+.gj-bamboo-track[data-bamboo-continuous][data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-gpu { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .gj-bamboo-track .gj-bamboo-close-art,
   .gj-bamboo-track .gj-bamboo-hover-cap,
