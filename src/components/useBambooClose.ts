@@ -40,6 +40,7 @@ export function useBambooClose(
     let frameRequest = 0, previousFrame = -1, stage = '';
     let start = 0, close = 1, exit = 1, settle = 0, measuredWidth = 0;
     let warp: ReturnType<typeof createBambooWarp>;
+    let checkpoint = false, settleTimer = 0;
     let capSeed = 0, tubeSeed = 0, lastMix = -1, artScale = 1;
     const hoverCap = spacer.querySelector('.gj-bamboo-hover-cap');
     const hoverTube = spacer.querySelector('.gj-bamboo-hover-tube');
@@ -93,8 +94,29 @@ export function useBambooClose(
     function requestFrame() {
       if (!frameRequest && !disposed) frameRequest = requestAnimationFrame(draw);
     }
+    function setCheckpoint(armed: boolean) {
+      if (!track || checkpoint === armed) return;
+      checkpoint = armed;
+      track.toggleAttribute('data-bamboo-checkpoint', armed);
+    }
+    function scrollSettled() {
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = 0;
+      if (!active || reduce.matches || !settle) return;
+      const distance = window.scrollY - start;
+      if (distance >= close - 2) setCheckpoint(false);
+      else if (distance <= 5) setCheckpoint(true);
+    }
+    function nextTouch() {
+      // A new swipe from the joined position belongs to native scrolling,
+      // even when Safari hasn't delivered the previous scrollend yet.
+      if (checkpoint && window.scrollY - start >= close - 2) setCheckpoint(false);
+    }
     function reset() {
       active = false;
+      setCheckpoint(false);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = 0;
       track?.removeAttribute('data-bamboo-close');
       track?.removeAttribute('data-bamboo-stage');
       if (track) track.style.height = '';
@@ -136,6 +158,8 @@ export function useBambooClose(
       track.style.setProperty('--gj-close-anchor', `${close + 4}px`);
       track.style.setProperty('--gj-close-settle', String(settle));
       active = true;
+      if (!settle) setCheckpoint(false);
+      else if (window.scrollY - start <= 5) setCheckpoint(true);
       if (frameRequest) cancelAnimationFrame(frameRequest);
       draw();
       track.setAttribute('data-bamboo-close', '');
@@ -165,8 +189,16 @@ export function useBambooClose(
         .catch(() => { if (!disposed) reset(); });
     }
     function onScroll() {
-      if (active) requestFrame();
-      else if (turns && !reduce.matches && track && window.scrollY <= rangeStart(track) + 64) measure();
+      if (active) {
+        const distance = window.scrollY - start;
+        if (stage !== 'lift' || distance < close + settle) requestFrame();
+        if (settle && (checkpoint || distance <= 5)) {
+          // Fallback only while approaching the checkpoint or returning to top.
+          // No timer or drawing loop is left running in the ordinary page.
+          if (settleTimer) window.clearTimeout(settleTimer);
+          settleTimer = window.setTimeout(scrollSettled, 220);
+        }
+      } else if (turns && !reduce.matches && track && window.scrollY <= rangeStart(track) + 64) measure();
     }
     function contextLost(e: Event) {
       e.preventDefault();
@@ -182,6 +214,8 @@ export function useBambooClose(
     observer.observe(spacer);
     window.addEventListener('resize', measure, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scrollend', scrollSettled, { passive: true });
+    window.addEventListener('touchstart', nextTouch, { passive: true });
     reduce.addEventListener('change', motionChanged);
     document.fonts?.ready.then(measure).catch(() => {});
     load();
@@ -190,6 +224,8 @@ export function useBambooClose(
       observer.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scrollend', scrollSettled);
+      window.removeEventListener('touchstart', nextTouch);
       reduce.removeEventListener('change', motionChanged);
       if (frameRequest) cancelAnimationFrame(frameRequest);
       gpuCanvas?.removeEventListener('webglcontextlost', contextLost);

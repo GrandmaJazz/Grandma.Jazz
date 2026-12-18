@@ -86,8 +86,8 @@
 @media (max-width: 1023px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
   /* A single native checkpoint, only on the active homepage intro.
      There are no snap positions in the ordinary content below. */
-  html:has(.gj-bamboo-track[data-bamboo-close]) { scroll-snap-type: y proximity; }
-  .gj-bamboo-track[data-bamboo-close] .gj-bamboo-join-stop {
+  html:has(.gj-bamboo-track[data-bamboo-checkpoint]) { scroll-snap-type: y proximity; }
+  .gj-bamboo-track[data-bamboo-checkpoint] .gj-bamboo-join-stop {
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
