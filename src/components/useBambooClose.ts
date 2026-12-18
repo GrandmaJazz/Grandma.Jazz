@@ -6,6 +6,7 @@ const directory = '/images/bamboo-close-v1';
 const width = 128;
 const height = 586;
 const closedBottom = 486;
+const split = 197;
 const lastFrame = 87;
 const cells = 16;
 
@@ -36,6 +37,14 @@ export function useBambooClose(
     let loadStarted = false, disposed = false, active = false;
     let frameRequest = 0, previousFrame = -1, stage = '';
     let start = 0, close = 1, exit = 1;
+    let capSeed = 0, tubeSeed = 0, lastMix = -1, artScale = 1;
+    const hoverCap = spacer.querySelector('.gj-bamboo-hover-cap');
+    const hoverTube = spacer.querySelector('.gj-bamboo-hover-tube');
+    const idleY = (piece: Element | null) => {
+      if (!piece) return 0;
+      const transform = getComputedStyle(piece).transform;
+      return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+    };
 
     function draw() {
       frameRequest = 0;
@@ -48,14 +57,31 @@ export function useBambooClose(
         if (stage !== current) { track.dataset.bambooStage = current; stage = current; }
         return;
       }
+      if (current === 'hover') {
+        if (stage !== current) { track.dataset.bambooStage = current; stage = current; }
+        return;
+      }
+      if (stage === 'hover') {
+        // Read the compositor phase once, before pausing it. For the first
+        // fraction of a swipe, ease those two small offsets to zero.
+        capSeed = idleY(hoverCap) * artScale;
+        tubeSeed = idleY(hoverTube) * artScale;
+      }
       const turn = Math.round(within(distance / close, 1) * lastFrame);
-      if (turn !== previousFrame || current !== stage) {
+      const h = within(distance / Math.min(40, close * .09), 1);
+      const mix = 1 - h * h * (3 - 2 * h);
+      if (turn !== previousFrame || current !== stage || mix !== lastMix) {
         const image = turns[Math.floor(turn / cells)];
         const slot = turn % cells;
-        const trimTop = current === 'hover' ? 176 : 0;
-        context.drawImage(image, slot % 4 * width, Math.floor(slot / 4) * height, width, height, 0, 0, width, height);
-        if (trimTop) context.clearRect(0, 0, width, trimTop);
-        previousFrame = turn;
+        const x = slot % 4 * width, y = Math.floor(slot / 4) * height;
+        if (mix && (capSeed || tubeSeed)) {
+          context.clearRect(0, 0, width, height);
+          context.drawImage(image, x, y, width, split, 0, capSeed * mix, width, split);
+          context.drawImage(image, x, y + split, width, height - split, 0, split + tubeSeed * mix, width, height - split);
+        } else {
+          context.drawImage(image, x, y, width, height, 0, 0, width, height);
+        }
+        previousFrame = turn; lastMix = mix;
       }
       if (stage !== current) { track.dataset.bambooStage = current; stage = current; }
     }
@@ -68,6 +94,7 @@ export function useBambooClose(
       track?.removeAttribute('data-bamboo-stage');
       if (track) track.style.height = '';
       previousFrame = -1;
+      lastMix = -1; capSeed = 0; tubeSeed = 0;
       stage = '';
     }
     function measure() {
@@ -85,6 +112,7 @@ export function useBambooClose(
       const canvasRect = canvas.getBoundingClientRect();
       const top = canvasRect.top - seatRect.top;
       const artHeight = canvasRect.height;
+      artScale = height / Math.max(1, artHeight);
       exit = Math.max(1, Math.ceil(seat + top + artHeight * closedBottom / height + 12));
       lift.style.top = `${seat + top + close}px`;
       lift.style.left = `${seatRect.left - trackRect.left + seatRect.width / 2}px`;

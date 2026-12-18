@@ -84,6 +84,7 @@ export default function LandingIntro() {
                     priority sizes={BAMBOO_SIZES} className="gj-bamboo-still select-none drop-shadow-2xl" draggable={false} />
                   <canvas ref={canvasRef} width={128} height={586} className="gj-bamboo-close-art" aria-hidden="true" />
                   <span className="gj-bamboo-hover-cap" aria-hidden="true" />
+                  <span className="gj-bamboo-hover-tube" aria-hidden="true" />
                 </div>
 
                 {/* Right of the bamboo — supporting line + the two actions */}

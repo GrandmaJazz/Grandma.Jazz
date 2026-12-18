@@ -1,5 +1,5 @@
 .gj-bamboo-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.gj-bamboo-close-art, .gj-bamboo-hover-cap {
+.gj-bamboo-close-art, .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
   --gj-bamboo-art-top: 1%;
   --gj-bamboo-art-height: 103%;
   position: absolute;
@@ -13,16 +13,16 @@
   pointer-events: none;
 }
 @media (max-width: 1023px) {
-  .gj-bamboo-close-art, .gj-bamboo-hover-cap {
+  .gj-bamboo-close-art, .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
     --gj-bamboo-art-top: 8%;
     --gj-bamboo-art-height: 94%;
   }
 }
-.gj-bamboo-hover-cap {
-  height: calc(var(--gj-bamboo-art-height) * .3003413);
-  aspect-ratio: 128 / 176;
+.gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
   background: url('/images/bamboo-close-v1/turn-0.webp') left top / 400% auto no-repeat;
 }
+.gj-bamboo-hover-cap { clip-path: inset(0 0 66.3823% 0); }
+.gj-bamboo-hover-tube { clip-path: inset(33.6177% 0 0 0); }
 .gj-bamboo-native-lift {
   position: absolute;
   z-index: 1;
@@ -32,19 +32,28 @@
   background: url('/images/bamboo-close-v1/turn-5.webp') right bottom / 400% 200% no-repeat;
 }
 .gj-bamboo-track[data-bamboo-close] .gj-bamboo-still { opacity: 0; }
-.gj-bamboo-track[data-bamboo-close]:not([data-bamboo-stage='lift']) .gj-bamboo-close-art { visibility: visible; }
-.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='hover'] .gj-bamboo-hover-cap {
+.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-close-art { visibility: visible; }
+.gj-bamboo-track[data-bamboo-close] .gj-bamboo-hover-cap { animation: gj-bamboo-cap-magnet 4s ease-in-out infinite paused; }
+.gj-bamboo-track[data-bamboo-close] .gj-bamboo-hover-tube { animation: gj-bamboo-tube-magnet 4s ease-in-out infinite paused; }
+.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='hover'] :is(.gj-bamboo-hover-cap,.gj-bamboo-hover-tube) {
   visibility: visible;
-  animation: gj-bamboo-breathe 2.8s ease-in-out infinite;
+  animation-play-state: running;
 }
 .gj-bamboo-track[data-bamboo-close][data-bamboo-stage='lift'] .gj-bamboo-native-lift { visibility: visible; }
-@keyframes gj-bamboo-breathe {
+@keyframes gj-bamboo-cap-magnet {
   0%, 100% { transform: translate3d(-50%, 0, 0); }
-  50% { transform: translate3d(-50%, -3.2px, 0); }
+  43% { transform: translate3d(-50%, 4.6px, 0); }
+  81% { transform: translate3d(-50%, -1.4px, 0); }
+}
+@keyframes gj-bamboo-tube-magnet {
+  0%, 100% { transform: translate3d(-50%, 0, 0); }
+  43% { transform: translate3d(-50%, -5.3px, 0); }
+  81% { transform: translate3d(-50%, 1.8px, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .gj-bamboo-track .gj-bamboo-close-art,
   .gj-bamboo-track .gj-bamboo-hover-cap,
+  .gj-bamboo-track .gj-bamboo-hover-tube,
   .gj-bamboo-track .gj-bamboo-native-lift { display: none; }
   .gj-bamboo-track .gj-bamboo-still { opacity: 1; }
 }
