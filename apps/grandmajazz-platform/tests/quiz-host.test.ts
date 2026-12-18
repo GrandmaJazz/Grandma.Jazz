@@ -254,6 +254,35 @@ test('Ferry requires private authorization, exact active Family identity and val
   expect((await ferrySignup()).ok).toBe(false);
   expect((await query('SELECT * FROM ev_registrations')).rows).toHaveLength(0);
 });
+test('Ferry fresh attendee accepts cosmetic brick-name variants and international phone formatting without weakening identity',async()=>{
+  await enableFerryFixture();
+  // Legacy encoded Family email; a copied name may contain a non-breaking
+  // space, an invisible separator or additional whitespace.
+  const first=await ferrySignup({fullName:'  SISTER\u00a0\u200b  Sena  ',email:' SENA@example.invalid ',phone:'+33 (0)6 12 34 56 78'});
+  expect(first.ok).toBe(true);
+  const saved=(await query('SELECT full_name,email_normalized,phone_normalized,status FROM ev_registrations')).rows;
+  expect(saved).toEqual([{full_name:'Sister Sena',email_normalized:'sena@example.invalid',phone_normalized:'+330612345678',status:'confirmed'}]);
+  const retry=await ferrySignup({fullName:'Sister  Sena'});
+  expect(retry.ok&&retry.duplicate).toBe(true);
+  for(const wrong of [{fullName:'Sena'},{fullName:'Brother Sena'},{fullName:'Sister Séna'},{email:'unknown@example.invalid'}]){
+    expect((await ferrySignup(wrong)).ok).toBe(false);
+  }
+  expect((await query('SELECT * FROM ev_registrations')).rows).toHaveLength(1);
+  const messages=(await query('SELECT recipient,template,dedupe_key FROM ev_email_outbox')).rows;
+  expect(messages).toHaveLength(2);
+  expect(messages.find((r:any)=>r.dedupe_key.startsWith('ferry-confirmation:')).recipient).toBe('sena@example.invalid');
+  expect((await drainOutbox()).sent).toBe(2);
+});
+test('newly joined Ferry attendees can reserve with their canonical name but legacy duplicate names still cannot take two seats',async()=>{
+  await enableFerryFixture();
+  await query("INSERT INTO family_members(id,title,name,email) VALUES('fresh','Cousin','Fresh','fresh@example.invalid'),('legacy-duplicate','Cousin','Fresh','other@example.invalid')");
+  const first=await ferrySignup({email:'fresh@example.invalid',fullName:'Cousin Fresh',phone:'+33612345678',idempotencyKey:'fresh-seat'});
+  expect(first.ok).toBe(true);
+  const collision=await ferrySignup({email:'other@example.invalid',fullName:'Cousin\u00a0Fresh',phone:'+33687654321',idempotencyKey:'other-seat'});
+  expect(collision).toMatchObject({ok:false,code:'family_name_booked'});
+  expect((await query('SELECT * FROM ev_registrations')).rows).toHaveLength(1);
+  expect((await query('SELECT * FROM ev_email_outbox')).rows).toHaveLength(2);
+});
 test('private Ferry RSVP reserves one seat, queues host and personal brick email, never releases old customer messages',async()=>{
   await enableFerryFixture();
   const first=await ferrySignup({marketingConsent:true});
