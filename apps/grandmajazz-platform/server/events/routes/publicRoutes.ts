@@ -2,7 +2,7 @@ import { Router } from "express";
 import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { businesses, events, registrations, tickets, venues } from "@shared/events-schema";
-import { rateLimit } from "../security";
+import { normalizePhone, rateLimit } from "../security";
 import { registerAttendee } from "../registrationService";
 import { enqueueTicketResend } from "../emails";
 import { eventsConfig } from "../config";
@@ -179,10 +179,11 @@ export function publicRouter(): Router {
       if (!name || name.length>100 || email.length>160 || phone.length>35 || /[\x00-\x1f\x7f]/.test(name+email+phone) || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email) || req.body?.termsAccepted!==true || req.body?.ageConfirmed!==true) {
         res.status(400).json({error:"Please complete your Family name, email, phone and confirmations."}); return;
       }
+      if (!normalizePhone(phone)) {res.status(400).json({error:"Enter a valid mobile number, including your country code if needed."});return;}
       const [event] = await db.select().from(events).where(and(eq(events.slug,FERRY_SLUG),eq(events.status,"draft"))).limit(1);
       if (!event) {res.status(503).json({error:"Private reservations are not available. Contact AC."});return;}
       const result=await registerAttendee({eventId:event.id,fullName:name,email,phone,termsAccepted:true,ageConfirmed:true,source:"public",marketingConsent:false,privateFerryKey:key,idempotencyKey:"ferry-"+createHash("sha256").update(email).digest("hex")});
-      if (!result.ok) {res.status(result.code==="full"||result.code==="duplicate_email"?409:result.code==="invalid"?400:503).json({error:result.message});return;}
+      if (!result.ok) {res.status(result.code==="full"||result.code==="duplicate_email"||result.code==="family_name_booked"?409:result.code==="invalid"?400:503).json({error:result.message});return;}
       res.status(201).json({ok:true,duplicate:result.duplicate});
     } catch(err) {next(err);}
   });
