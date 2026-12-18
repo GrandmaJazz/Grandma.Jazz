@@ -40,8 +40,9 @@ export default function LandingIntro() {
   const screenRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const liftRef = useRef<HTMLDivElement>(null);
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
-  useBambooClose(trackRef, screenRef, spacerRef, canvasRef);
+  useBambooClose(trackRef, screenRef, spacerRef, canvasRef, liftRef);
 
   return (
     <section className="relative bg-[#181818] w-full">
@@ -66,7 +67,7 @@ export default function LandingIntro() {
                   <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
                     {strings.eyebrow}
                   </p>
-                  <h2 className="gj-display-title gj-bamboo-closure-copy mt-4 sm:mt-6">
+                  <h2 className="gj-display-title mt-4 sm:mt-6">
                     <MarkedCopy text={strings.heading} accent />
                   </h2>
                 </div>
@@ -82,6 +83,7 @@ export default function LandingIntro() {
                   <Image src="/images/bamboo-hero.webp" alt={strings.bambooAlt} width={428} height={1471}
                     priority sizes={BAMBOO_SIZES} className="gj-bamboo-still select-none drop-shadow-2xl" draggable={false} />
                   <canvas ref={canvasRef} width={128} height={586} className="gj-bamboo-close-art" aria-hidden="true" />
+                  <span className="gj-bamboo-hover-cap" aria-hidden="true" />
                 </div>
 
                 {/* Right of the bamboo — supporting line + the two actions */}
@@ -152,7 +154,7 @@ export default function LandingIntro() {
             </div>
           </div>
         </div>
-
+        <div ref={liftRef} className="gj-bamboo-native-lift" aria-hidden="true" />
       </div>
     </section>
   );

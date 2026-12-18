@@ -23,65 +23,41 @@ export function useBambooClose(
   screenRef: RefObject<HTMLDivElement>,
   spacerRef: RefObject<HTMLDivElement>,
   canvasRef: RefObject<HTMLCanvasElement>,
+  liftRef: RefObject<HTMLDivElement>,
 ) {
   useEffect(() => {
-    const track = trackRef.current;
-    const screen = screenRef.current;
-    const spacer = spacerRef.current;
-    const canvas = canvasRef.current;
+    const track = trackRef.current, screen = screenRef.current, spacer = spacerRef.current;
+    const canvas = canvasRef.current, lift = liftRef.current;
     const context = canvas?.getContext('2d');
-    if (!track || !screen || !spacer || !canvas || !context) return;
+    if (!track || !screen || !spacer || !canvas || !lift || !context) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const originals: HTMLImageElement[] = [];
     let turns: HTMLImageElement[] | undefined;
-    let opening: HTMLImageElement | undefined;
-    let hover: HTMLImageElement | undefined;
-    let loadStarted = false;
-    let disposed = false;
-    let active = false;
-    let frameRequest = 0;
-    let previousFrame = -2;
-    let previousLift = -1;
-    let start = 0;
-    let close = 1;
-    let exit = 1;
-    let screenHeight = 0;
-    let previousProgress = -1;
+    let loadStarted = false, disposed = false, active = false;
+    let frameRequest = 0, previousFrame = -1, stage = '';
+    let start = 0, close = 1, exit = 1;
 
-    function draw(now: number) {
+    function draw() {
       frameRequest = 0;
-      if (!active || !turns || !canvas || !context) return;
+      if (!active || !turns || !context || !track) return;
       const distance = window.scrollY - start;
-      const progress = within(distance / close, 1);
-      const lift = within(distance - close, exit);
-      const turn = Math.round(progress * lastFrame);
-      const breathe = progress < .003 && !!hover && !!opening && document.visibilityState === 'visible'
-        && distance > -screenHeight;
-      const breathing = breathe ? Math.round((Math.sin(now / 710) * .5 + .5) * 16) : -1;
-      const frame = breathing === -1 ? turn : lastFrame + 1 + breathing;
-      if (frame !== previousFrame) {
-        context.clearRect(0, 0, width, height);
-        if (breathing !== -1 && opening && hover) {
-          context.drawImage(opening, 0, 0);
-          context.drawImage(hover, breathing % 4 * width, Math.floor(breathing / 4) * 176, width, 176, 0, 0, width, 176);
-        } else {
-          const image = turns[Math.floor(turn / cells)];
-          const slot = turn % cells;
-          context.drawImage(image, slot % 4 * width, Math.floor(slot / 4) * height, width, height, 0, 0, width, height);
-        }
-        previousFrame = frame;
+      const current = distance >= close ? 'lift' : distance <= 0 ? 'hover' : 'turn';
+      if (current === 'lift') {
+        // The joined piece is positioned on the native scroll layer, not
+        // a JS transform loop. Inertial scrolling carries it one-to-one.
+        if (stage !== current) { track.dataset.bambooStage = current; stage = current; }
+        return;
       }
-      if (progress !== previousProgress) {
-        track?.style.setProperty('--gj-bamboo-caption', String(within((progress - .94) / .06, 1)));
-        previousProgress = progress;
+      const turn = Math.round(within(distance / close, 1) * lastFrame);
+      if (turn !== previousFrame || current !== stage) {
+        const image = turns[Math.floor(turn / cells)];
+        const slot = turn % cells;
+        const trimTop = current === 'hover' ? 176 : 0;
+        context.drawImage(image, slot % 4 * width, Math.floor(slot / 4) * height, width, height, 0, 0, width, height);
+        if (trimTop) context.clearRect(0, 0, width, trimTop);
+        previousFrame = turn;
       }
-      if (lift !== previousLift) {
-        // The closed object has one transform, travelling one pixel per scroll pixel.
-        canvas.style.transform = `translate3d(-50%, ${-lift}px, 0)`;
-        canvas.style.visibility = lift >= exit ? 'hidden' : 'visible';
-        previousLift = lift;
-      }
-      if (breathe) requestFrame();
+      if (stage !== current) { track.dataset.bambooStage = current; stage = current; }
     }
     function requestFrame() {
       if (!frameRequest && !disposed) frameRequest = requestAnimationFrame(draw);
@@ -89,28 +65,35 @@ export function useBambooClose(
     function reset() {
       active = false;
       track?.removeAttribute('data-bamboo-close');
+      track?.removeAttribute('data-bamboo-stage');
       if (track) track.style.height = '';
-      previousFrame = -2;
-      previousProgress = -1;
-      previousLift = -1;
+      previousFrame = -1;
+      stage = '';
     }
     function measure() {
-      if (disposed || !track || !screen || !canvas || !spacer) return;
-      if (reduce.matches || !turns) {
-        reset();
-        return;
-      }
+      if (disposed || !track || !screen || !canvas || !spacer || !lift) return;
+      if (reduce.matches || !turns) { reset(); return; }
       start = rangeStart(track);
-      // Don't insert a long pinned track beneath a restored scroll position.
       if (!active && window.scrollY > start + 64) return;
       close = Math.max(260, Math.min(470, Math.round(window.innerHeight * .58)));
-      const seat = spacer.getBoundingClientRect().top - screen.getBoundingClientRect().top;
-      exit = Math.max(1, Math.ceil(seat + canvas.offsetTop + canvas.offsetHeight * closedBottom / height + 12));
-      screenHeight = screen.offsetHeight;
-      track.style.height = `${Math.ceil(screenHeight + close + exit)}px`;
+      const screenRect = screen.getBoundingClientRect();
+      const seatRect = spacer.getBoundingClientRect();
+      const trackRect = track.getBoundingClientRect();
+      const seat = seatRect.top - screenRect.top;
+      // Match the same precise box used by the still canvas; fractional
+      // positions prevent a one-pixel jolt as the two layers exchange.
+      const canvasRect = canvas.getBoundingClientRect();
+      const top = canvasRect.top - seatRect.top;
+      const artHeight = canvasRect.height;
+      exit = Math.max(1, Math.ceil(seat + top + artHeight * closedBottom / height + 12));
+      lift.style.top = `${seat + top + close}px`;
+      lift.style.left = `${seatRect.left - trackRect.left + seatRect.width / 2}px`;
+      lift.style.width = `${canvasRect.width}px`;
+      lift.style.height = `${artHeight}px`;
+      track.style.height = `${Math.ceil(screen.offsetHeight + close + exit)}px`;
       active = true;
       if (frameRequest) cancelAnimationFrame(frameRequest);
-      draw(performance.now());
+      draw();
       track.setAttribute('data-bamboo-close', '');
     }
     function takeImage(name: string): Promise<HTMLImageElement> {
@@ -128,9 +111,6 @@ export function useBambooClose(
       Promise.all(Array.from({ length: 6 }, (_, i) => takeImage(`turn-${i}`)))
         .then((images) => { if (!disposed) { turns = images; measure(); } })
         .catch(() => { if (!disposed) reset(); });
-      Promise.all([takeImage('open'), takeImage('hover')])
-        .then(([still, breath]) => { if (!disposed) { opening = still; hover = breath; requestFrame(); } })
-        .catch(() => { /* A missing optional hover still leaves the scroll motion available. */ });
     }
     function onScroll() {
       if (active) requestFrame();
@@ -142,7 +122,6 @@ export function useBambooClose(
     observer.observe(spacer);
     window.addEventListener('resize', measure, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
-    document.addEventListener('visibilitychange', requestFrame);
     reduce.addEventListener('change', motionChanged);
     document.fonts?.ready.then(measure).catch(() => {});
     load();
@@ -151,11 +130,10 @@ export function useBambooClose(
       observer.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('visibilitychange', requestFrame);
       reduce.removeEventListener('change', motionChanged);
       if (frameRequest) cancelAnimationFrame(frameRequest);
       for (const img of originals) { img.onload = null; img.onerror = null; }
       reset();
     };
-  }, [trackRef, screenRef, spacerRef, canvasRef]);
+  }, [trackRef, screenRef, spacerRef, canvasRef, liftRef]);
 }

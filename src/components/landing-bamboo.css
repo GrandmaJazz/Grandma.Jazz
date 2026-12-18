@@ -1,22 +1,50 @@
 .gj-bamboo-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.gj-bamboo-close-art {
-  /* Must retain measurable geometry before the sprite assets load. */
+.gj-bamboo-close-art, .gj-bamboo-hover-cap {
+  --gj-bamboo-art-top: 1%;
+  --gj-bamboo-art-height: 103%;
   position: absolute;
-  top: -4%;
+  top: var(--gj-bamboo-art-top);
   left: 50%;
-  height: 110%;
+  height: var(--gj-bamboo-art-height);
   width: auto;
   aspect-ratio: 128 / 586;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
   visibility: hidden;
-  opacity: 0;
   pointer-events: none;
 }
+@media (max-width: 1023px) {
+  .gj-bamboo-close-art, .gj-bamboo-hover-cap {
+    --gj-bamboo-art-top: 8%;
+    --gj-bamboo-art-height: 94%;
+  }
+}
+.gj-bamboo-hover-cap {
+  height: calc(var(--gj-bamboo-art-height) * .3003413);
+  aspect-ratio: 128 / 176;
+  background: url('/images/bamboo-close-v1/turn-0.webp') left top / 400% auto no-repeat;
+}
+.gj-bamboo-native-lift {
+  position: absolute;
+  z-index: 1;
+  transform: translateX(-50%);
+  visibility: hidden;
+  pointer-events: none;
+  background: url('/images/bamboo-close-v1/turn-5.webp') right bottom / 400% 200% no-repeat;
+}
 .gj-bamboo-track[data-bamboo-close] .gj-bamboo-still { opacity: 0; }
-.gj-bamboo-track[data-bamboo-close] .gj-bamboo-close-art { opacity: 1; }
-.gj-bamboo-track[data-bamboo-close] .gj-bamboo-closure-copy { opacity: var(--gj-bamboo-caption, 0); }
+.gj-bamboo-track[data-bamboo-close]:not([data-bamboo-stage='lift']) .gj-bamboo-close-art { visibility: visible; }
+.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='hover'] .gj-bamboo-hover-cap {
+  visibility: visible;
+  animation: gj-bamboo-breathe 2.8s ease-in-out infinite;
+}
+.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='lift'] .gj-bamboo-native-lift { visibility: visible; }
+@keyframes gj-bamboo-breathe {
+  0%, 100% { transform: translate3d(-50%, 0, 0); }
+  50% { transform: translate3d(-50%, -3.2px, 0); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .gj-bamboo-track[data-bamboo-close] .gj-bamboo-close-art { display: none; }
-  .gj-bamboo-track[data-bamboo-close] .gj-bamboo-still,
-  .gj-bamboo-track[data-bamboo-close] .gj-bamboo-closure-copy { opacity: 1; }
+  .gj-bamboo-track .gj-bamboo-close-art,
+  .gj-bamboo-track .gj-bamboo-hover-cap,
+  .gj-bamboo-track .gj-bamboo-native-lift { display: none; }
+  .gj-bamboo-track .gj-bamboo-still { opacity: 1; }
 }
