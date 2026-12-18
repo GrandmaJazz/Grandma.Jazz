@@ -41,6 +41,7 @@ export function useBambooClose(
     let start = 0, close = 1, exit = 1, settle = 0, measuredWidth = 0;
     let warp: ReturnType<typeof createBambooWarp>;
     let checkpoint = false, settleTimer = 0;
+    let fingerY: number | undefined, fingerAt = 0, speed = 0;
     let capSeed = 0, tubeSeed = 0, lastMix = -1, artScale = 1;
     const hoverCap = spacer.querySelector('.gj-bamboo-hover-cap');
     const hoverTube = spacer.querySelector('.gj-bamboo-hover-tube');
@@ -71,11 +72,15 @@ export function useBambooClose(
         capSeed = idleY(hoverCap) * artScale;
         tubeSeed = idleY(hoverTube) * artScale;
       }
-      const turn = Math.round(within(distance / close, 1) * lastFrame);
+      const travel = within(distance / close, 1);
+      // More displacement per scroll pixel around the join, with no time
+      // smoothing or dead zone. Reversing a swipe uses the same exact path.
+      const progress = travel * (.60 + .40 * travel * travel);
+      const turn = Math.round(progress * lastFrame);
       const h = within(distance / Math.min(40, close * .09), 1);
       const mix = 1 - h * h * (3 - 2 * h);
       if (warp) {
-        warp.draw(within(distance / close, 1), turn, capSeed * mix, tubeSeed * mix);
+        warp.draw(progress, turn, capSeed * mix, tubeSeed * mix);
       } else if (turn !== previousFrame || current !== stage || mix !== lastMix) {
         const image = turns[Math.floor(turn / cells)];
         const slot = turn % cells;
@@ -103,14 +108,28 @@ export function useBambooClose(
       if (settleTimer) window.clearTimeout(settleTimer);
       settleTimer = 0;
       if (!active || reduce.matches || !settle) return;
-      const distance = window.scrollY - start;
-      if (distance >= close - 2) setCheckpoint(false);
-      else if (distance <= 5) setCheckpoint(true);
+      if (fingerY === undefined || window.scrollY - start >= close - 2) setCheckpoint(false);
     }
-    function nextTouch() {
-      // A new swipe from the joined position belongs to native scrolling,
-      // even when Safari hasn't delivered the previous scrollend yet.
-      if (checkpoint && window.scrollY - start >= close - 2) setCheckpoint(false);
+    function nextTouch(event: TouchEvent) {
+      const touch = event.touches.length === 1 ? event.touches[0] : undefined;
+      fingerY = touch?.clientY; fingerAt = performance.now(); speed = 0;
+      setCheckpoint(false);
+    }
+    function moveTouch(event: TouchEvent) {
+      if (!active || !settle || reduce.matches || fingerY === undefined || event.touches.length !== 1) return;
+      const at = performance.now(), y = event.touches[0].clientY;
+      if (Math.abs(y - fingerY) < 1) return;
+      speed = (fingerY - y) / Math.max(8, at - fingerAt);
+      fingerY = y; fingerAt = at;
+      const distance = window.scrollY - start;
+      // Only a deliberate flick toward the join gets a native checkpoint.
+      // Slowing down or changing direction lets the visitor scrub freely.
+      if (speed <= .45 || distance >= close + 2) setCheckpoint(false);
+      else if (speed >= 1.15 && distance >= -12 && distance < close - 8) setCheckpoint(true);
+    }
+    function endTouch(event: TouchEvent) {
+      fingerY = undefined;
+      if (event.type === 'touchcancel' || speed < .68 || performance.now() - fingerAt > 135) setCheckpoint(false);
     }
     function reset() {
       active = false;
@@ -136,7 +155,7 @@ export function useBambooClose(
         const phone = matchMedia('(max-width: 1023px) and (pointer: coarse)').matches;
         close = phone ? Math.max(390, Math.min(660, Math.round(window.innerHeight * .79)))
           : Math.max(260, Math.min(470, Math.round(window.innerHeight * .58)));
-        settle = phone ? 82 : 0;
+        settle = phone ? 27 : 0;
       }
       const screenRect = screen.getBoundingClientRect();
       const seatRect = spacer.getBoundingClientRect();
@@ -159,7 +178,6 @@ export function useBambooClose(
       track.style.setProperty('--gj-close-settle', String(settle));
       active = true;
       if (!settle) setCheckpoint(false);
-      else if (window.scrollY - start <= 5) setCheckpoint(true);
       if (frameRequest) cancelAnimationFrame(frameRequest);
       draw();
       track.setAttribute('data-bamboo-close', '');
@@ -192,7 +210,7 @@ export function useBambooClose(
       if (active) {
         const distance = window.scrollY - start;
         if (stage !== 'lift' || distance < close + settle) requestFrame();
-        if (settle && (checkpoint || distance <= 5)) {
+        if (checkpoint) {
           // Fallback only while approaching the checkpoint or returning to top.
           // No timer or drawing loop is left running in the ordinary page.
           if (settleTimer) window.clearTimeout(settleTimer);
@@ -216,6 +234,9 @@ export function useBambooClose(
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scrollend', scrollSettled, { passive: true });
     window.addEventListener('touchstart', nextTouch, { passive: true });
+    window.addEventListener('touchmove', moveTouch, { passive: true });
+    window.addEventListener('touchend', endTouch, { passive: true });
+    window.addEventListener('touchcancel', endTouch, { passive: true });
     reduce.addEventListener('change', motionChanged);
     document.fonts?.ready.then(measure).catch(() => {});
     load();
@@ -226,6 +247,9 @@ export function useBambooClose(
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('scrollend', scrollSettled);
       window.removeEventListener('touchstart', nextTouch);
+      window.removeEventListener('touchmove', moveTouch);
+      window.removeEventListener('touchend', endTouch);
+      window.removeEventListener('touchcancel', endTouch);
       reduce.removeEventListener('change', motionChanged);
       if (frameRequest) cancelAnimationFrame(frameRequest);
       gpuCanvas?.removeEventListener('webglcontextlost', contextLost);

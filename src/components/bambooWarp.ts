@@ -27,7 +27,7 @@ void main() {
   float capTurn = radians(154.0) * (smoothstep(0.0, .965, now) - smoothstep(0.0, .965, source));
   // Follow the exposed gap until near closure. In the contact zone the
   // exact pre-rendered seam takes over so neither lip crosses the other.
-  float nearContact = smoothstep(.89, .985, now);
+  float nearContact = smoothstep(.963, .998, now);
   float line = (164.0 + max(166.0, nowBody - 13.0)) * .5;
   bool body = px.y > line;
   float move = (body ? nowBody - oldBody : offset.x) * (1.0 - nearContact);
