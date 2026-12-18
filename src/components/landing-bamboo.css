@@ -15,7 +15,7 @@
 @media (max-width: 1023px) {
   .gj-bamboo-close-art, .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
     --gj-bamboo-art-top: 8%;
-    --gj-bamboo-art-height: 94%;
+    --gj-bamboo-art-height: 92%;
   }
 }
 .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
@@ -50,10 +50,45 @@
   43% { transform: translate3d(-50%, -5.3px, 0); }
   81% { transform: translate3d(-50%, 1.8px, 0); }
 }
+/* Keep the hover and turn within the artwork's allocated seat. The
+   closed piece rolls onto its own native lift layer above this boundary. */
+.gj-bamboo-seat { overflow: clip; }
+.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-gpu { visibility: hidden; }
+.gj-bamboo-track[data-bamboo-continuous][data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-close-art:not(.gj-bamboo-gpu) { visibility: hidden; }
+.gj-bamboo-track[data-bamboo-continuous][data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-gpu { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .gj-bamboo-track .gj-bamboo-close-art,
   .gj-bamboo-track .gj-bamboo-hover-cap,
   .gj-bamboo-track .gj-bamboo-hover-tube,
   .gj-bamboo-track .gj-bamboo-native-lift { display: none; }
   .gj-bamboo-track .gj-bamboo-still { opacity: 1; }
+}
+
+/* Phone close-up: reserve real layout space rather than scaling over copy. */
+@media (max-width: 1023px) {
+  .gj-bamboo-seat.gj-bamboo {
+    height: min(80svh, calc(100svh - 112px));
+    max-height: none;
+  }
+}
+@media (min-height: 780px) and (max-width: 1023px) {
+  .gj-bamboo-seat.gj-bamboo {
+    height: min(92svh, calc(100svh - 112px));
+  }
+}
+.gj-bamboo-join-stop {
+  position: absolute;
+  top: var(--gj-close-anchor, 0px);
+  inset-inline: 0;
+  height: 1px;
+  pointer-events: none;
+}
+@media (max-width: 1023px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  /* A single native checkpoint, only on the active homepage intro.
+     There are no snap positions in the ordinary content below. */
+  html:has(.gj-bamboo-track[data-bamboo-close]) { scroll-snap-type: y proximity; }
+  .gj-bamboo-track[data-bamboo-close] .gj-bamboo-join-stop {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
 }
