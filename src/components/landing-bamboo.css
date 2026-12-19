@@ -1,94 +1,85 @@
-.gj-bamboo-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.gj-bamboo-close-art, .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
-  --gj-bamboo-art-top: 1%;
-  --gj-bamboo-art-height: 103%;
-  position: absolute;
-  top: var(--gj-bamboo-art-top);
-  left: 50%;
-  height: var(--gj-bamboo-art-height);
-  width: auto;
-  aspect-ratio: 128 / 586;
-  transform: translate3d(-50%, 0, 0);
-  visibility: hidden;
-  pointer-events: none;
+/* The original photo's curved factory seam, sampled on the 428 × 1471 source.
+   Both silhouettes use exactly this line, so the logo joins up when closed. */
+.gj-bamboo-track {
+  --gj-bamboo-seam: 100% 30.55%, 92% 30.65%, 90.65% 31.27%, 86.45% 32.08%,
+    81.78% 32.56%, 75.93% 32.73%, 70.1% 32.95%, 65.42% 33.09%,
+    58.41% 33.22%, 51.87% 33.28%, 46.73% 33.28%, 40.89% 33.21%,
+    35.05% 33.07%, 29.21% 32.86%, 23.36% 32.61%, 18.69% 32.25%,
+    15.19% 31.95%, 12.85% 31.66%, 10.28% 31.52%, 8.41% 31.06%, 0% 30.48%;
 }
-@media (max-width: 1023px) {
-  .gj-bamboo-close-art, .gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
-    --gj-bamboo-art-top: 8%;
-    --gj-bamboo-art-height: 92%;
-  }
+.gj-bamboo-scenes { display: none; margin-inline: auto; }
+.gj-bamboo-track[data-bamboo-ready] .gj-bamboo-scenes {
+  display: block;
+  top: var(--gj-bamboo-seat);
+  height: calc(var(--gj-bamboo-img-height) + var(--gj-bamboo-lift));
+  filter: drop-shadow(0 25px 25px rgb(0 0 0 / .15));
 }
-.gj-bamboo-hover-cap, .gj-bamboo-hover-tube {
-  background: url('/images/bamboo-close-v1/turn-0.webp') left top / 400% auto no-repeat;
-}
-.gj-bamboo-hover-cap { clip-path: inset(0 0 66.3823% 0); }
-.gj-bamboo-hover-tube { clip-path: inset(33.6177% 0 0 0); }
-.gj-bamboo-native-lift {
-  position: absolute;
-  z-index: 1;
-  transform: translateX(-50%);
-  visibility: hidden;
-  pointer-events: none;
-  background: url('/images/bamboo-close-v1/turn-5.webp') right bottom / 400% 200% no-repeat;
-}
-.gj-bamboo-track[data-bamboo-close] .gj-bamboo-still { opacity: 0; }
-.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-close-art { visibility: visible; }
-.gj-bamboo-track[data-bamboo-close] .gj-bamboo-hover-cap { animation: gj-bamboo-cap-magnet 4s ease-in-out infinite paused; }
-.gj-bamboo-track[data-bamboo-close] .gj-bamboo-hover-tube { animation: gj-bamboo-tube-magnet 4s ease-in-out infinite paused; }
-.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='hover'] :is(.gj-bamboo-hover-cap,.gj-bamboo-hover-tube) {
-  visibility: visible;
-  animation-play-state: running;
-}
-.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='lift'] .gj-bamboo-native-lift { visibility: visible; }
-@keyframes gj-bamboo-cap-magnet {
-  0%, 100% { transform: translate3d(-50%, 0, 0); }
-  43% { transform: translate3d(-50%, 4.6px, 0); }
-  81% { transform: translate3d(-50%, -1.4px, 0); }
-}
-@keyframes gj-bamboo-tube-magnet {
-  0%, 100% { transform: translate3d(-50%, 0, 0); }
-  43% { transform: translate3d(-50%, -5.3px, 0); }
-  81% { transform: translate3d(-50%, 1.8px, 0); }
-}
-/* Keep the hover and turn within the artwork's allocated seat. The
-   closed piece rolls onto its own native lift layer above this boundary. */
-.gj-bamboo-seat { overflow: clip; }
-.gj-bamboo-track[data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-gpu { visibility: hidden; }
-.gj-bamboo-track[data-bamboo-continuous][data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-close-art:not(.gj-bamboo-gpu) { visibility: hidden; }
-.gj-bamboo-track[data-bamboo-continuous][data-bamboo-close][data-bamboo-stage='turn'] .gj-bamboo-gpu { visibility: visible; }
-@media (prefers-reduced-motion: reduce) {
-  .gj-bamboo-track .gj-bamboo-close-art,
-  .gj-bamboo-track .gj-bamboo-hover-cap,
-  .gj-bamboo-track .gj-bamboo-hover-tube,
-  .gj-bamboo-track .gj-bamboo-native-lift { display: none; }
-  .gj-bamboo-track .gj-bamboo-still { opacity: 1; }
-}
+.gj-bamboo-track[data-bamboo-ready] .gj-bamboo-still { display: none; }
 
-/* Phone close-up: reserve real layout space rather than scaling over copy. */
-@media (max-width: 1023px) {
-  .gj-bamboo-seat.gj-bamboo {
-    height: min(80svh, calc(100svh - 112px));
-    max-height: none;
-  }
+/* Keep the filtered/composited layer only as wide as the original photo. */
+.gj-bamboo-scenes, .gj-bamboo-body-stage, .gj-bamboo-cap-stage {
+  width: calc(var(--gj-bamboo-img-height) * 428 / 1471);
 }
-@media (min-height: 780px) and (max-width: 1023px) {
-  .gj-bamboo-seat.gj-bamboo {
-    height: min(92svh, calc(100svh - 112px));
-  }
+.gj-bamboo-body-stage, .gj-bamboo-cap-stage { height: var(--gj-bamboo-img-height); }
+.gj-bamboo-body-stage {
+  position: sticky;
+  top: var(--gj-bamboo-seat);
+  z-index: 1;
+  margin-inline: auto;
 }
-.gj-bamboo-join-stop {
+.gj-bamboo-cap-stage {
   position: absolute;
-  top: var(--gj-close-anchor, 0px);
-  inset-inline: 0;
-  height: 1px;
-  pointer-events: none;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  transform-origin: 50% 16%;
 }
-@media (max-width: 1023px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  /* A single native checkpoint, only on the active homepage intro.
-     There are no snap positions in the ordinary content below. */
-  html:has(.gj-bamboo-track[data-bamboo-checkpoint]) { scroll-snap-type: y proximity; }
-  .gj-bamboo-track[data-bamboo-checkpoint] .gj-bamboo-join-stop {
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+.gj-bamboo-track[data-bamboo-ready] .gj-bamboo-cap-stage {
+  animation: gj-bamboo-pop 1s cubic-bezier(.24, .28, .68, .73) both paused;
+}
+/* The desktop masthead occupies the top of the cap's flight path. Keep the
+   cap visible a little longer so the overlap still reads below the header. */
+@media (min-width: 1050px) {
+  .gj-bamboo-track[data-bamboo-ready] .gj-bamboo-cap-stage {
+    animation-timing-function: cubic-bezier(.26, .44, .40, 1);
   }
+}
+.gj-bamboo-track[data-bamboo-ready][data-bamboo-native-pop] .gj-bamboo-cap-stage {
+  animation-duration: auto;
+  animation-play-state: running;
+  animation-timeline: scroll(root block);
+  animation-range: var(--gj-bamboo-pop-start) var(--gj-bamboo-pop-end);
+}
+@keyframes gj-bamboo-pop {
+  from { transform: translate3d(-50%, 0, 0) rotate(0deg); }
+  to { transform: translate3d(calc(-50% + 15px), var(--gj-bamboo-pop-clear), 0) rotate(5deg); }
+}
+.gj-bamboo-piece, .gj-bamboo-art, .gj-bamboo-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gj-bamboo-art, .gj-bamboo-still { object-fit: contain; }
+.gj-bamboo-art { z-index: 1; }
+.gj-bamboo-cap-slice { clip-path: polygon(0 0, 100% 0, var(--gj-bamboo-seam)); }
+.gj-bamboo-body-slice { clip-path: polygon(100% 100%, var(--gj-bamboo-seam), 0 100%); }
+
+/* A quiet cut lip behind the photograph's front edge. The closed cap covers
+   it completely; as the cap lifts, the shallow ellipse reveals the cavity. */
+.gj-bamboo-mouth {
+  position: absolute;
+  inset-inline: 8.3% 9.1%;
+  top: 28.30%;
+  height: 5.15%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 49% 58%, #131109 0 51%, #2c2619 55%, rgb(44 38 25 / 0) 61%),
+    radial-gradient(ellipse at 36% 22%, #b3a480, #827658 89%, #594936);
+  box-shadow: inset 0 0 .16rem rgb(21 15 7 / .78);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gj-bamboo-track[data-bamboo-ready] .gj-bamboo-scenes { display: none; margin-inline: auto; }
+  .gj-bamboo-track[data-bamboo-ready] .gj-bamboo-still { display: block; }
 }
