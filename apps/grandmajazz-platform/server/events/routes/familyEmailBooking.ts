@@ -12,6 +12,7 @@ import { FERRY_SLUG } from "../ferryBooking";
 import { familyReservationEmailMode, validReservationEmail } from "../familyReservationProof";
 import { sendQuizHostSmtp } from "../quizHostSmtp";
 import { registerAttendee } from "../registrationService";
+import { usesQuizDirectTicket } from "../quizDirectTicket";
 import { rateLimit, requireSameOrigin, sha256, ticketToken } from "../security";
 
 const TWENTY_MINUTES = 20 * 60_000;
@@ -51,7 +52,8 @@ export function familyEmailBookingRouter(
           (event.minAge != null && !ageConfirmed) || String(req.body?.website || "").trim()) {
         res.status(400).json({error:"Enter your signup email and confirm the booking details."}); return;
       }
-      const sessionHash = readFamilyBrickSessionHash(req);
+      const direct = usesQuizDirectTicket(event, "grandma-jazz");
+      const sessionHash = direct ? null : readFamilyBrickSessionHash(req);
       const session = sessionHash && process.env.FAMILY_MEMBER_ACCESS_MODE === "smtp" ? await current(sessionHash) : null;
       if (session) {
         const member = await uniqueFamilyRecordForEmail(email);
@@ -70,13 +72,21 @@ export function familyEmailBookingRouter(
           (event.registrationClosesAt && now > +event.registrationClosesAt) || now > +event.startsAt) {
         res.status(409).json({error:"Reservations aren’t open."}); return;
       }
-      res.status(202).json({status:"check-inbox"});
+      res.status(202).json({status:direct ? "check-quiz-inbox" : "check-inbox"});
       recent.forEach((until, key) => { if (until <= now) recent.delete(key); });
       const recipientKey = sha256(event.id + ":" + email);
       if (recent.has(recipientKey) || recent.size >= 1024) return;
       recent.set(recipientKey,now + 60_000);
       pending++;
       const work = (async () => {
+        if (direct) {
+          // Never return the identity, ticket token or whether this email matched.
+          // The completed ticket goes only to the saved address.
+          await registerAttendee({eventId:event.id, fullName:"", email, phone:"",
+            source:"public", termsAccepted:true, ageConfirmed, familyIdentityBooking:true,
+            quizDirectTicket:true, idempotencyKey});
+          return;
+        }
         const member = await uniqueFamilyRecordForEmail(email);
         if (!member) return;
         const token = makeFamilyBookingLink({purpose:"event-ticket", eventId:event.id, memberId:member.id,

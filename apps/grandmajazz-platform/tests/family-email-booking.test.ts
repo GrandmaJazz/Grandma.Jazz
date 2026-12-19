@@ -55,6 +55,7 @@ beforeEach(async()=>{
   vi.setSystemTime(new Date("2026-12-10T09:00:00.000Z"));
   vi.stubEnv("FAMILY_RESERVATION_EMAIL_MODE","capture");
   vi.stubEnv("FAMILY_EMAIL_ONLY_BOOKING","true");
+  vi.stubEnv("QUIZ_DIRECT_TICKET_EMAIL","false");
   vi.stubEnv("FAMILY_MEMBER_ACCESS_MODE","smtp");
   vi.stubEnv("QUIZ_HOST_EMAIL_MODE","disabled");
   resetRateLimits();
@@ -114,6 +115,44 @@ test("on a verified device the exact signup address books the existing brick and
   expect(f.mail).not.toHaveBeenCalled();
   expect(await rows("ev_registrations")).toHaveLength(1);
   expect(await rows("ev_email_outbox")).toMatchObject([{recipient:holder,template:"registration_confirmation"}]);
+});
+
+test("direct public quiz booking reserves immediately and mails only one final ticket to the signup inbox", async()=>{
+  vi.stubEnv("QUIZ_DIRECT_TICKET_EMAIL","true");
+  const slug = "quiz-session-2026-12-12";
+  await fixture.pg.query("UPDATE ev_events SET slug=$1,title='Quiz Session' WHERE id=$2",[slug,eventId]);
+  await fixture.pg.exec("INSERT INTO family_members(id,title,name,email,created_at) VALUES('older','Cousin','Older','holder@example.invalid','2026-01-01')");
+  const f = fixtureApp();
+  const start = `/events/${slug}/start`;
+  for(const email of ["typo@example.invalid",holder,holder]){
+    const r=await request(f.app).post(start).send({...payload(),email});
+    expect(r.status).toBe(202);
+    expect(r.body).toEqual({status:"check-quiz-inbox"});
+    await f.drain();
+  }
+  expect(await rows("ev_registrations")).toMatchObject([{full_name:"Sister Fixture",family_member_id:"family-fixture",status:"confirmed"}]);
+  expect(await rows("ev_tickets")).toHaveLength(1);
+  expect(await rows("ev_email_outbox")).toMatchObject([{recipient:holder,template:"registration_confirmation",text_body:expect.stringContaining("No need to confirm")}]);
+  expect((await rows("ev_email_outbox"))[0].html).toContain("Apple Wallet option");
+  expect(f.mail).not.toHaveBeenCalled();
+  expect(f.current).not.toHaveBeenCalled();
+});
+
+test("direct mode does not apply to other sessions and honors capacity without disclosing membership", async()=>{
+  vi.stubEnv("QUIZ_DIRECT_TICKET_EMAIL","true");
+  const f = fixtureApp();
+  expect((await request(f.app).post("/events/session-fixture/start").send(payload())).body).toEqual({status:"check-inbox"});
+  await f.drain();
+  expect(await rows("ev_registrations")).toHaveLength(0);
+  expect(f.mail).toHaveBeenCalledOnce();
+  await fixture.pg.query("UPDATE ev_events SET slug='quiz-session-2026-12-12',title='Quiz Session',capacity=1 WHERE id=$1",[eventId]);
+  await fixture.pg.exec("INSERT INTO family_members(id,title,name,email) VALUES('other','Brother','Other','other@example.invalid')");
+  for(const email of [holder,"other@example.invalid"]){
+    expect((await request(f.app).post("/events/quiz-session-2026-12-12/start").send({...payload(),email})).body).toEqual({status:"check-quiz-inbox"});
+    await f.drain();
+  }
+  expect(await rows("ev_registrations")).toHaveLength(1);
+  expect(await rows("ev_email_outbox")).toHaveLength(1);
 });
 
 test("claim verifies age, expiry and active membership and does not book a closed or full event",async()=>{

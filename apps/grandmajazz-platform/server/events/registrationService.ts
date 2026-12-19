@@ -9,6 +9,7 @@ import { FERRY_SLUG, FERRY_CAPACITY, FERRY_CLOSES_AT, FERRY_CONFIRM_PREFIX, ferr
 import { quizHostConfig } from "./quizHostNotifications";
 import { FAMILY_EVENT_NAME_BOOKED, familyDisplayNameBooked } from "../familyDisplayNameUniqueness";
 import { familyReservationsEnabled, validReservationEmail } from "./familyReservationProof";
+import { usesQuizDirectTicket } from "./quizDirectTicket";
 
 export type RegistrationInput = {
   eventId: string;
@@ -33,6 +34,8 @@ export type RegistrationInput = {
   /** These can only come from an authenticated route, never a submitted name or id. */
   verifiedFamilyMemberId?: string;
   ticketDeliveredByClaimLink?: boolean;
+  /** Internal public-quiz email delivery mode. Does not authenticate a member. */
+  quizDirectTicket?: boolean;
 };
 
 export type RegistrationResult =
@@ -48,7 +51,7 @@ export type RegistrationResult =
 export async function registerAttendee(input: RegistrationInput): Promise<RegistrationResult> {
   const emailNorm = normalizeEmail(input.email);
   const phoneNorm = normalizePhone(input.phone);
-  if ((!input.fullName.trim() && !input.verifiedFamilyMemberId) || !emailNorm.includes("@") || (!input.familyIdentityBooking && !input.phone.trim())) {
+  if ((!input.fullName.trim() && !input.verifiedFamilyMemberId && !input.quizDirectTicket) || !emailNorm.includes("@") || (!input.familyIdentityBooking && !input.phone.trim())) {
     return { ok: false, code: "invalid", message: input.familyIdentityBooking ? "Enter your Family name and email." : "Name, email and phone are required" };
   }
   if (!input.termsAccepted) {
@@ -68,6 +71,11 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     );
     const ferry = event?.slug === FERRY_SLUG;
     const enforceFamily = !ferry && event?.business_slug === "grandma-jazz" && familyReservationsEnabled();
+    if (input.quizDirectTicket && (!event || !enforceFamily || input.source !== "public" || !input.familyIdentityBooking
+      || !usesQuizDirectTicket(event, event.business_slug))) {
+      await client.query("ROLLBACK");
+      return {ok:false, code:"event_not_open", message:"Quiz ticket delivery isn’t available for this event."};
+    }
     if (input.familyIdentityBooking && (!enforceFamily || input.source !== "public" || event.status !== "published")) {
       await client.query("ROLLBACK");
       return { ok: false, code:"event_not_open", message:"Family reservations aren’t available for this event." };
@@ -146,7 +154,7 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
         : selectFamilyRecordForEmail(emailNorm, rows);
       if (!family || (input.verifiedFamilyMemberId
         ? input.verifiedFamilyMemberId !== family.id
-        : input.familyIdentityBooking && !ferryIdentityMatches(family, input.fullName))) {
+        : input.familyIdentityBooking && !input.quizDirectTicket && !ferryIdentityMatches(family, input.fullName))) {
         await client.query("ROLLBACK");
         return { ok: false, code: "family_required", message: input.verifiedFamilyMemberId ? "We couldn’t verify your booking. Start again with the email you joined with." : input.familyIdentityBooking
           ? "We couldn’t match that pair. Try the Family name on your brick and the email you joined with."
@@ -261,6 +269,7 @@ export async function registerAttendee(input: RegistrationInput): Promise<Regist
     if (enforceFamily && familyIdentity && !input.ticketDeliveredByClaimLink) await enqueueFamilyReservationTicket(client,{
       businessId:event.business_id, eventId:event.id, registrationId, email:emailNorm,
       ticketId, reference, eventTitle:event.title, startsAt:event.starts_at, timezone:event.timezone, identity:familyIdentity,
+      quizDirectTicket:input.quizDirectTicket,
     });
     await client.query("COMMIT");
 

@@ -7,6 +7,7 @@ import { registerAttendee } from "../registrationService";
 import { enqueueTicketResend } from "../emails";
 import { eventsConfig } from "../config";
 import { emailOnlyFamilyBookingEnabled, readFamilyBookingLink } from "../familyBookingLink";
+import { usesQuizDirectTicket } from "../quizDirectTicket";
 import { createHash } from "node:crypto";
 import { FERRY_SLUG, ferryAuthorized } from "../ferryBooking";
 import { familyReservationsEnabled, sendFamilyReservationCode, validReservationEmail, validateFamilyReservationCode } from "../familyReservationProof";
@@ -348,6 +349,7 @@ function publicEventDetail(event: typeof events.$inferSelect, venue: typeof venu
     familyRequired,
     familyIdentityBooking: familyRequired,
     familyEmailBooking: familyRequired && emailOnlyFamilyBookingEnabled(),
+    quizDirectTicket: familyRequired && emailOnlyFamilyBookingEnabled() && usesQuizDirectTicket(event, "grandma-jazz"),
     emailAvailable: familyRequired || eventsConfig.emailMode === "resend",
     registration: {
       state: reg.state,

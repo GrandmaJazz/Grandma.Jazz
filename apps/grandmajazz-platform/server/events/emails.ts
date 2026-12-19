@@ -161,7 +161,7 @@ async function enqueue(row: {
 export function renderFamilyTicketEmail(data: {
   heading: string; eventTitle: string; when: string; reference: string; ticketUrl: string;
   identity?: Pick<EventFamilyIdentity, "tileUrl" | "displayName"> | null; attendeeName?: string;
-  where?: string; calendarUrl?: string; minAge?: number | null;
+  where?: string; calendarUrl?: string; minAge?: number | null; quizDirectTicket?: boolean;
 }): string {
   const brick = data.identity ? `<tr><td align="center" style="padding:0 0 16px;">
     <img src="${escapeHtml(data.identity.tileUrl)}" alt="${escapeHtml(data.identity.displayName)}" width="224"
@@ -196,6 +196,10 @@ export function renderFamilyTicketEmail(data: {
         <tr><td align="center" style="padding:0 0 8px;">
           <a href="${escapeHtml(data.ticketUrl)}" style="display:inline-block;border:1px solid #ffffff;border-radius:9px;background:#000000;color:#ffffff;text-decoration:none;padding:11px 19px;font-size:14px;line-height:1.45;">View your ticket</a>
         </td></tr>
+        ${data.quizDirectTicket ? `<tr><td align="center" style="padding:0 0 8px;color:#dedede;font-size:13px;line-height:1.6;">
+          No need to confirm. Open your e-ticket for the QR code and Apple Wallet option.<br>
+          Didn’t book this quiz? Reply to this email and we’ll take care of it.
+        </td></tr>` : ""}
         ${data.calendarUrl ? `<tr><td align="center" style="padding:0 0 5px;color:#d4d4d4;font-size:12px;line-height:1.6;">Your QR code is on the ticket page.<br>
           <a href="${escapeHtml(data.calendarUrl)}" style="color:#d4d4d4;">Add to calendar</a>${data.minAge ? ` · ${data.minAge}+ event` : ""}</td></tr>` : ""}
         <tr><td align="center" style="padding:8px 0 0;color:#b0b0b0;font-size:11px;line-height:1.45;">
@@ -255,14 +259,16 @@ export async function enqueueRegistrationConfirmation(registrationId: string): P
 export async function enqueueFamilyReservationTicket(client: import("pg").PoolClient, data: {
   businessId: string; eventId: string; registrationId: string; email: string;
   ticketId: string; reference: string; eventTitle: string; startsAt: Date; timezone: string;
-  identity: EventFamilyIdentity;
+  identity: EventFamilyIdentity; quizDirectTicket?: boolean;
 }) {
   const link = `${eventsConfig.publicUrl}/events/t/${ticketToken(data.ticketId)}`;
   const when = formatEventDateTime(data.startsAt, data.timezone);
-  const plain = `${data.identity.displayName}, your place at ${data.eventTitle} is reserved.\nYour ticket reserves one seat.\n${when} (${data.timezone})\nTicket ${data.reference}\n${link}`;
+  const afterword = data.quizDirectTicket ? "\n\nNo need to confirm. Open your e-ticket for the QR code and Apple Wallet option.\nDidn’t book this quiz? Reply to this email and we’ll take care of it." : "";
+  const plain = `${data.identity.displayName}, your place at ${data.eventTitle} is reserved.\nYour ticket reserves one seat.\n${when} (${data.timezone})\nTicket ${data.reference}\n${link}${afterword}`;
   const html = renderFamilyTicketEmail({
-    heading: "Your place is reserved", eventTitle: data.eventTitle, when, reference: data.reference,
-    ticketUrl: link, identity: data.identity,
+    heading: data.quizDirectTicket ? `You’re booked, ${data.identity.displayName}.` : "Your place is reserved",
+    eventTitle: data.eventTitle, when, reference: data.reference,
+    ticketUrl: link, identity: data.identity, quizDirectTicket: data.quizDirectTicket,
   });
   await client.query(`INSERT INTO ev_email_outbox (business_id,event_id,registration_id,template,recipient,subject,html,text_body,dedupe_key)
     VALUES ($1,$2,$3,'registration_confirmation',$4,$5,$6,$7,$8) ON CONFLICT (dedupe_key) DO NOTHING`,

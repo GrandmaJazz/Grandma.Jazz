@@ -34,6 +34,7 @@ export interface PublicEventDetail {
   familyRequired?: boolean;
   familyIdentityBooking?: boolean;
   familyEmailBooking?: boolean;
+  quizDirectTicket?: boolean;
   registration: { state: string; remaining: number | null };
 }
 

@@ -12,7 +12,7 @@ import type { PublicEventDetail } from "./EventDetail";
 
 type Choice = "member" | "join";
 type Booked = {status:"booked"; familyName:string; brick?:{title:string; name:string}; ticketToken:string; duplicate?:boolean};
-type Result = Booked | {status:"check-inbox"} | {ok:true};
+type Result = Booked | {status:"check-inbox" | "check-quiz-inbox"} | {ok:true};
 
 export function FamilyReservation({ event }: { event: PublicEventDetail }) {
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -64,7 +64,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
           body:JSON.stringify({email:address,ageConfirmed:age,termsAccepted:terms,idempotencyKey,website:honeypot}),
         });
         const data = await response.json().catch(() => null);
-        if (!response.ok || !["booked","check-inbox"].includes(data?.status))
+        if (!response.ok || !["booked","check-inbox","check-quiz-inbox"].includes(data?.status))
           throw new Error(data?.error || "We couldn’t continue with your booking. Try again.");
         return data;
       }
@@ -132,6 +132,7 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
 
   const booking = claim.data || (reserve.data && "status" in reserve.data && reserve.data.status === "booked" ? reserve.data : null);
   const checkInbox = reserve.data && "status" in reserve.data && reserve.data.status === "check-inbox";
+  const checkQuizInbox = reserve.data && "status" in reserve.data && reserve.data.status === "check-quiz-inbox";
   return <EventsLayout>
     <MicroLabel>{fmtDateTime(event.startsAt,event.timezone)}</MicroLabel>
     <h1 className="gj-display mt-2 mb-5 text-4xl md:text-5xl">{event.title}</h1>
@@ -155,6 +156,13 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
           <BrickButton disabled={claim.isPending} onClick={()=>claim.mutate()}>{claim.isPending ? "Opening…" : "Open my ticket"}</BrickButton>
           <BrickButton variant="quiet" disabled={claim.isPending} onClick={()=>{claim.reset();setChoice("member");setTicketLink(null);}}>Use my signup email</BrickButton>
         </div>
+      </BrickTile>
+    ) : checkQuizInbox ? (
+      <BrickTile>
+        <h2 className="gj-display mb-2 text-3xl">Your request is in.</h2>
+        <p role="status" className="mb-4 text-sm leading-relaxed">If your signup email matches and there’s a seat free, we’ll reserve it and email your finished ticket. No confirmation click needed.</p>
+        <p className="mb-4 text-sm">No email? Check spam or ask Grandma Jazz to check your booking.</p>
+        <BrickButton variant="quiet" onClick={()=>{reserve.reset();setErrors({});}}>Use a different email</BrickButton>
       </BrickTile>
     ) : checkInbox ? (
       <BrickTile>
@@ -210,7 +218,9 @@ export function FamilyReservation({ event }: { event: PublicEventDetail }) {
             <Field label={emailLabel} error={errors.email}
               hint={<>{emailOnly
                 ? choice === "member"
-                  ? "On a new device, you may need to open a private link from your inbox to confirm your seat."
+                  ? event.quizDirectTicket
+                    ? "We’ll send the finished ticket to this email. No need to confirm from your inbox."
+                    : "On a new device, you may need to open a private link from your inbox to confirm your seat."
                   : "Use your own email for your membership and ticket. Only your Family name goes on your brick."
                 : "Your Family name goes on your brick, not your email. We use your email for your membership and tickets."}{" "}
                 <a href="/privacy/" target="_blank" rel="noopener noreferrer" className="text-white/75 underline underline-offset-2">Privacy details</a></>} required>
