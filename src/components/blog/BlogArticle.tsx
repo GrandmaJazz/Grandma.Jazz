@@ -1,7 +1,7 @@
 // src/components/blog/BlogArticle.tsx
 "use client";
 
-import { useEffect, useRef, useState, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { parseContent, placeImages, type Block } from "@/lib/blogContent";
 import { BrandText } from "./BrandText";
 import { SiteNavigationLink } from "@/components/SiteNavigationLink";
@@ -97,51 +97,10 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
-/* ---------- 4. Reveal-on-scroll wrapper ---------- */
-
-function Reveal({
-  children,
-  delay = 0,
-}: { children: ReactNode; delay?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    // Honour reduced-motion and older browsers: just show it.
-    const reduced = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (reduced || typeof IntersectionObserver === "undefined") {
-      setShown(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setShown(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "0px 0px -12% 0px", threshold: 0.05 },
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={`gj-reveal${shown ? " gj-reveal--in" : ""}`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
+// Keep the existing article layout, but don't trigger a React update for
+// every paragraph, heading or image as it crosses the viewport.
+function ArticleBlock({ children }: { children: ReactNode }) {
+  return <div className="gj-reveal">{children}</div>;
 }
 
 /* ---------- 5. The article ---------- */
@@ -164,7 +123,7 @@ export default function BlogArticle({ content, images, layoutBlocks }: Props) {
           imageSeen++;
 
           return (
-            <Reveal key={key}>
+            <ArticleBlock key={key}>
               <figure className="gj-figure">
                 <div className="gj-figure__frame">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -183,13 +142,13 @@ export default function BlogArticle({ content, images, layoutBlocks }: Props) {
                   </figcaption>
                 ) : null}
               </figure>
-            </Reveal>
+            </ArticleBlock>
           );
         }
 
         if (block.kind === "video")
           return (
-            <Reveal key={key}>
+            <ArticleBlock key={key}>
               <figure className="gj-figure">
                 <div className="gj-figure__frame gj-figure__frame--video">
                   <iframe
@@ -201,47 +160,47 @@ export default function BlogArticle({ content, images, layoutBlocks }: Props) {
                   />
                 </div>
               </figure>
-            </Reveal>
+            </ArticleBlock>
           );
 
         if (block.kind === "h2")
           return (
-            <Reveal key={key}>
+            <ArticleBlock key={key}>
               <h2 className="gj-h2">{inline(block.text, key)}</h2>
-            </Reveal>
+            </ArticleBlock>
           );
 
         if (block.kind === "h3")
           return (
-            <Reveal key={key}>
+            <ArticleBlock key={key}>
               <h3 className="gj-h3">{inline(block.text, key)}</h3>
-            </Reveal>
+            </ArticleBlock>
           );
 
         if (block.kind === "quote")
           return (
-            <Reveal key={key}>
+            <ArticleBlock key={key}>
               <blockquote className="gj-quote">
                 <p>{inline(block.text, key)}</p>
               </blockquote>
-            </Reveal>
+            </ArticleBlock>
           );
 
         if (block.kind === "list")
           return (
-            <Reveal key={key}>
+            <ArticleBlock key={key}>
               <ul className="gj-list">
                 {block.items.map((item, j) => (
                   <li key={`${key}-${j}`}>{inline(item, `${key}-${j}`)}</li>
                 ))}
               </ul>
-            </Reveal>
+            </ArticleBlock>
           );
 
         return (
-          <Reveal key={key}>
+          <ArticleBlock key={key}>
             <p className="gj-p">{inline(block.text, key)}</p>
-          </Reveal>
+          </ArticleBlock>
         );
       })}
     </div>

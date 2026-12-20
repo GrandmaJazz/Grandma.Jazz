@@ -5,13 +5,12 @@ import { usePathname } from "next/navigation";
 
 /** One reader for the index and articles; native scrolling keeps links/zoom intact. */
 export default function JournalAutoScroll() {
-  const pathname = usePathname();
+  return <JournalReaderControl key={usePathname()} />;
+}
+
+function JournalReaderControl() {
   const [enabled, setEnabled] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setEnabled(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, [pathname]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -19,8 +18,7 @@ export default function JournalAutoScroll() {
     let previous = 0;
     let position = window.scrollY;
     let velocity = 0;
-    let resumeAt = performance.now() + 2500;
-    let touching = false;
+    let resumeAt = performance.now() + 300;
     let disposed = false;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pause = () => {
@@ -29,18 +27,27 @@ export default function JournalAutoScroll() {
       velocity = 0;
       position = window.scrollY;
     };
-    const down = () => { touching = true; pause(); };
-    const up = () => { touching = false; pause(); };
-    const key = (event: KeyboardEvent) => {
-      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Tab"].includes(event.key)) pause();
+    // A manual gesture takes over for good; never interrupt touch momentum.
+    const stop = () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      setEnabled(false);
     };
-    const stopForReducedMotion = () => { if (reduceMotion.matches) setEnabled(false); };
+    const manualPointer = (event: Event) => {
+      if (root.current?.contains(event.target as Node)) return;
+      stop();
+    };
+    const key = (event: KeyboardEvent) => {
+      if (root.current?.contains(event.target as Node) && (event.key === " " || event.key === "Enter")) return;
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Tab"].includes(event.key)) stop();
+    };
+    const stopForReducedMotion = () => { if (reduceMotion.matches) stop(); };
     const tick = (now: number) => {
       if (disposed) return;
       const dt = previous ? Math.min((now - previous) / 1000, 0.05) : 0;
       previous = now;
       const focused = document.activeElement;
-      const blocked = document.hidden || touching || now < resumeAt ||
+      const blocked = document.hidden || now < resumeAt ||
         Boolean(focused?.matches("input, textarea, select, [contenteditable=true]")) ||
         Boolean(document.querySelector('[aria-modal="true"]')) ||
         [document.body, document.documentElement].some(el => getComputedStyle(el).overflowY === "hidden") ||
@@ -49,6 +56,13 @@ export default function JournalAutoScroll() {
         position = window.scrollY;
         velocity = 0;
       } else {
+        // The viewport can still be moving after a touch on the control.
+        // Rebase instead of writing a stale position over native momentum.
+        if (Math.abs(position - window.scrollY) > 1) {
+          pause();
+          frame = requestAnimationFrame(tick);
+          return;
+        }
         // Keep fractional position; repeatedly adding to rounded scrollY jitters.
         // Exponential easing gives the same gentle pickup at any refresh rate.
         velocity += (18 - velocity) * (1 - Math.exp(-dt / 0.6));
@@ -64,13 +78,9 @@ export default function JournalAutoScroll() {
       }
       frame = requestAnimationFrame(tick);
     };
-    window.addEventListener("wheel", pause, { passive: true });
-    window.addEventListener("pointerdown", down, { passive: true });
-    window.addEventListener("pointerup", up, { passive: true });
-    window.addEventListener("pointercancel", up, { passive: true });
-    window.addEventListener("touchstart", down, { passive: true });
-    window.addEventListener("touchend", up, { passive: true });
-    window.addEventListener("touchcancel", up, { passive: true });
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("pointerdown", manualPointer, { passive: true });
+    window.addEventListener("touchstart", manualPointer, { passive: true });
     window.addEventListener("keydown", key);
     document.addEventListener("visibilitychange", pause);
     reduceMotion.addEventListener("change", stopForReducedMotion);
@@ -78,22 +88,18 @@ export default function JournalAutoScroll() {
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
-      window.removeEventListener("wheel", pause);
-      window.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      window.removeEventListener("touchstart", down);
-      window.removeEventListener("touchend", up);
-      window.removeEventListener("touchcancel", up);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("pointerdown", manualPointer);
+      window.removeEventListener("touchstart", manualPointer);
       window.removeEventListener("keydown", key);
       document.removeEventListener("visibilitychange", pause);
       reduceMotion.removeEventListener("change", stopForReducedMotion);
     };
-  }, [enabled, pathname]);
+  }, [enabled]);
 
   return <div ref={root} className="journal-autoscroll-control">
     <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact"
-      aria-label={enabled ? "Pause automatic scrolling" : "Resume automatic scrolling"}
+      aria-label={enabled ? "Pause automatic scrolling" : "Start automatic scrolling"}
       aria-pressed={enabled} onClick={() => setEnabled(value => !value)}>
       {enabled ? "Pause scroll" : "Auto-scroll"}
     </button>
