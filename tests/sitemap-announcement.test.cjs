@@ -15,8 +15,20 @@ function moduleFrom(filename, requireModule, globals = {}) {
 
 const announcements = moduleFrom('src/lib/eventAnnouncements.ts', name => { throw new Error(`Unexpected import ${name}`); });
 
+const unexpected = name => { throw new Error(`Unexpected import ${name}`); };
+const siteLocale = moduleFrom('shared/site/siteLocale.ts', unexpected);
+const visitLocale = moduleFrom('shared/site/visitLocale.ts', name =>
+  name === './siteLocale' ? siteLocale : unexpected(name));
+const metadata = moduleFrom('src/app/visit/visitMetadata.ts', name => {
+  if (name === '../../../shared/site/visitLocale') return visitLocale;
+  if (name === './VisitTranslation') return { visitCopy: unexpected };
+  return unexpected(name);
+});
+
 function sitemapWith(events, failure) {
   return moduleFrom('src/app/sitemap.ts', name => {
+    if (name === '../../shared/site/visitLocale') return visitLocale;
+    if (name === './visit/visitMetadata') return metadata;
     if (name === '@/lib/eventAnnouncements') return announcements;
     if (name === '@/lib/publishedEvents') return { getPublishedEvents: async strict => {
       assert.equal(strict, true);
@@ -47,4 +59,19 @@ test('native publication and announcement never duplicate the canonical event UR
 
 test('upstream event outages keep their existing error rather than silently removing native event URLs', async () => {
   await assert.rejects(sitemapWith([], new Error('Event source unavailable')), /Event source unavailable/);
+});
+
+test('all Visit languages point to one another in the sitemap', async () => {
+  const routes = await sitemapWith([])();
+  for (const [lang, path] of [['en', '/visit/'], ['ru', '/visit/ru/'], ['ar', '/visit/ar/']]) {
+    const url = 'https://www.grandmajazz.com' + path;
+    const matches = routes.filter(route => route.url === url);
+    assert.equal(matches.length, 1);
+    const links = matches[0].alternates.languages;
+    assert.equal(links[lang], url);
+    assert.equal(links['x-default'], 'https://www.grandmajazz.com/visit/');
+    for (const [other] of visitLocale.visitLanguages) {
+      assert.equal(links[other], 'https://www.grandmajazz.com' + visitLocale.visitPath(other));
+    }
+  }
 });

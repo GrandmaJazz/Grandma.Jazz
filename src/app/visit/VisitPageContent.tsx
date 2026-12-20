@@ -28,12 +28,12 @@ export function VisitPageContent({ language }: { language: VisitLanguage }) {
         </nav>
         <h1 className="gj-display-title"><VisitTranslation language={language} text="title">Come and <span className="gj-title-accent">find</span> us.</VisitTranslation></h1>
         <p className="gj-section-copy mt-4 max-w-2xl">
-          <VisitTranslation language={language} text="intro">Grandma Jazz is an independent café in the hills above Kamala, away from the beach road. Come for Phuket-roasted coffee,
-          vintage interiors, mountain views, music and <strong className="gj-copy-highlight">a little time to slow down</strong>. Use the map pin for the final turn and look for the entrance pictured below.</VisitTranslation>
+          <VisitTranslation language={language} text="intro">You won’t see us from Kamala Beach. We’re up the hill, with a piano inside and mountain views from the terrace.
+          <strong className="gj-copy-highlight"> Come just for coffee.</strong> We use Chiang Mai beans roasted here in Phuket.</VisitTranslation>
         </p>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-          <div className="overflow-hidden rounded-box border border-[#B49B73]/60">
+          <div className="order-last lg:order-first overflow-hidden rounded-box border border-[#B49B73]/60">
             <Image
               src="/images/exterior.webp"
               alt={visitCopy('alt', language)}

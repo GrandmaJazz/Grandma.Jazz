@@ -11,7 +11,7 @@ const copy = {
     "تعالوا لزيارتنا."
   ],
   "intro": [
-    "Grandma Jazz is an independent café in the hills above Kamala, away from the beach road. Come for Phuket-roasted coffee, vintage interiors, mountain views, music and a little time to slow down. Use the map pin for the final turn and look for the entrance pictured below.",
+    "You won’t see us from Kamala Beach. We’re up the hill, with a piano inside and mountain views from the terrace. Come just for coffee. We use Chiang Mai beans roasted here in Phuket.",
     "Grandma Jazz เป็นคาเฟ่อิสระบนเนินเขาเหนือกมลา ห่างจากถนนเลียบชายหาด แวะมาดื่มกาแฟที่คั่วในภูเก็ต ชมของตกแต่งวินเทจ มองวิวภูเขา ฟังเพลง และใช้เวลาแบบไม่ต้องรีบ ใช้หมุดในแผนที่ตรงทางเลี้ยวสุดท้าย แล้วมองหาทางเข้าตามภาพด้านล่าง",
     "Grandma Jazz — независимое кафе на холмах над Камалой, вдали от пляжной дороги. Приезжайте за кофе местной обжарки, винтажным интерьером, видом на горы, музыкой и возможностью немного замедлиться. На последнем повороте ориентируйтесь на метку на карте и ищите вход, как на фото ниже.",
     "Grandma Jazz 是一家独立咖啡馆，坐落在卡马拉的山坡上，远离海边公路。来喝一杯普吉岛烘焙的咖啡，看看复古陈设和山景，听听音乐，享受一段慢时光。最后一个路口请跟着地图上的标记走，入口见下图。",
@@ -275,7 +275,7 @@ const copy = {
     "لغة صفحة الزيارة"
   ],
   "metaTitle": [
-    "Visit Our Hillside Café in Kamala, Phuket",
+    "Hillside Café in Kamala, Phuket – Coffee & Mountain Views",
     "แวะมาที่คาเฟ่บนเนินเขากมลา ภูเก็ต",
     "Кафе на холмах Камалы, Пхукет: как нас найти",
     "探访普吉岛卡马拉山坡上的咖啡馆",
@@ -283,7 +283,7 @@ const copy = {
     "زوروا مقهانا في تلال كامالا، بوكيت"
   ],
   "metaDescription": [
-    "Find Grandma Jazz in the Kamala hills: Phuket-roasted coffee, vintage interiors, mountain views and a free Saturday quiz. Opening hours and directions.",
+    "Looking for a café near Kamala Beach? Head up the hill for Phuket-roasted coffee, loose-leaf tea and mountain views. See opening hours, the map pin and entrance photo.",
     "มาที่ Grandma Jazz บนเนินเขากมลา ดื่มกาแฟคั่วในภูเก็ต ชมวิวภูเขา และร่วมควิซวันเสาร์ฟรี ดูเวลาเปิดและเส้นทางได้ที่นี่",
     "Как добраться до Grandma Jazz в Камале: кофе местной обжарки, горные виды и бесплатная субботняя викторина. Часы работы и маршрут.",
     "前往卡马拉山坡上的 Grandma Jazz：品尝普吉岛烘焙的咖啡，欣赏山景，参加免费周六问答。查看营业时间和路线。",
