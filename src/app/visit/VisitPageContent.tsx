@@ -87,13 +87,21 @@ export function VisitPageContent({ language }: { language: VisitLanguage }) {
               <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="coffeeA">Absolutely. You do not need to buy cannabis to visit Grandma Jazz. Come for coffee, loose-leaf tea, a spot to take photographs, music and <strong className="gj-copy-highlight">a slower afternoon</strong> in the Kamala hills. Our coffee uses Chiang Mai beans roasted in Phuket.</VisitTranslation></p>
               {language === 'en' && (
                 <p className="gj-section-copy mt-3">
-                  Looking for things to do in Kamala before coffee? Our{' '}
+                  Looking for hidden gems beyond Kamala Beach? Our{' '}
                   <Link href="/blogs/a-locals-guide-to-kamala-what-to-do-around-grandma-jazz/" className="text-[#B49B73] underline underline-offset-4">local guide to Kamala</Link>{' '}
                   takes you from the beach to the hills, with stops for food along the way.
                 </p>
               )}
             </div>
-            <div>
+            <div id="terrace" className="scroll-mt-28">
+              <h3 className="gj-section-title"><VisitTranslation language={language} text="viewQ" /></h3>
+              <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="viewA" /></p>
+            </div>
+            <div id="community" className="scroll-mt-28">
+              <h3 className="gj-section-title"><VisitTranslation language={language} text="soloQ" /></h3>
+              <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="soloA" /></p>
+            </div>
+            <div id="saturday-quiz" className="scroll-mt-28">
               <h3 className="gj-section-title"><VisitTranslation language={language} text="quizQ"><AccentText text="When is the Saturday quiz?" /></VisitTranslation></h3>
               <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="quizA">The <strong className="gj-copy-highlight">free quiz</strong> starts at 4:20 pm Phuket time on scheduled Saturdays. Come with friends or meet your team here. Check the Events page for dates and seats.</VisitTranslation></p>
               <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="quizTickets"><strong className="gj-copy-highlight">Each person books their own free ticket</strong> using the email they joined the Family with. New here? You can join the Family on the booking page.</VisitTranslation></p>
@@ -102,6 +110,10 @@ export function VisitPageContent({ language }: { language: VisitLanguage }) {
             <div>
               <h3 className="gj-section-title"><VisitTranslation language={language} text="musicQ"><AccentText text="Is there live music every week?" /></VisitTranslation></h3>
               <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="musicA">Live music sessions are <strong className="gj-copy-highlight">occasional</strong>. Check our Events page and Instagram for announced performances.</VisitTranslation></p>
+            </div>
+            <div id="wifi" className="scroll-mt-28">
+              <h3 className="gj-section-title"><VisitTranslation language={language} text="workQ" /></h3>
+              <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="workA" /></p>
             </div>
             <div>
               <h3 className="gj-section-title"><VisitTranslation language={language} text="plasticQ"><AccentText text="What does plastic-free mean here?" /></VisitTranslation></h3>

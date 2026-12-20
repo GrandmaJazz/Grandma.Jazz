@@ -2,6 +2,54 @@ import type { ReactNode } from 'react';
 import type { VisitLanguage } from '../../../shared/site/visitLocale';
 
 const copy = {
+  "viewQ": [
+    "What can I see from the terrace?",
+    "จากระเบียงมองเห็นอะไรบ้าง",
+    "Что видно с террасы?",
+    "露台上能看到什么？",
+    "¿Qué se ve desde la terraza?",
+    "ما الذي يمكنني رؤيته من الشرفة؟"
+  ],
+  "viewA": [
+    "The hills above Kamala. If you’re looking for a quiet viewpoint in Phuket, take a seat outside with a coffee. Come in for a board game or a turn at the piano.",
+    "จากระเบียงมองเห็นเนินเขาเหนือกมลา ถ้าอยากนั่งชมวิวภูเก็ตแบบสงบ ๆ ลองจิบกาแฟข้างนอก แล้วเข้ามาเล่นบอร์ดเกมหรือลองเล่นเปียโนได้เลย",
+    "С террасы открывается вид на холмы Камалы. Здесь можно спокойно выпить кофе и полюбоваться пейзажем. Внутри вас ждут настольные игры и пианино, на котором можно сыграть.",
+    "露台正对着卡马拉的山丘。想在普吉岛找个安静的地方看风景，可以在外面坐下来喝杯咖啡，再到屋里玩桌游或弹一曲钢琴。",
+    "Desde la terraza se ven las colinas de Kamala. Si buscas un mirador tranquilo en Phuket, siéntate fuera con un café. Dentro puedes jugar a un juego de mesa o tocar el piano.",
+    "تطلّ الشرفة على تلال كامالا. إذا كنت تبحث عن مكان هادئ في بوكيت للاستمتاع بالمنظر، فاجلس في الخارج مع فنجان قهوة. وفي الداخل يمكنك الاستمتاع بألعاب الطاولة أو العزف على البيانو."
+  ],
+  "soloQ": [
+    "Can I come on my own?",
+    "มาคนเดียวได้ไหม",
+    "Можно прийти без компании?",
+    "可以一个人来吗？",
+    "¿Puedo ir sin compañía?",
+    "هل يمكنني الحضور بمفردي؟"
+  ],
+  "soloA": [
+    "Yes. Our café is a community space for people who live in Kamala and people just passing through. For an easy way to meet someone, join our English-language quiz. We’ll help you find a team.",
+    "ได้เลยค่ะ คาเฟ่ของเราเป็นพื้นที่พบปะของทั้งคนกมลาและนักเดินทาง ถ้าอยากรู้จักเพื่อนใหม่ ลองมาร่วมควิซภาษาอังกฤษ เดี๋ยวเราช่วยหาทีมให้ค่ะ",
+    "Конечно. В нашем кафе встречаются и жители Камалы, и путешественники. Хотите с кем-нибудь познакомиться? Приходите на викторину на английском языке. Мы поможем найти команду.",
+    "当然可以。卡马拉的居民和来旅行的朋友都在这里相聚。想认识新朋友？欢迎参加英语问答活动，我们会帮你找到队友。",
+    "Claro. Nuestro café es un punto de encuentro para quienes viven en Kamala y quienes están de paso. Si quieres conocer gente, ven al concurso de preguntas en inglés. Te ayudaremos a encontrar equipo.",
+    "بالطبع. يلتقي في مقهانا سكان كامالا وزوّارها. إذا أردت التعرّف إلى أشخاص جدد، انضمّ إلى مسابقة الأسئلة باللغة الإنجليزية وسنساعدك في العثور على فريق."
+  ],
+  "workQ": [
+    "Is there Wi-Fi at the café?",
+    "ที่ร้านมี Wi-Fi ไหม",
+    "В кафе есть Wi-Fi?",
+    "咖啡馆有无线网络吗？",
+    "¿Hay wifi en el café?",
+    "هل تتوفر خدمة واي فاي في المقهى؟"
+  ],
+  "workA": [
+    "We have free Wi-Fi. If you need a quiet spot to work, message us before heading up. The piano and the Saturday quiz can change the sound of the room.",
+    "ที่ร้านมี Wi-Fi ฟรี ถ้าต้องการมุมนั่งทำงานเงียบ ๆ ทักมาถามเราก่อนขึ้นมานะคะ บางช่วงอาจมีคนเล่นเปียโนหรือมีกิจกรรมควิซวันเสาร์",
+    "У нас бесплатный Wi-Fi. Если для работы нужна тишина, напишите нам перед визитом. В кафе иногда играют на пианино, а по субботам бывают викторины.",
+    "店内有免费无线网络。如果需要安静的工作环境，来之前可以先发消息问问我们。有人弹琴或周六举行问答活动时，店里会热闹一些。",
+    "Tenemos wifi gratis. Si necesitas tranquilidad para trabajar, escríbenos antes de subir. A veces alguien toca el piano y algunos sábados hay concurso de preguntas.",
+    "لدينا واي فاي مجاني. إذا كنت تحتاج إلى الهدوء للعمل، راسلنا قبل الصعود. أحيانًا يعزف أحدهم على البيانو ونقيم مسابقة أسئلة في بعض أيام السبت."
+  ],
   "title": [
     "Come and find us.",
     "แวะมาหาเราสิ",
