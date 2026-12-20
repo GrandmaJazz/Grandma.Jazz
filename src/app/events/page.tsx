@@ -127,7 +127,9 @@ function NightCard({
             href={href}
             className="gj-cta"
           >
-            View event
+            {href.startsWith('/events/quiz-session-') && when
+              ? <>View quiz<span className="sr-only"> for {when}</span></>
+              : 'View event'}
           </Link> : <span className="text-[#e3dcd4]/50 text-xs uppercase tracking-widest">Booking details coming soon</span>}
         </div>
       </div>
@@ -140,9 +142,10 @@ function NightCard({
 export default async function EventsPage() {
   const now = new Date();
   const published = await getPublishedEvents();
-  const bookable = published.some((event) =>
-    new Date(event.startsAt) > now && registrationIsOpen(event),
-  );
+  const nextQuiz = published
+    .filter(event => /^quiz-session-\d{4}-\d{2}-\d{2}$/.test(event.slug)
+      && event.status !== 'cancelled' && new Date(event.startsAt) > now && registrationIsOpen(event))
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
 
   const { upcoming, past } = buildEventListing(withEventAnnouncements(published), [], now);
   // Keep structured data in the same order as the visible upcoming list.
@@ -168,53 +171,29 @@ export default async function EventsPage() {
           <AnimatedSection animation="fadeIn">
             <div className="max-w-2xl mx-auto text-center mb-12">
               <p className="uppercase tracking-[0.25em] text-[#B49B73] text-xs sm:text-sm font-roboto-light mb-4">
-                Events
+                Grandma Jazz · Kamala, Phuket
               </p>
               <h1 className="gj-display-title mb-4">
-                Quiz sessions & <span className="gj-title-accent">gatherings</span> at Grandma Jazz
+                Free Saturday <span className="gj-title-accent">quiz</span> in Kamala
               </h1>
               <p className="gj-section-copy">
-                Saturday quiz sessions at 4:20 pm, when scheduled in the hills of Kamala, Phuket.
-                {bookable
-                  ? ' Reserve your place and add your ticket to Apple Wallet.'
-                  : ' Booking details will appear here when the next dates are published.'}
+                Know the song but can’t name the artist? Someone at your table might.
+                Come solo and we’ll help you find a team, or bring your friends.
               </p>
-            </div>
-          </AnimatedSection>
-
-          <AnimatedSection animation="fadeIn">
-            <div className="gj-section-copy max-w-3xl mx-auto mb-8">
-              <p>
-                Grandma Jazz is a plastic-free cannabis and coffee café tucked into the hills of
-                Kamala, Phuket. Our main weekly gathering is the <strong className="gj-copy-highlight">Saturday
-                Quiz Session</strong> — good coffee, good company, and a warm, unhurried atmosphere.
-                Live music and DJ sessions happen occasionally; check the published dates below
-                for confirmed performances.
+              <p className="gj-section-copy mt-4">
+                We play in English at <strong className="gj-copy-highlight">4:20 pm Phuket time</strong> on
+                the Saturdays listed below. Expect music, films, geography, nature and general knowledge.
               </p>
-              <p>
-                Our <strong className="gj-copy-highlight">Quiz Session starts at 4:20 pm on published Saturdays</strong> and
-                it&apos;s free to join — general knowledge, music, films, geography and nature.
-                Seating is limited; published dates below have their own reservation pages
-                and Apple Wallet tickets.
-              </p>
-              <p>
-                New to us? Our{' '}
-                <Link href="/blogs/visiting-grandma-jazz-a-guide-to-finding-us/" className="text-[#B49B73] underline underline-offset-4 hover:text-[#e3dcd4] transition-colors duration-200">
-                  guide to finding us
-                </Link>{' '}
-                covers how to get up the hill, and the{' '}
-                <Link href="/blogs/" className="text-[#B49B73] underline underline-offset-4 hover:text-[#e3dcd4] transition-colors duration-200">
-                  journal
-                </Link>{' '}
-                explains why we do things the way we do. You can also browse the{' '}
-                <Link href="/products/" className="text-[#B49B73] underline underline-offset-4 hover:text-[#e3dcd4] transition-colors duration-200">
-                  shop
-                </Link>{' '}
-                or join the{' '}
-                <Link href="/family/" className="text-[#B49B73] underline underline-offset-4 hover:text-[#e3dcd4] transition-colors duration-200">
-                  Grandma Jazz family
+              {nextQuiz && (
+                <Link href={`/events/${nextQuiz.slug}/`} className="gj-cta mt-6">
+                  Next quiz · {new Date(nextQuiz.startsAt).toLocaleDateString('en-GB', {
+                    day: 'numeric', month: 'long', timeZone: 'Asia/Bangkok',
+                  })} <span aria-hidden="true">→</span>
                 </Link>
-                . For private bookings, the contact details are at the bottom of this page.
+              )}
+              <p className="gj-section-copy mt-4">
+                Seats are limited. Each guest books separately with their own email and Family name.
+                You can join the <Link href="/family/" className="text-[#B49B73] underline underline-offset-4">Family</Link> for free when you book.
               </p>
             </div>
           </AnimatedSection>
@@ -222,10 +201,30 @@ export default async function EventsPage() {
           <div className="max-w-4xl mx-auto">
             <AnimatedSection animation="fadeIn">
               <h2 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#e3dcd4]/45 mb-6">
-                Published events and upcoming nights
+                Upcoming dates
               </h2>
               <div className="grid gap-5 sm:gap-6">
                 {upcoming.map((event) => <NightCard key={event.href} {...event} />)}
+              </div>
+              <div className="gj-section-copy max-w-3xl mx-auto my-10">
+                <h2 className="gj-section-title">First time up the hill?</h2>
+                <p className="mt-3">
+                  We’re a small, independent, plastic-free café in the hills above Kamala Beach.
+                  Come early for a coffee made with Chiang Mai beans roasted in Phuket.
+                  If you’re travelling from Patong or Bang Tao, use our{' '}
+                  <Link href="/visit/" className="text-[#B49B73] underline underline-offset-4">map pin and entrance photo</Link>{' '}
+                  for the last turn.
+                </p>
+                <p className="mt-3">
+                  Read <Link href="/blogs/whats-on-at-grandma-jazz-live-sessions-and-saturday-quiz/" className="text-[#B49B73] underline underline-offset-4">what the Saturday quiz is like</Link>{' '}
+                  or plan the rest of your day with our{' '}
+                  <Link href="/blogs/a-locals-guide-to-kamala-what-to-do-around-grandma-jazz/" className="text-[#B49B73] underline underline-offset-4">local guide to Kamala</Link>.
+                </p>
+                <p className="mt-3">
+                  For live music and DJ sessions, check the dates above. You can also explore our{' '}
+                  <Link href="/blogs/" className="text-[#B49B73] underline underline-offset-4">journal</Link> or{' '}
+                  <Link href="/products/" className="text-[#B49B73] underline underline-offset-4">shop</Link>.
+                </p>
               </div>
               {past.length > 0 && <section aria-labelledby="past-events" className="mt-12">
                 <h2 id="past-events" className="font-label-mono text-xs uppercase tracking-[0.24em] text-[#e3dcd4]/65 mb-6">Past events</h2>

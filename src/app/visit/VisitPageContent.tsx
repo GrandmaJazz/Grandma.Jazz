@@ -85,6 +85,13 @@ export function VisitPageContent({ language }: { language: VisitLanguage }) {
             <div>
               <h3 className="gj-section-title"><VisitTranslation language={language} text="coffeeQ"><AccentText text="Can I come just for coffee?" /></VisitTranslation></h3>
               <p className="gj-section-copy mt-3"><VisitTranslation language={language} text="coffeeA">Absolutely. You do not need to buy cannabis to visit Grandma Jazz. Come for coffee, loose-leaf tea, a spot to take photographs, music and <strong className="gj-copy-highlight">a slower afternoon</strong> in the Kamala hills. Our coffee uses Chiang Mai beans roasted in Phuket.</VisitTranslation></p>
+              {language === 'en' && (
+                <p className="gj-section-copy mt-3">
+                  Looking for things to do in Kamala before coffee? Our{' '}
+                  <Link href="/blogs/a-locals-guide-to-kamala-what-to-do-around-grandma-jazz/" className="text-[#B49B73] underline underline-offset-4">local guide to Kamala</Link>{' '}
+                  takes you from the beach to the hills, with stops for food along the way.
+                </p>
+              )}
             </div>
             <div>
               <h3 className="gj-section-title"><VisitTranslation language={language} text="quizQ"><AccentText text="When is the Saturday quiz?" /></VisitTranslation></h3>

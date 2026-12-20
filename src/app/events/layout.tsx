@@ -4,16 +4,14 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Free Saturday Quiz in Kamala, Phuket",
   description:
-    "Join our free Saturday quiz in Kamala, Phuket, at 4:20 pm on scheduled dates. Meet new people, enjoy coffee and reserve your seat at Grandma Jazz.",
-  keywords:
-    "Grandma Jazz events, live music Phuket, jazz nights Kamala, quiz night Phuket, cannabis cafe events Thailand",
+    "Come solo or bring friends to our free English-language quiz in Kamala, Phuket. See Saturday dates and reserve your seat for 4:20 pm at Grandma Jazz.",
   alternates: {
     canonical: "/events/",
   },
   openGraph: {
     title: "Free Saturday Quiz in Kamala, Phuket | Grandma Jazz",
     description:
-      "Free Saturday quiz sessions at 4:20 pm in Kamala, Phuket, plus occasional performances.",
+      "Come solo or bring friends to our free English-language quiz in Kamala, Phuket. See Saturday dates and reserve your seat for 4:20 pm at Grandma Jazz.",
     url: "https://www.grandmajazz.com/events/",
     siteName: "Grandma Jazz",
     type: "website",
@@ -31,7 +29,7 @@ export const metadata: Metadata = {
     site: "@grandma_jazz",
     title: "Free Saturday Quiz in Kamala, Phuket | Grandma Jazz",
     description:
-      "Free Saturday quiz sessions at 4:20 pm in Kamala, Phuket.",
+      "Come solo or bring friends to our free English-language quiz in Kamala, Phuket. See Saturday dates and reserve your seat for 4:20 pm at Grandma Jazz.",
   },
 };
 
