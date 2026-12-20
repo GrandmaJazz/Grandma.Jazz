@@ -35,20 +35,20 @@ const copy = {
     "بالطبع. يلتقي في مقهانا سكان كامالا وزوّارها. إذا أردت التعرّف إلى أشخاص جدد، انضمّ إلى مسابقة الأسئلة باللغة الإنجليزية وسنساعدك في العثور على فريق."
   ],
   "workQ": [
-    "Is there Wi-Fi at the café?",
-    "ที่ร้านมี Wi-Fi ไหม",
-    "В кафе есть Wi-Fi?",
-    "咖啡馆有无线网络吗？",
-    "¿Hay wifi en el café?",
-    "هل تتوفر خدمة واي فاي في المقهى؟"
+    "Can I work here with my laptop?",
+    "เอาแล็ปท็อปมานั่งทำงานได้ไหม",
+    "Можно поработать с ноутбуком?",
+    "可以带笔记本电脑来工作吗？",
+    "¿Puedo trabajar con mi portátil?",
+    "هل يمكنني العمل هنا على حاسوبي المحمول؟"
   ],
   "workA": [
-    "We have free Wi-Fi. If you need a quiet spot to work, message us before heading up. The piano and the Saturday quiz can change the sound of the room.",
-    "ที่ร้านมี Wi-Fi ฟรี ถ้าต้องการมุมนั่งทำงานเงียบ ๆ ทักมาถามเราก่อนขึ้นมานะคะ บางช่วงอาจมีคนเล่นเปียโนหรือมีกิจกรรมควิซวันเสาร์",
-    "У нас бесплатный Wi-Fi. Если для работы нужна тишина, напишите нам перед визитом. В кафе иногда играют на пианино, а по субботам бывают викторины.",
-    "店内有免费无线网络。如果需要安静的工作环境，来之前可以先发消息问问我们。有人弹琴或周六举行问答活动时，店里会热闹一些。",
-    "Tenemos wifi gratis. Si necesitas tranquilidad para trabajar, escríbenos antes de subir. A veces alguien toca el piano y algunos sábados hay concurso de preguntas.",
-    "لدينا واي فاي مجاني. إذا كنت تحتاج إلى الهدوء للعمل، راسلنا قبل الصعود. أحيانًا يعزف أحدهم على البيانو ونقيم مسابقة أسئلة في بعض أيام السبت."
+    "Laptops are welcome and Wi-Fi is free. Quiet calls are fine with headphones. If you need silence, message us before coming up. Someone might be playing the piano, or it might be quiz time.",
+    "นำแล็ปท็อปมานั่งทำงานได้เลยค่ะ มี Wi-Fi ฟรี คุยโทรศัพท์หรือประชุมออนไลน์ได้หากใช้หูฟังและพูดเบา ๆ ถ้าต้องการความเงียบมาก ทักมาถามก่อนขึ้นมานะคะ บางครั้งมีคนเล่นเปียโนหรือมีกิจกรรมควิซ",
+    "Приходите с ноутбуком, у нас бесплатный Wi-Fi. Можно созваниваться, если вы в наушниках и говорите тихо. Если для работы нужна тишина, напишите нам заранее. В кафе иногда играют на пианино или проводят викторину.",
+    "欢迎带笔记本电脑来工作，店里有免费 Wi-Fi。戴上耳机、轻声说话就可以接打电话。如果需要安静的环境，请先发消息问问我们。有时店里有人弹钢琴，或正在举行问答活动。",
+    "Puedes traer tu portátil y usar el wifi gratis. Puedes hacer llamadas con auriculares si hablas en voz baja. Si necesitas silencio, escríbenos antes de subir. Puede que alguien esté tocando el piano o que haya un concurso de preguntas.",
+    "أحضر حاسوبك المحمول واستمتع بخدمة واي فاي مجانية. يمكنك إجراء المكالمات بصوت منخفض مع استخدام سماعات الأذن. إذا كنت بحاجة إلى الهدوء التام، راسلنا قبل الصعود. فقد يعزف أحدهم على البيانو أو تكون مسابقة الأسئلة قد بدأت."
   ],
   "title": [
     "Come and find us.",
