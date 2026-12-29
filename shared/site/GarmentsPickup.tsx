@@ -13,6 +13,7 @@ const pieces = new Map<string, readonly [string, string, 1000 | 1500 | 2000]>([
   ["edition-fc27c3d8", ["011", "Oversized brown coat", 2000]],
   ["edition-0d2760c0", ["012", "Blue knit vest", 1500]],
   ["edition-141715bd", ["013", "Light-blue short-sleeve shirt", 1000]],
+  ["edition-dfc1741b", ["015", "Textured brown collared shirt", 1000]],
 ]);
 
 // This edition is priced for enquiries only; it is not enabled for checkout.

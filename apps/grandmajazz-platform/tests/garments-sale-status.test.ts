@@ -19,6 +19,7 @@ describe("owner-confirmed GARMENTS editorial status", () => {
     ["0d2760c0-4ddf-4263-af8f-061e4702cc73", "012", "not-sold"],
     ["141715bd-63a1-40ef-baba-07aacc6e5f33", "013", "not-sold"],
     ["ae054999-3c46-4b60-96d8-7fb80f85997e", "014", "not-sold"],
+    ["dfc1741b-6238-49f8-84a2-84d056712fa2", "015", "not-sold"],
   ])("maps the confirmed edition %s / %s to %s", (id, issueNumber, status) => {
     expect(editionSaleStatus(edition(id, issueNumber))).toBe(status);
   });
@@ -29,6 +30,12 @@ describe("owner-confirmed GARMENTS editorial status", () => {
     expect(garmentsPickup({ ...issue, issueNumber: "015" })).toBeUndefined();
     expect(garmentCartPiece(issue.slug)).toBeUndefined();
     expect(garmentCartSlugs).not.toContain(issue.slug);
+  });
+  it("prices only the matching Edition 015 at ฿1,000", () => {
+    const issue = { id: "dfc1741b-6238-49f8-84a2-84d056712fa2", slug: "edition-dfc1741b", issueNumber: "015" };
+    expect(garmentsPickup(issue)).toEqual({ name: "Textured brown collared shirt", price: "฿1,000" });
+    expect(garmentsPickup({ ...issue, id: "different-edition" })).toBeUndefined();
+    expect(garmentCartPiece(issue.slug)).toEqual({issue:"015",name:"GARMENTS 015 · Textured brown collared shirt",price:"฿1,000"});
   });
   it("does not guess the status of new, misnumbered, or fixture editions", () => {
     expect(editionSaleStatus(edition("another-013", "013"))).toBeUndefined();
