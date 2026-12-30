@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './bamboo-macro.css';
 
-const ROOT = '/images/bamboo-v22';
-const W = 540, H = 720, COUNT = 204, PER_SHEET = 12, SHEETS = 17;
+const ROOT = '/images/bamboo-v23';
+const W = 300, H = 960, COUNT = 204, PER_SHEET = 12, SHEETS = 17;
 const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 
 // Give the physical join its own generous part of the scroll distance,
 // rather than spending that distance on dollying back to the full product.
-const MARKS = [[0,0],[.33,70],[.49,99],[.83,155],[.98,203],[1,203]] as const;
+const MARKS = [[0,0],[.33,70],[.49,99],[.83,155],[1,203]] as const;
 function frameAt(progress: number) {
   for (let i=1; i<MARKS.length; i++) {
     const [x1,y1] = MARKS[i-1], [x2,y2] = MARKS[i];
@@ -62,16 +62,16 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    const ctx=canvas.getContext('2d',{alpha:true});
    if(!ctx){setFailed(true);return;}
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-   let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,bambooDistance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1,coverScale=1,narrowArt=false;
+   let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
+   let assetsReady=false,headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
+   let artWidth=1,artHeight=1,framingScroll=0;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    let words:Array<{el:HTMLElement;beatIndex:number;shiftX:number;relativeY:number;edgeBias:number}>=[];
    let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
    let stackCenters=new Map<number,number[]>();
-   let zones:Array<{start:number;end:number;from:number;to:number}>=[];
+   let centers:number[]=[];
    let totalTravel=1;
-   let activeBeat=-1;
    function offsetInRibbon(el:HTMLElement){
      let y=0;
      for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
@@ -88,8 +88,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      words=[];
      stagger=[];
      stackCenters=new Map();
-     zones=[];
-     let cursor=0;
+     centers=[];
+     let cursor=0,previousTop=0;
      for(const [beatIndex,beat] of beats.entries()){
        let row=-1,lastTop=-10000,col=0;
        const group:Array<{el:HTMLElement;row:number;column:number}>=[];
@@ -118,87 +118,58 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          const origin=offsetInRibbon(beat)+beat.offsetHeight*.5;
          stackCenters.set(beatIndex,marks.map(el=>offsetInRibbon(el)+el.offsetHeight*.5-origin));
        }
-       // Extra room for the independently flying first/last words at the edges.
-       const centers=stackCenters.get(beatIndex)||[];
-       const margin=beat.offsetHeight*.5+Math.min(70,viewportHeight*.10)+20+Math.max(0,...centers.map(Math.abs));
-       const from=beatIndex===0?viewportHeight*.5:viewportHeight+margin;
-       const to=beatIndex===beats.length-1?viewportHeight*.5:-margin;
-       const length=Math.max(1,from-to);
-       zones.push({start:cursor,end:cursor+length,from,to});
-       cursor+=length;
+       const top=-beat.offsetHeight*.5;
+       // The next paragraph's top reaches the bottom edge just as the
+       // previous paragraph's top begins its exit through the top quarter.
+       if(beatIndex>0)cursor+=clamp(viewportHeight*.67+previousTop-top,viewportHeight*.55,viewportHeight*.82);
+       centers.push(cursor);
+       previousTop=top;
      }
      totalTravel=Math.max(1,cursor);
      paintedProgress=-1;
-     activeBeat=-1;
-   }
-   // The reading part moves more gently than the edges, giving the
-   // centre 40% of the viewport most of each section's scroll distance.
-   function pathKnots(index:number,zone:{from:number;to:number}):Array<readonly [number,number]>{
-     if(index===0)return [[0,zone.from],[.66,viewportHeight*.25],[1,zone.to]];
-     if(index===beats.length-1)return [[0,zone.from],[.65,viewportHeight*.65],[1,zone.to]];
-     return [[0,zone.from],[.28,viewportHeight*.65],[.72,viewportHeight*.25],[1,zone.to]];
-   }
-   function interpolate(knots:Array<readonly [number,number]>,value:number){
-     for(let i=1;i<knots.length;i++){
-       const [a,b]=knots[i-1],[c,d]=knots[i];
-       if(value<=c)return b+(d-b)*clamp((value-a)/Math.max(1e-8,c-a));
-     }
-     return knots[knots.length-1][1];
    }
    function updateBeats(progress:number) {
-     if(!ribbon||!zones.length)return;
+     if(!ribbon||!centers.length)return;
      const position=progress*totalTravel;
      const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     const active=Math.max(0,zones.findIndex((z,i)=>position<z.end||i===zones.length-1));
-     // Move the full section from below the viewport to above it.
-     // At 25%–65% of the screen, the typesetting is undisturbed.
-     // No opacity animation: departing words literally travel off-screen.
      const reveal=(center:number,row:number,count:number)=>{
        const end=count===2 ? (row===0 ? .66 : .50) : (.69-row*.135);
        return smooth((end+.32-center)/.32);
      };
-     const zone=zones[active];
-     const q=clamp((position-zone.start)/(zone.end-zone.start));
-     const knots=pathKnots(active,zone);
-     const center=interpolate(knots,q);
-     const relative=center/viewportHeight;
      const wordFlight=Math.min(70,viewportHeight*.10);
-     const stack=stackCenters.get(active);
-     let stackOffset=0;
-     if(stack?.length){
-       // As each item flies in, re-centre the arriving stack. This leaves
-       // the first logo alone in the centre before it is joined by the rest.
-       let last=stack[0];
-       for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length);
-       stackOffset=(stack[0]+last)*.5;
-     }
-     if(active!==activeBeat){
-       for(const [i,beat] of beats.entries()){
-         beat.dataset.active=i===active?'true':'false';
-         if(i!==active){
-           beat.style.setProperty('--gj-beat-shift',String(viewportHeight*3+Math.abs(zones[i].from-zones[i].to))+'px');
-         }
+     // Continuous, scroll-linked handoff: no empty pause between sections.
+     // Adjacent items can enter/leave at opposite edges, never share the
+     // central reading window. Keep the same per-word edge proximity.
+     for(const [i,beat] of beats.entries()){
+       const center=viewportHeight*.5+centers[i]-position;
+       const relative=center/viewportHeight;
+       const stack=stackCenters.get(i);
+       let stackOffset=0;
+       if(stack?.length){
+         let last=stack[0];
+         for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length);
+         stackOffset=(stack[0]+last)*.5;
        }
-       activeBeat=active;
-     }
-     beats[active].style.setProperty('--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
-     for(const {el,beatIndex,shiftX,relativeY,edgeBias} of words){
-       if(beatIndex!==active)continue;
-       const y=center+relativeY;
-       // The actual word nearest an edge peels first. Its neighbours
-       // remain typeset until they reach the same edge, not a group trigger.
-       const entering=smooth(((y+edgeBias)/viewportHeight-.65)/.35);
-       const leaving=smooth((.25-(y-edgeBias)/viewportHeight)/.25);
-       const spread=Math.max(entering,leaving);
-       el.style.setProperty('--gj-word-y',String((entering-leaving)*wordFlight)+'px');
-       el.style.setProperty('--gj-word-x',String(spread*shiftX)+'px');
-     }
-     for(const {el,beatIndex,row,rows} of stagger){
-       if(beatIndex!==active)continue;
-       const arrive=reveal(relative,row,rows);
-       const markY=center+(stack?.[row]??0)-stackOffset;
-       const leaving=smooth((.25-markY/viewportHeight)/.25);
-       el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*1.15-leaving*wordFlight)+'px');
+       const onstage=relative>-.5&&relative<1.5;
+       beat.dataset.active=relative>.15&&relative<.85?'true':'false';
+       beat.style.setProperty('--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
+       if(!onstage)continue;
+       for(const {el,beatIndex,shiftX,relativeY,edgeBias} of words){
+         if(beatIndex!==i)continue;
+         const y=center+relativeY;
+         const entering=smooth(((y+edgeBias)/viewportHeight-.65)/.35);
+         const leaving=smooth((.25-(y-edgeBias)/viewportHeight)/.25);
+         const spread=Math.max(entering,leaving);
+         el.style.setProperty('--gj-word-y',String((entering-leaving)*wordFlight)+'px');
+         el.style.setProperty('--gj-word-x',String(spread*shiftX)+'px');
+       }
+       for(const {el,beatIndex,row,rows} of stagger){
+         if(beatIndex!==i)continue;
+         const arrive=reveal(relative,row,rows);
+         const markY=center+(stack?.[row]??0)-stackOffset;
+         const leaving=smooth((.25-markY/viewportHeight)/.25);
+         el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*1.15-leaving*wordFlight)+'px');
+       }
      }
    }
    function onFocus(event:FocusEvent){
@@ -207,25 +178,26 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(!(target instanceof HTMLElement)||!ribbon.contains(target))return;
      const beat=target.closest<HTMLElement>('[data-macro-beat]');
      const i=beat?beats.indexOf(beat):-1;
-     if(i<0||!zones[i])return;
-     // Keyboard navigation lands when the entire press trio is assembled.
-     const center=viewportHeight*(beat?.classList.contains('gj-macro-press-beat') ? .40 : .50);
-     const zone=zones[i];
-     const path=pathKnots(i,zone);
-     const inverse=path.map(([x,y])=>[-y,x] as const);
-     const local=interpolate(inverse,-clamp(center,zone.to,zone.from));
-     const progress=clamp((zone.start+local*(zone.end-zone.start))/totalTravel);
+     if(i<0||centers[i]===undefined)return;
+     const focusY=viewportHeight*(beat?.classList.contains('gj-macro-press-beat') ? .40 : .50);
+     const progress=clamp((centers[i]+viewportHeight*.5-focusY)/totalTravel);
      window.scrollTo({top:start+distance*progress,behavior:'instant'});
      updateBeats(progress);
    }
-   function displayScale(frame:number){
-     const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     if(narrowArt){
-       const detail=Math.min(coverScale,1.42);
-       const arrive=smooth((frame-28)/49),depart=smooth((frame-155)/48);
-       return coverScale+(detail-coverScale)*arrive*(1-depart);
-     }
-     return 1+(coverScale-1)*(1-smooth((frame-155)/48));
+   // Union of non-transparent bounds across all 204 original V23 frames:
+   // x 39..263, y 51..902 on a 300x960 transparent canvas. Fit that union
+   // once to the available column, rather than cropping or pumping each
+   // frame independently. As the header rises, the bamboo rises with it.
+   function updateFraming(){
+     const base=Math.min(artWidth/W,artHeight/H);
+     if(base<=0)return;
+     const headerSpace=clamp(headerHeight-framingScroll-10,0,Math.max(0,artHeight-60));
+     const scale=Math.max(.01,Math.min((artWidth-8)/(224*base),(artHeight-headerSpace-6)/(851*base)));
+     const shiftX=-1*base*scale;
+     const shiftY=headerSpace*.5+3.5*base*scale;
+     pin!.style.setProperty('--gj-macro-art-scale',String(scale));
+     pin!.style.setProperty('--gj-art-shift-x',String(shiftX)+'px');
+     pin!.style.setProperty('--gj-art-shift-y',String(shiftY)+'px');
    }
    const decoded=new Map<number,Decoded>(), loading=new Map<number,Promise<Decoded>>(), blobs=new Map<number,Promise<Blob>>();
    const controller=new AbortController();
@@ -260,7 +232,6 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      ctx!.clearRect(0,0,W,H);
      ctx!.drawImage(img,(within%4)*W,Math.floor(within/4)*H,W,H,0,0,W,H);
      drawn=frame;
-     pin!.style.setProperty('--gj-macro-art-scale',String(displayScale(frame)));
      canvas!.dataset.frame=String(frame);
      if(!init){init=true;canvas!.dataset.ready='true';if(canvas!.parentElement)canvas!.parentElement.dataset.ready='true';}
      return true;
@@ -268,7 +239,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    function paint(){
      raf=0;
      if(disposed||motion.matches||!visible)return;
-     if(paintedProgress!==desiredProgress){updateBeats(desiredProgress);paintedProgress=desiredProgress;}
+     if(paintedProgress!==desiredProgress){updateFraming();updateBeats(desiredProgress);paintedProgress=desiredProgress;}
      const frame=desired;
      if(frame===drawn)return;
      const sheet=Math.floor(frame/PER_SHEET);
@@ -284,16 +255,14 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      start=0;
      for(let el:HTMLElement|null=track;el;el=el.offsetParent as HTMLElement|null) start+=el.offsetTop;
      distance=Math.max(1,track.offsetHeight-pin.offsetHeight);
-     // Preserve the exact V23/V24 physical bamboo response even though
-     // the right-hand story now has more scroll room. The fully married
-     // bamboo remains in place for the closing press and action beats.
-     bambooDistance=Math.min(distance,pin.offsetHeight*(window.matchMedia('(max-width:768px)').matches?1.4:1.5));
      const art=canvas!.parentElement;
-     if(art&&art.clientHeight&&art.clientWidth){const ar=art.clientWidth/art.clientHeight;narrowArt=ar<.58;coverScale=Math.max(1,ar/(W/H),(W/H)/ar);pin.style.setProperty('--gj-macro-art-scale',String(displayScale(desired)));}
+     if(art&&art.clientWidth&&art.clientHeight){artWidth=art.clientWidth;artHeight=art.clientHeight;}
 
      const header=document.querySelector<HTMLElement>('.gj-header-bar');
      if(header&&header.offsetHeight)headerHeight=header.offsetHeight+12;
      measureWords();
+     framingScroll=Math.max(0,window.scrollY-start);
+     updateFraming();
      onScroll();
    }
    function onScroll(){
@@ -313,7 +282,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      if(!visible)return;
      const progress=clamp(localScroll/distance);
-     const frame=frameAt(clamp(localScroll/Math.max(1,bambooDistance)));
+     framingScroll=localScroll;
+     const frame=frameAt(progress);
      track!.style.setProperty("--gj-macro-progress",String(progress));
      desiredProgress=progress;
      desired=frame;

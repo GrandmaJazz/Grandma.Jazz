@@ -253,3 +253,20 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
   transform:scale(var(--gj-macro-art-scale,1));transform-origin:center center;
  }
 }
+
+/* V30: short continuous story. Fit the complete bamboo silhouette to
+   the measured left column; let it rise as the header leaves. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-macro-track:not([data-fallback=true]){height:250svh}
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-pin{padding-block:10px 38px}
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-art{
+  mask-image:none;-webkit-mask-image:none;overflow:hidden;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-first,
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-canvas{
+  transform:translate3d(var(--gj-art-shift-x,0px),var(--gj-art-shift-y,38px),0) scale(var(--gj-macro-art-scale,.86));
+  transform-origin:center center;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-sound{bottom:8px}
+ @media(max-width:768px){.gj-macro-track:not([data-fallback=true]){height:240svh}}
+}
