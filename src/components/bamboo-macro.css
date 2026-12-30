@@ -1,0 +1,34 @@
+/* One continuous native-scroll hero. On desktop bamboo is the left 60%;
+   on phones it is a large sticky top panel and the title starts immediately
+   below it. The rest of the website keeps its existing scrolling behavior. */
+.gj-macro-track{height:222svh;background:linear-gradient(90deg,#222 0%,#222 44%,#181818 65%);position:relative;width:100%;display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr);align-items:start;--gj-macro-progress:0}
+.gj-macro-pin{position:sticky;top:0;height:100svh;width:100%;display:flex;align-items:center;justify-content:center;padding:clamp(96px,12svh,118px) 0 24px;overflow:hidden;isolation:isolate;background:#222;z-index:2}
+.gj-macro-art{mask-image:linear-gradient(to bottom,transparent,black 1.5%,black 98.5%,transparent);position:relative;width:100%;height:100%;overflow:hidden;flex:none}
+.gj-macro-first,.gj-macro-whole,.gj-macro-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;user-select:none;pointer-events:none}
+.gj-macro-first,.gj-macro-canvas{transform:scale(var(--gj-macro-art-scale,1));transform-origin:center center}.gj-macro-canvas{opacity:0}.gj-macro-canvas[data-ready=true]{opacity:1}
+.gj-macro-whole{display:none}
+.gj-macro-sound{position:absolute;bottom:max(17px,env(safe-area-inset-bottom));right:max(17px,env(safe-area-inset-right));font:inherit;font-size:12px;letter-spacing:.10em;background:#181818dd;color:#d5c7b2;border:1px solid #b49b735e;border-radius:7.5px;padding:11px 13px;z-index:2}
+.gj-macro-sound:focus-visible{outline:2px solid #b49b73;outline-offset:3px}
+.gj-macro-copy{position:sticky;top:0;min-width:0;min-height:100svh;display:flex;align-items:center;justify-content:center;padding:120px max(32px,calc((100vw - 1152px) / 2)) 40px clamp(22px,3.6vw,60px);background:transparent}
+.gj-macro-copy-inner{width:100%;max-width:460px;transform:translateY(calc(-32px * var(--gj-macro-progress)))}
+.gj-macro-copy-inner .gj-home-copy{max-width:100%}
+.gj-macro-copy-inner .gj-macro-press-row{gap:clamp(12px,1.65vw,24px)}
+.gj-macro-copy-inner .gj-press-logo{min-width:0;flex-shrink:1}
+.gj-macro-copy-inner .gj-press-logo img{max-width:100%;object-fit:contain}
+@media(min-width:769px) and (max-height:740px){.gj-macro-copy{padding-top:96px;padding-bottom:16px}.gj-macro-copy-inner{transform:none}.gj-macro-copy-inner .gj-display-title{font-size:clamp(2.5rem,4.7vw,4rem)}}
+@media(max-width:768px){
+ .gj-macro-track{display:block;height:auto;min-height:0;background:#181818}
+ .gj-macro-pin{height:57svh;padding:92px 0 0;z-index:2;overflow:visible}
+ .gj-macro-art{height:100%}
+ .gj-macro-copy{position:relative;min-height:80svh;padding:22px 24px max(30px,env(safe-area-inset-bottom));display:block}
+ .gj-macro-pin::after{content:"";position:absolute;inset:auto 0 -15px;height:15px;background:linear-gradient(#222,transparent);pointer-events:none}
+ .gj-macro-copy a{scroll-margin-top:59svh}
+ .gj-macro-copy-inner{max-width:520px;margin:auto;transform:none}
+ .gj-macro-sound{right:12px;bottom:12px;padding:9px 11px}
+ .gj-macro-copy-inner .gj-display-title{margin-top:12px}
+}
+.gj-macro-track[data-fallback=true]{height:auto;min-height:0}
+.gj-macro-track[data-fallback=true] .gj-macro-pin,.gj-macro-track[data-fallback=true] .gj-macro-copy{position:relative}
+.gj-macro-track[data-fallback=true] .gj-macro-canvas,.gj-macro-track[data-fallback=true] .gj-macro-first,.gj-macro-track[data-fallback=true] .gj-macro-sound{display:none}
+.gj-macro-track[data-fallback=true] .gj-macro-whole{display:block;object-fit:contain}
+@media(prefers-reduced-motion:reduce){.gj-macro-track{height:auto;min-height:0}.gj-macro-pin,.gj-macro-copy{position:relative;height:auto;min-height:0}.gj-macro-pin{height:65svh}.gj-macro-copy-inner{transform:none}.gj-macro-canvas,.gj-macro-first,.gj-macro-sound{display:none}.gj-macro-whole{display:block;object-fit:contain}}
