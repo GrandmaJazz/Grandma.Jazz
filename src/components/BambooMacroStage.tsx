@@ -68,6 +68,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    let words:Array<{el:HTMLElement;row:number;rows:number;beatIndex:number;shiftX:number}>=[];
    let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
+   let stackCenters=new Map<number,number[]>();
    function offsetInRibbon(el:HTMLElement){
      let y=0;
      for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
@@ -83,6 +84,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      viewportHeight=pin!.offsetHeight;
      words=[];
      stagger=[];
+     stackCenters=new Map();
      for(const [beatIndex,beat] of beats.entries()){
        let row=-1,lastTop=-10000,col=0;
        const group:Array<{el:HTMLElement;row:number;column:number}>=[];
@@ -102,6 +104,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        }
        const marks=Array.from(beat.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
        marks.forEach((el,i)=>stagger.push({el,beatIndex,row:i,rows:marks.length}));
+       if(marks.length){
+         const origin=offsetInRibbon(beat)+beat.offsetHeight*.5;
+         stackCenters.set(beatIndex,marks.map(el=>offsetInRibbon(el)+el.offsetHeight*.5-origin));
+       }
      }
    }
    function updateBeats(progress:number) {
@@ -112,10 +118,27 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      // words spread on entry, settle at centre, then drift out on exit.
      const phaseFor=(i:number)=>clock-i;
      const spreadAt=(phase:number)=>smooth((Math.abs(phase)-.035)/.46);
+     const reveal=(phase:number,row:number,count:number)=>{
+       const start=row===0 ? -.5 : count===2 ? -.26 : row===1 ? -.27 : -.05;
+       const duration=row===0 ? .20 : count===2 ? .20 : .19;
+       return smooth((phase-start)/duration);
+     };
      for(const [i,beat] of beats.entries()){
        const phase=phaseFor(i), amount=Math.abs(phase);
-       const opacity=amount>=.5?0:1-smooth((amount-.10)/.4);
-       const travel=-clamp(phase,-.5,.5)*viewportHeight*.52;
+       let opacity=amount>=.5?0:1-smooth((amount-.10)/.4);
+       let travel=-clamp(phase,-.5,.5)*viewportHeight*.52;
+       const centers=stackCenters.get(i);
+       if(centers?.length){
+         // Keep the centre of the arrived logos/buttons at the focus point.
+         // The first settles alone; each subsequent mark lifts the existing
+         // stack rather than appearing in a pre-positioned bottom slot.
+         let last=centers[0];
+         for(let j=1;j<centers.length;j++)last+=(centers[j]-centers[j-1])*reveal(phase,j,centers.length);
+         const stackCenter=(centers[0]+last)*.5;
+         opacity=amount>=.5?0:smooth((phase+.5)/.20)*(1-smooth((phase-.22)/.28));
+         const glide=phase<-.30?clamp((-phase-.30)/.20)*.16:phase>.22?-clamp((phase-.22)/.28)*.22:0;
+         travel=glide*viewportHeight-stackCenter;
+       }
        beat.style.setProperty('--gj-beat-opacity',String(opacity));
        beat.style.setProperty('--gj-beat-shift',String(travel)+'px');
        beat.dataset.active=opacity>.65?'true':'false';
@@ -131,11 +154,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      for(const {el,beatIndex,row,rows} of stagger){
        const phase=phaseFor(beatIndex);
-       const arrive=smooth((phase+.48-row*.085)/.26);
-       const spread=spreadAt(phase);
-       const line=rows>1?row/(rows-1):0;
+       const arrive=reveal(phase,row,rows);
        el.style.setProperty('--gj-stagger-opacity',String(arrive));
-       el.style.setProperty('--gj-stagger-y',String((1-arrive)*Math.min(42,viewportHeight*.065)+spread*line*8)+'px');
+       el.style.setProperty('--gj-stagger-y',String((1-arrive)*Math.min(60,viewportHeight*.09))+'px');
      }
    }
    function onFocus(event:FocusEvent){
@@ -145,7 +166,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const beat=target.closest<HTMLElement>('[data-macro-beat]');
      const i=beat?beats.indexOf(beat):-1;
      if(i<0)return;
-     const progress=i/Math.max(1,beats.length-1);
+     const settled=beat?.classList.contains('gj-macro-press-beat') ? .18 : 0;
+     const progress=clamp((i+settled)/Math.max(1,beats.length-1));
      window.scrollTo({top:start+distance*progress,behavior:'instant'});
      updateBeats(progress);
    }
