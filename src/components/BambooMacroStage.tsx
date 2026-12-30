@@ -63,11 +63,11 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    if(!ctx){setFailed(true);return;}
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,headerHeight=90,viewportHeight=1,ribbonStart=0,ribbonTravel=1;
+   let assetsReady=false,headerHeight=90,viewportHeight=1;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
-   let words:Array<{el:HTMLElement;row:number;rows:number;center:number;title:boolean;shiftX:number}>=[];
-   let stagger:Array<{el:HTMLElement;center:number;row:number;rows:number}>=[];
+   let words:Array<{el:HTMLElement;row:number;rows:number;beatIndex:number;shiftX:number}>=[];
+   let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
    function offsetInRibbon(el:HTMLElement){
      let y=0;
      for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
@@ -81,14 +81,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    function measureWords(){
      if(!ribbon||!beats.length)return;
      viewportHeight=pin!.offsetHeight;
-     ribbonStart=Math.max(headerHeight+17,viewportHeight*.17);
-     const last=beats[beats.length-1];
-     ribbonTravel=Math.max(1,ribbonStart+offsetInRibbon(last)+last.offsetHeight*.5-viewportHeight*.52);
      words=[];
      stagger=[];
-     for(const beat of beats){
-       const center=offsetInRibbon(beat)+beat.offsetHeight*.5;
-       const title=beat.dataset.macroBeat==='0';
+     for(const [beatIndex,beat] of beats.entries()){
        let row=-1,lastTop=-10000,col=0;
        const group:Array<{el:HTMLElement;row:number;column:number}>=[];
        for(const el of beat.querySelectorAll<HTMLElement>('[data-macro-word]')){
@@ -102,47 +97,57 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          const spare=Math.max(0,ribbon.clientWidth-right-3);
          for(const w of line){
            const shiftX=Math.min(14,spare,w.column*5,spare*w.column/Math.max(1,line.length-1));
-           words.push({el:w.el,row:w.row,rows:row+1,center,title,shiftX});
+           words.push({el:w.el,row:w.row,rows:row+1,beatIndex,shiftX});
          }
        }
        const marks=Array.from(beat.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
-       marks.forEach((el,i)=>stagger.push({el,center,row:i,rows:marks.length}));
+       marks.forEach((el,i)=>stagger.push({el,beatIndex,row:i,rows:marks.length}));
      }
    }
    function updateBeats(progress:number) {
-     if(!ribbon)return;
-     const y=ribbonStart-ribbonTravel*progress;
-     ribbon.style.setProperty('--gj-ribbon-y',String(y)+'px');
+     if(!ribbon||!beats.length)return;
+     const clock=progress*Math.max(1,beats.length-1);
      const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     // Expand line spacing at the edges. Collapse to the exact typeset
-     // positions only in the central focus area, reversibly with scroll.
-     const spreadAt=(center:number)=>smooth((Math.abs((y+center)/viewportHeight-.5)-.045)/.30);
+     // Exactly one section occupies the focus window. Its individual
+     // words spread on entry, settle at centre, then drift out on exit.
+     const phaseFor=(i:number)=>clock-i;
+     const spreadAt=(phase:number)=>smooth((Math.abs(phase)-.035)/.46);
+     for(const [i,beat] of beats.entries()){
+       const phase=phaseFor(i), amount=Math.abs(phase);
+       const opacity=amount>=.5?0:1-smooth((amount-.10)/.4);
+       const travel=-clamp(phase,-.5,.5)*viewportHeight*.52;
+       beat.style.setProperty('--gj-beat-opacity',String(opacity));
+       beat.style.setProperty('--gj-beat-shift',String(travel)+'px');
+       beat.dataset.active=opacity>.65?'true':'false';
+     }
      const lineSpread=Math.min(66,Math.max(27,viewportHeight*.069));
-     for(const {el,row,rows,center,title,shiftX} of words){
-       const at=(y+center)/viewportHeight;
-       let spread=spreadAt(center);
-       if(title) spread*=smooth(progress/.13);
-       const sign=at>=.5?1:-1;
+     for(const {el,row,rows,beatIndex,shiftX} of words){
+       const phase=phaseFor(beatIndex),spread=spreadAt(phase);
+       const sign=phase<=0?1:-1;
        const line=rows>1?2*row/(rows-1)-1:0;
        el.style.setProperty('--gj-word-opacity',String(1-.10*spread));
        el.style.setProperty('--gj-word-y',String(spread*(line*lineSpread+sign*7))+'px');
        el.style.setProperty('--gj-word-x',String(spread*shiftX)+'px');
      }
-     for(const {el,center,row,rows} of stagger){
-       const spread=spreadAt(center);
+     for(const {el,beatIndex,row,rows} of stagger){
+       const phase=phaseFor(beatIndex);
+       const arrive=smooth((phase+.48-row*.085)/.26);
+       const spread=spreadAt(phase);
        const line=rows>1?row/(rows-1):0;
-       el.style.setProperty('--gj-stagger-opacity',String(1-.13*spread));
-       el.style.setProperty('--gj-stagger-y',String(spread*line*Math.min(42,viewportHeight*.055))+'px');
+       el.style.setProperty('--gj-stagger-opacity',String(arrive));
+       el.style.setProperty('--gj-stagger-y',String((1-arrive)*Math.min(42,viewportHeight*.065)+spread*line*8)+'px');
      }
    }
    function onFocus(event:FocusEvent){
      if(!ribbon||motion.matches||track!.dataset.fallback==='true')return;
      const target=event.target;
      if(!(target instanceof HTMLElement)||!ribbon.contains(target))return;
-     const rect=target.getBoundingClientRect();
-     if(rect.top>viewportHeight*.14&&rect.bottom<viewportHeight*.87)return;
-     const y=offsetInRibbon(target)+target.offsetHeight*.5;
-     window.scrollTo({top:start+distance*clamp((ribbonStart+y-viewportHeight*.52)/ribbonTravel),behavior:'instant'});
+     const beat=target.closest<HTMLElement>('[data-macro-beat]');
+     const i=beat?beats.indexOf(beat):-1;
+     if(i<0)return;
+     const progress=i/Math.max(1,beats.length-1);
+     window.scrollTo({top:start+distance*progress,behavior:'instant'});
+     updateBeats(progress);
    }
    const decoded=new Map<number,Decoded>(), loading=new Map<number,Promise<Decoded>>(), blobs=new Map<number,Promise<Blob>>();
    const controller=new AbortController();
