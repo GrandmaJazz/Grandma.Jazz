@@ -212,3 +212,23 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
   opacity:var(--gj-beat-opacity,0)!important;
  }
 }
+
+/* V28: restore V23/V24 timing; let real upward movement replace fading.
+   Entire copy column is a full-height viewport, not a centre-only card. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-macro-track:not([data-fallback=true]){height:250svh}
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-copy-inner{
+  mask-image:none;-webkit-mask-image:none;overflow:hidden;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-ribbon .gj-macro-beat,
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-copy-inner:has(.gj-macro-beat:focus-within) .gj-macro-ribbon .gj-macro-beat{
+  opacity:1!important;
+  transform:translate3d(0,calc(-50% + var(--gj-beat-shift,200svh)),0)!important;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-ribbon .gj-macro-beat:first-child{
+  transform:translate3d(0,calc(-50% + var(--gj-beat-shift,0px)),0)!important;
+ }
+ .gj-macro-track:not([data-fallback=true]) [data-macro-word]{opacity:1!important}
+ .gj-macro-track:not([data-fallback=true]) [data-macro-stagger]{opacity:1!important;translate:0 var(--gj-stagger-y,115svh)}
+ @media(max-width:768px){.gj-macro-track:not([data-fallback=true]){height:240svh}}
+}

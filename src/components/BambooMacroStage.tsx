@@ -63,12 +63,15 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    if(!ctx){setFailed(true);return;}
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,headerHeight=90,viewportHeight=1;
+   let assetsReady=false,headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    let words:Array<{el:HTMLElement;row:number;rows:number;beatIndex:number;shiftX:number}>=[];
    let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
    let stackCenters=new Map<number,number[]>();
+   let zones:Array<{start:number;end:number;from:number;to:number}>=[];
+   let totalTravel=1;
+   let activeBeat=-1;
    function offsetInRibbon(el:HTMLElement){
      let y=0;
      for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
@@ -85,6 +88,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      words=[];
      stagger=[];
      stackCenters=new Map();
+     zones=[];
+     let cursor=0;
      for(const [beatIndex,beat] of beats.entries()){
        let row=-1,lastTop=-10000,col=0;
        const group:Array<{el:HTMLElement;row:number;column:number}>=[];
@@ -108,55 +113,87 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          const origin=offsetInRibbon(beat)+beat.offsetHeight*.5;
          stackCenters.set(beatIndex,marks.map(el=>offsetInRibbon(el)+el.offsetHeight*.5-origin));
        }
+       // Extra room for the independently flying first/last words at the edges.
+       const centers=stackCenters.get(beatIndex)||[];
+       const margin=beat.offsetHeight*.5+Math.min(70,viewportHeight*.10)+20+Math.max(0,...centers.map(Math.abs));
+       const from=beatIndex===0?viewportHeight*.5:viewportHeight+margin;
+       const to=beatIndex===beats.length-1?viewportHeight*.5:-margin;
+       const length=Math.max(1,from-to);
+       zones.push({start:cursor,end:cursor+length,from,to});
+       cursor+=length;
      }
+     totalTravel=Math.max(1,cursor);
+     paintedProgress=-1;
+     activeBeat=-1;
+   }
+   // The reading part moves more gently than the edges, giving the
+   // centre 40% of the viewport most of each section's scroll distance.
+   function pathKnots(index:number,zone:{from:number;to:number}):Array<readonly [number,number]>{
+     if(index===0)return [[0,zone.from],[.66,viewportHeight*.25],[1,zone.to]];
+     if(index===beats.length-1)return [[0,zone.from],[.65,viewportHeight*.65],[1,zone.to]];
+     return [[0,zone.from],[.24,viewportHeight*.65],[.76,viewportHeight*.25],[1,zone.to]];
+   }
+   function interpolate(knots:Array<readonly [number,number]>,value:number){
+     for(let i=1;i<knots.length;i++){
+       const [a,b]=knots[i-1],[c,d]=knots[i];
+       if(value<=c)return b+(d-b)*clamp((value-a)/Math.max(1e-8,c-a));
+     }
+     return knots[knots.length-1][1];
    }
    function updateBeats(progress:number) {
-     if(!ribbon||!beats.length)return;
-     const clock=progress*Math.max(1,beats.length-1);
+     if(!ribbon||!zones.length)return;
+     const position=progress*totalTravel;
      const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     // Exactly one section occupies the focus window. Its individual
-     // words spread on entry, settle at centre, then drift out on exit.
-     const phaseFor=(i:number)=>clock-i;
-     const spreadAt=(phase:number)=>smooth((Math.abs(phase)-.035)/.46);
-     const reveal=(phase:number,row:number,count:number)=>{
-       const start=row===0 ? -.5 : count===2 ? -.26 : row===1 ? -.27 : -.05;
-       const duration=row===0 ? .20 : count===2 ? .20 : .19;
-       return smooth((phase-start)/duration);
+     const active=Math.max(0,zones.findIndex((z,i)=>position<z.end||i===zones.length-1));
+     // Move the full section from below the viewport to above it.
+     // At 25%–65% of the screen, the typesetting is undisturbed.
+     // No opacity animation: departing words literally travel off-screen.
+     const reveal=(center:number,row:number,count:number)=>{
+       const end=count===2 ? (row===0 ? .66 : .50) : (.69-row*.135);
+       return smooth((end+.32-center)/.32);
      };
-     for(const [i,beat] of beats.entries()){
-       const phase=phaseFor(i), amount=Math.abs(phase);
-       let opacity=amount>=.5?0:1-smooth((amount-.10)/.4);
-       let travel=-clamp(phase,-.5,.5)*viewportHeight*.52;
-       const centers=stackCenters.get(i);
-       if(centers?.length){
-         // Keep the centre of the arrived logos/buttons at the focus point.
-         // The first settles alone; each subsequent mark lifts the existing
-         // stack rather than appearing in a pre-positioned bottom slot.
-         let last=centers[0];
-         for(let j=1;j<centers.length;j++)last+=(centers[j]-centers[j-1])*reveal(phase,j,centers.length);
-         const stackCenter=(centers[0]+last)*.5;
-         opacity=amount>=.5?0:smooth((phase+.5)/.20)*(1-smooth((phase-.22)/.28));
-         const glide=phase<-.30?clamp((-phase-.30)/.20)*.16:phase>.22?-clamp((phase-.22)/.28)*.22:0;
-         travel=glide*viewportHeight-stackCenter;
-       }
-       beat.style.setProperty('--gj-beat-opacity',String(opacity));
-       beat.style.setProperty('--gj-beat-shift',String(travel)+'px');
-       beat.dataset.active=opacity>.65?'true':'false';
+     const zone=zones[active];
+     const q=clamp((position-zone.start)/(zone.end-zone.start));
+     const knots=pathKnots(active,zone);
+     const center=interpolate(knots,q);
+     const relative=center/viewportHeight;
+     const entry=smooth((relative-.65)/.35);
+     const leave=smooth((.25-relative)/.25);
+     const spread=Math.max(entry,leave);
+     const lineSpread=Math.min(70,viewportHeight*.10);
+     const stack=stackCenters.get(active);
+     let stackOffset=0;
+     if(stack?.length){
+       // As each item flies in, re-centre the arriving stack. This leaves
+       // the first logo alone in the centre before it is joined by the rest.
+       let last=stack[0];
+       for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length);
+       stackOffset=(stack[0]+last)*.5;
      }
-     const lineSpread=Math.min(66,Math.max(27,viewportHeight*.069));
+     if(active!==activeBeat){
+       for(const [i,beat] of beats.entries()){
+         beat.dataset.active=i===active?'true':'false';
+         if(i!==active){
+           beat.style.setProperty('--gj-beat-shift',String(viewportHeight*3+Math.abs(zones[i].from-zones[i].to))+'px');
+         }
+       }
+       activeBeat=active;
+     }
+     beats[active].style.setProperty('--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
      for(const {el,row,rows,beatIndex,shiftX} of words){
-       const phase=phaseFor(beatIndex),spread=spreadAt(phase);
-       const sign=phase<=0?1:-1;
+       if(beatIndex!==active)continue;
        const line=rows>1?2*row/(rows-1)-1:0;
-       el.style.setProperty('--gj-word-opacity',String(1-.10*spread));
-       el.style.setProperty('--gj-word-y',String(spread*(line*lineSpread+sign*7))+'px');
+       // Leave the central reading block completely still; expand the
+       // gaps on the way in, then send the individual lines into the top.
+       const fly=spread*(line*lineSpread+(entry>0?14:-14));
+       el.style.setProperty('--gj-word-y',String(fly)+'px');
        el.style.setProperty('--gj-word-x',String(spread*shiftX)+'px');
      }
      for(const {el,beatIndex,row,rows} of stagger){
-       const phase=phaseFor(beatIndex);
-       const arrive=reveal(phase,row,rows);
-       el.style.setProperty('--gj-stagger-opacity',String(arrive));
-       el.style.setProperty('--gj-stagger-y',String((1-arrive)*Math.min(60,viewportHeight*.09))+'px');
+       if(beatIndex!==active)continue;
+       const arrive=reveal(relative,row,rows);
+       const line=rows>1?2*row/(rows-1)-1:0;
+       el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*1.15+leave*line*lineSpread)+'px');
      }
    }
    function onFocus(event:FocusEvent){
@@ -165,9 +202,14 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(!(target instanceof HTMLElement)||!ribbon.contains(target))return;
      const beat=target.closest<HTMLElement>('[data-macro-beat]');
      const i=beat?beats.indexOf(beat):-1;
-     if(i<0)return;
-     const settled=beat?.classList.contains('gj-macro-press-beat') ? .18 : 0;
-     const progress=clamp((i+settled)/Math.max(1,beats.length-1));
+     if(i<0||!zones[i])return;
+     // Keyboard navigation lands when the entire press trio is assembled.
+     const center=viewportHeight*(beat?.classList.contains('gj-macro-press-beat') ? .40 : .50);
+     const zone=zones[i];
+     const path=pathKnots(i,zone);
+     const inverse=path.map(([x,y])=>[-y,x] as const);
+     const local=interpolate(inverse,-clamp(center,zone.to,zone.from));
+     const progress=clamp((zone.start+local*(zone.end-zone.start))/totalTravel);
      window.scrollTo({top:start+distance*progress,behavior:'instant'});
      updateBeats(progress);
    }
@@ -211,6 +253,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    function paint(){
      raf=0;
      if(disposed||motion.matches||!visible)return;
+     if(paintedProgress!==desiredProgress){updateBeats(desiredProgress);paintedProgress=desiredProgress;}
      const frame=desired;
      if(frame===drawn)return;
      const sheet=Math.floor(frame/PER_SHEET);
@@ -251,14 +294,14 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const progress=clamp(localScroll/distance);
      const frame=frameAt(progress);
      track!.style.setProperty("--gj-macro-progress",String(progress));
-     updateBeats(progress);
+     desiredProgress=progress;
      desired=frame;
      // A real release: once fully aligned, sound when the collar clears
      // on the reverse scroll; never chatter at the same boundary.
      if(frame>=154)armRef.current=true;
      if(armRef.current&&lastFrame>126&&frame<=126&&frame<lastFrame){armRef.current=false;pop();}
      lastFrame=frame;
-     if(frame!==drawn)schedule();
+     if(frame!==drawn||paintedProgress!==desiredProgress)schedule();
    }
    async function preload(){
      // One short first asset, then compressed sprites in bounded batches.
