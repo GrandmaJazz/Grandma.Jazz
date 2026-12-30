@@ -1,0 +1,22 @@
+.bamboo-play{position:fixed;inset:0;z-index:2147482990;isolation:isolate;background:#181818;color:#f5f1e6;display:flex;flex-direction:column;overflow:hidden;padding:max(17px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom));font-family:Arial,sans-serif}
+.bamboo-play-top{text-align:center;padding-block:6px 4px;flex:none}
+.bamboo-play-top p{color:#a99b89;text-transform:uppercase;letter-spacing:.17em;font:11px/1.6 monospace;margin:0 0 8px}
+.bamboo-play-top h1{font:400 clamp(27px,6vw,48px)/1.05 Georgia,serif;color:#f5f1e6;margin:0}
+.bamboo-play-top h1 i{color:#b49b73}
+.bamboo-play-stage{flex:1;min-height:0;width:min(100%,900px);margin:0 auto;position:relative;overflow:hidden}
+.bamboo-play-canvas,.bamboo-play-canvas canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+.bamboo-play-canvas canvas:focus-visible{outline:1px solid #b49b73;outline-offset:-3px}
+.bamboo-play-grabbing,.bamboo-play-grabbing canvas{cursor:grabbing}
+.bamboo-play-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#181818;text-align:center;pointer-events:none}
+.bamboo-play-fallback img{height:82%;max-width:88%;object-fit:contain}
+.bamboo-play-fallback p{font-size:12px;color:#a99b89;margin:4px}
+.bamboo-play-bottom{flex:none;text-align:center;display:flex;align-items:center;flex-direction:column;gap:10px}
+.bamboo-play-bottom p.bamboo-play-hint{color:#ddd4c8;font:11px/1.4 monospace;letter-spacing:.025em;margin:0}
+.bamboo-play-actions{display:flex;justify-content:center;gap:9px;width:100%;max-width:330px}
+.bamboo-play-actions button{flex:1;min-height:44px;background:transparent;border:1px solid #b49b7390;border-radius:5px;color:#d9c7a9;padding:9px 18px;font:13px/1.3 monospace;letter-spacing:.04em;cursor:pointer}
+.bamboo-play-actions button:first-child{background:#b49b7318;border-color:#b49b73}
+.bamboo-play-actions button:focus-visible{outline:2px solid #b49b73;outline-offset:3px}
+.bamboo-play-actions button:active{background:#b49b7340}
+.bamboo-play-actions button:disabled{opacity:.35;cursor:default}
+.bamboo-play-note{font:10px/1.5 monospace;color:#a69a88;margin:0}
+@media(max-height:540px){.bamboo-play{padding-top:8px;padding-bottom:8px}.bamboo-play-top p{font-size:9px;margin-bottom:3px}.bamboo-play-top h1{font-size:24px}.bamboo-play-bottom{gap:6px}.bamboo-play-note{display:none}}
