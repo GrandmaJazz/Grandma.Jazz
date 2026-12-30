@@ -26,6 +26,9 @@ async function getBlogBySlug(slug: string) {
 }
 
 export async function generateStaticParams() {
+  // Preview builds should not consume the live Journal API quota; pages
+  // remain available on demand. Production pre-rendering stays unchanged.
+  if (process.env.VERCEL_ENV === "preview") return [];
   const blogs = await getBlogs();
   return blogs.map((blog) => ({ slug: blog.slug }));
 }
