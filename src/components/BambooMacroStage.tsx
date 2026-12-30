@@ -66,54 +66,73 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    let assetsReady=false,headerHeight=90,viewportHeight=1,ribbonStart=0,ribbonTravel=1;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
-   let words:Array<{el:HTMLElement;top:number;row:number;column:number}>=[];
-   let stagger:Array<{el:HTMLElement;top:number}>=[];
+   let words:Array<{el:HTMLElement;row:number;rows:number;center:number;title:boolean;shiftX:number}>=[];
+   let stagger:Array<{el:HTMLElement;center:number;row:number;rows:number}>=[];
    function offsetInRibbon(el:HTMLElement){
      let y=0;
      for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
      return y;
    }
+   function offsetXInRibbon(el:HTMLElement){
+     let x=0;
+     for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)x+=node.offsetLeft;
+     return x;
+   }
    function measureWords(){
      if(!ribbon||!beats.length)return;
      viewportHeight=pin!.offsetHeight;
-     // Begin below the actual header, then bring the last pair of buttons
-     // into the bright centre of the same continuous ribbon.
      ribbonStart=Math.max(headerHeight+17,viewportHeight*.17);
      const last=beats[beats.length-1];
      ribbonTravel=Math.max(1,ribbonStart+offsetInRibbon(last)+last.offsetHeight*.5-viewportHeight*.52);
      words=[];
+     stagger=[];
      for(const beat of beats){
+       const center=offsetInRibbon(beat)+beat.offsetHeight*.5;
+       const title=beat.dataset.macroBeat==='0';
        let row=-1,lastTop=-10000,col=0;
+       const group:Array<{el:HTMLElement;row:number;column:number}>=[];
        for(const el of beat.querySelectorAll<HTMLElement>('[data-macro-word]')){
          const top=offsetInRibbon(el);
          if(Math.abs(top-lastTop)>8){row++;col=0;lastTop=top;}
-         words.push({el,top:top+el.offsetHeight*.5,row,column:col++});
+         group.push({el,row,column:col++});
        }
+       for(let r=0;r<=row;r++){
+         const line=group.filter(w=>w.row===r);
+         const right=Math.max(...line.map(w=>offsetXInRibbon(w.el)+w.el.offsetWidth));
+         const spare=Math.max(0,ribbon.clientWidth-right-3);
+         for(const w of line){
+           const shiftX=Math.min(14,spare,w.column*5,spare*w.column/Math.max(1,line.length-1));
+           words.push({el:w.el,row:w.row,rows:row+1,center,title,shiftX});
+         }
+       }
+       const marks=Array.from(beat.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
+       marks.forEach((el,i)=>stagger.push({el,center,row:i,rows:marks.length}));
      }
-     stagger=Array.from(ribbon.querySelectorAll<HTMLElement>('[data-macro-stagger]')).map(el=>({el,top:offsetInRibbon(el)+el.offsetHeight*.5}));
    }
    function updateBeats(progress:number) {
      if(!ribbon)return;
-     // There are no discrete stages or paragraph fades. Each section
-     // follows the others in document order at a continuous scroll speed.
      const y=ribbonStart-ribbonTravel*progress;
      ribbon.style.setProperty('--gj-ribbon-y',String(y)+'px');
      const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     for(const {el,top,row,column} of words){
-       const at=(y+top)/viewportHeight;
-       // Spread the words slightly near the ends of the readable window.
-       // The stationary gradient provides the main fade, not each block.
-       const drift=smooth((Math.abs(at-.5)-.19)/.34);
+     // Expand line spacing at the edges. Collapse to the exact typeset
+     // positions only in the central focus area, reversibly with scroll.
+     const spreadAt=(center:number)=>smooth((Math.abs((y+center)/viewportHeight-.5)-.045)/.30);
+     const lineSpread=Math.min(66,Math.max(27,viewportHeight*.069));
+     for(const {el,row,rows,center,title,shiftX} of words){
+       const at=(y+center)/viewportHeight;
+       let spread=spreadAt(center);
+       if(title) spread*=smooth(progress/.13);
        const sign=at>=.5?1:-1;
-       el.style.setProperty('--gj-word-opacity',String(1-.18*drift));
-       el.style.setProperty('--gj-word-y',String(sign*drift*(5+Math.min(12,row*3)))+'px');
-       el.style.setProperty('--gj-word-x',String(drift*Math.min(9,column*3))+'px');
+       const line=rows>1?2*row/(rows-1)-1:0;
+       el.style.setProperty('--gj-word-opacity',String(1-.10*spread));
+       el.style.setProperty('--gj-word-y',String(spread*(line*lineSpread+sign*7))+'px');
+       el.style.setProperty('--gj-word-x',String(spread*shiftX)+'px');
      }
-     for(const {el,top} of stagger){
-       const at=(y+top)/viewportHeight;
-       const q=smooth((.98-at)/.22);
-       el.style.setProperty('--gj-stagger-opacity',String(q));
-       el.style.setProperty('--gj-stagger-y',String(26*(1-q))+'px');
+     for(const {el,center,row,rows} of stagger){
+       const spread=spreadAt(center);
+       const line=rows>1?row/(rows-1):0;
+       el.style.setProperty('--gj-stagger-opacity',String(1-.13*spread));
+       el.style.setProperty('--gj-stagger-y',String(spread*line*Math.min(42,viewportHeight*.055))+'px');
      }
    }
    function onFocus(event:FocusEvent){
