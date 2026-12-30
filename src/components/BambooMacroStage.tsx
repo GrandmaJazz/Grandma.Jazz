@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './bamboo-macro.css';
 
-const ROOT = '/images/bamboo-v21';
+const ROOT = '/images/bamboo-v22';
 const W = 540, H = 720, COUNT = 204, PER_SHEET = 12, SHEETS = 17;
 const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 
@@ -59,11 +59,42 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  useEffect(()=>{
    const track=trackRef.current,pin=pinRef.current,canvas=canvasRef.current;
    if (!track||!pin||!canvas) return;
-   const ctx=canvas.getContext('2d',{alpha:false});
+   const ctx=canvas.getContext('2d',{alpha:true});
    if(!ctx){setFailed(true);return;}
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,coverScale=1;
+   let assetsReady=false,coverScale=1,narrowArt=false,beatTravel=240;
+   const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
+   function updateBeats(progress:number) {
+     // A continuous spatial sequence: pull each section up and out, then
+     // bring the next one up from below. No timers, snapping or interception.
+     if(!beats.length)return;
+     const n=beats.length;
+     const step=clamp(progress);
+     let stage=0;
+     for(let i=1;i<n;i++){
+       const boundary=i/n;
+       const half=.056;
+       const v=clamp((step-(boundary-half))/(2*half));
+       stage+=v*v*(3-2*v);
+     }
+     beats.forEach((el,i)=>{
+       const offset=i-stage;
+       const opacity=clamp(1-Math.abs(offset)*1.65);
+       el.style.setProperty('--gj-beat-shift',String(offset*beatTravel)+'px');
+       el.style.setProperty('--gj-beat-opacity',String(opacity));
+       el.dataset.active=opacity>.84?'true':'false';
+     });
+   }
+   function displayScale(frame:number){
+     const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
+     if(narrowArt){
+       const detail=Math.min(coverScale,1.42);
+       const arrive=smooth((frame-28)/49),depart=smooth((frame-155)/48);
+       return coverScale+(detail-coverScale)*arrive*(1-depart);
+     }
+     return 1+(coverScale-1)*(1-smooth((frame-155)/48));
+   }
    const decoded=new Map<number,Decoded>(), loading=new Map<number,Promise<Decoded>>(), blobs=new Map<number,Promise<Blob>>();
    const controller=new AbortController();
    function blob(i:number){
@@ -94,11 +125,12 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const sheet=Math.floor(frame/PER_SHEET),within=frame%PER_SHEET;
      const img=decoded.get(sheet);
      if(!img) return false;
+     ctx!.clearRect(0,0,W,H);
      ctx!.drawImage(img,(within%4)*W,Math.floor(within/4)*H,W,H,0,0,W,H);
      drawn=frame;
-     const q=clamp((frame-155)/48);
-     pin!.style.setProperty("--gj-macro-art-scale",String(1+(coverScale-1)*(1-q*q*(3-2*q))));
-     if(!init){init=true;canvas!.dataset.ready='true';}
+     canvas!.dataset.frame=String(frame);
+     pin!.style.setProperty("--gj-macro-art-scale",String(displayScale(frame)));
+     if(!init){init=true;canvas!.dataset.ready='true';if(canvas!.parentElement)canvas!.parentElement.dataset.ready='true';}
      return true;
    }
    function paint(){
@@ -119,8 +151,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      start=0;
      for(let el:HTMLElement|null=track;el;el=el.offsetParent as HTMLElement|null) start+=el.offsetTop;
      distance=Math.max(1,track.offsetHeight-pin.offsetHeight);
+     beatTravel=Math.min(360,Math.max(160,pin.offsetHeight*.36));
      const art=canvas!.parentElement;
-     if(art&&art.clientHeight&&art.clientWidth){const ar=art.clientWidth/art.clientHeight;coverScale=Math.max(1,ar/(W/H),(W/H)/ar);const q=clamp((desired-155)/48);pin.style.setProperty("--gj-macro-art-scale",String(1+(coverScale-1)*(1-q*q*(3-2*q))));}
+     if(art&&art.clientHeight&&art.clientWidth){const ar=art.clientWidth/art.clientHeight;narrowArt=ar<.58;coverScale=Math.max(1,ar/(W/H),(W/H)/ar);pin.style.setProperty("--gj-macro-art-scale",String(displayScale(desired)));}
      onScroll();
    }
    function onScroll(){
@@ -128,6 +161,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const progress=clamp((window.scrollY-start)/distance);
      const frame=frameAt(progress);
      track!.style.setProperty("--gj-macro-progress",String(progress));
+     updateBeats(progress);
      desired=frame;
      // A real release: once fully aligned, sound when the collar clears
      // on the reverse scroll; never chatter at the same boundary.
@@ -151,7 +185,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    },{rootMargin:'120% 0px 120% 0px'});
    observer.observe(track);
    const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);
-   const motionChanged=()=>{if(motion.matches){canvas.removeAttribute('data-ready');armRef.current=false;}else{init=false;drawn=-1;measure();void preload();schedule();}};
+   const motionChanged=()=>{if(motion.matches){canvas.removeAttribute('data-ready');canvas.parentElement?.removeAttribute('data-ready');armRef.current=false;}else{init=false;drawn=-1;measure();void preload();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
    window.addEventListener('resize',measure,{passive:true});
    window.addEventListener('orientationchange',measure);

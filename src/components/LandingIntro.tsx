@@ -13,38 +13,32 @@ import { visitPath } from '../../shared/site/visitLocale';
 export default function LandingIntro() {
   const { language } = useSiteLanguage();
   const strings = homeCopy(language).intro;
+  const textBeats = language === 'th'
+    ? strings.copy.split(/(?= เราไม่ใช้| คาเฟ่เล็ก ๆ)/).map(s => s.trim()).filter(Boolean)
+    : (strings.copy.match(/[^.!?。]+[.!?。]*/g) || [strings.copy]).map(s => s.trim()).filter(Boolean);
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
   return (
     <section className="relative bg-[#181818] w-full">
       <BambooMacroStage alt={strings.bambooAlt}>
 
-      {/* Original homepage title, copy and press band, in time with the bamboo. */}
       <div className="gj-macro-copy-inner">
-        <div className="w-full flex flex-col">
-
-          <div className="flex-1 flex items-center pb-6 sm:pb-10">
-            <div className="max-w-6xl mx-auto w-full">
-
-              {/* Original desktop title and supporting line, stacked on mobile. */}
-              <div className="grid grid-cols-1 items-start gap-y-4 sm:gap-y-7">
-
-                {/* Eyebrow and original statement */}
-                <div className="order-1 lg:order-1 flex flex-col items-center lg:items-start text-center lg:text-left">
-                  <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
-                    {strings.eyebrow}
-                  </p>
-                  <h2 className="gj-display-title mt-4 sm:mt-6">
-                    <MarkedCopy text={strings.heading} accent />
-                  </h2>
-                </div>
-
-                {/* Supporting line and the two original actions */}
-                <div className="order-2 flex flex-col items-center lg:items-start text-center lg:text-left">
-                  <p className="gj-home-copy text-[#F5F1E6]/55 max-w-xs">
-                    <MarkedCopy text={strings.copy} />
-                  </p>
-
-                  <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-3 mt-6 sm:mt-8">
+        <div className="gj-macro-beat gj-macro-title-beat" data-macro-beat="0">
+          <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
+            {strings.eyebrow}
+          </p>
+          <h2 className="gj-display-title mt-4 sm:mt-6">
+            <MarkedCopy text={strings.heading} accent />
+          </h2>
+        </div>
+        {textBeats.map((beat,index) => (
+          <div className="gj-macro-beat gj-macro-text-beat" key={index} data-macro-beat={index+1}>
+            <p className="gj-home-copy text-[#F5F1E6]/85">
+              <MarkedCopy text={beat} />
+            </p>
+          </div>
+        ))}
+        <div className="gj-macro-beat gj-macro-action-beat" data-macro-beat={textBeats.length+1}>
+          <div className="gj-macro-actions flex flex-wrap items-start gap-3">
                     <Link
                       href={visitPath(language)}
                       data-gj-primary="true"
@@ -58,13 +52,8 @@ export default function LandingIntro() {
                     >
                       {strings.shop}
                     </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
-
-          {/* ── The original press band. */}
+          {/* The original press band arrives with the calls to action. */}
           <div className="shrink-0 max-w-6xl mx-auto w-full flex flex-col items-center">
             <div className="gj-divider w-full max-w-md border-t" />
             <p className="font-label-mono text-[#e3dcd4]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.28em] mt-8 sm:mt-10 mb-5 sm:mb-7">
@@ -104,7 +93,6 @@ export default function LandingIntro() {
             </div>
           </div>
         </div>
-
       </div>
       </BambooMacroStage>
     </section>
