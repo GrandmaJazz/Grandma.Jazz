@@ -142,3 +142,32 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
 @media(max-width:360px){
  :root .gj-macro-copy-inner .gj-display-title.gj-display-title{font-size:clamp(1.25rem,6.6vw,1.5rem);max-width:118px}
 }
+
+/* V24: one full-height editorial ribbon. It scrolls continuously beside
+   the bamboo, with a stationary soft-edged focus window (no card swapping). */
+.gj-macro-copy{padding-block:0!important}
+.gj-macro-copy-inner{
+  overflow:hidden;
+  mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.50) 8%,black 29%,black 68%,rgba(0,0,0,.47) 89%,transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.50) 8%,black 29%,black 68%,rgba(0,0,0,.47) 89%,transparent 100%);
+}
+.gj-macro-ribbon{position:relative;display:flex;flex-direction:column;gap:clamp(44px,9svh,100px);transform:translate3d(0,var(--gj-ribbon-y,112px),0);will-change:transform}
+.gj-macro-ribbon .gj-macro-beat,.gj-macro-ribbon .gj-macro-beat:focus-within{
+  position:relative;top:auto;inset-inline:auto;transform:none!important;opacity:1!important;pointer-events:auto;flex:none;will-change:auto;
+}
+.gj-macro-ribbon .gj-macro-title-beat{top:auto}
+:root .gj-macro-ribbon .gj-home-copy.gj-home-copy{line-height:1.58}
+.gj-macro-copy-inner:has(.gj-macro-action-beat:focus-within) .gj-macro-ribbon .gj-macro-beat:not(.gj-macro-action-beat),
+.gj-macro-copy-inner:has(.gj-macro-press-beat:focus-within) .gj-macro-ribbon .gj-macro-beat:not(.gj-macro-press-beat){opacity:1!important}
+.gj-macro-ribbon .gj-macro-press-beat .gj-macro-press-row{gap:clamp(15px,2.5svh,24px)}
+@media(max-width:768px){
+ .gj-macro-ribbon{gap:clamp(40px,8.5svh,70px)}
+ .gj-macro-ribbon .gj-macro-title-beat h2{margin-top:12px}
+ :root .gj-macro-ribbon .gj-home-copy.gj-home-copy{line-height:1.62}
+}
+.gj-macro-track[data-fallback=true] .gj-macro-copy-inner{mask-image:none;-webkit-mask-image:none;overflow:visible}
+.gj-macro-track[data-fallback=true] .gj-macro-ribbon{transform:none;gap:24px;padding-block:95px 28px}
+@media(prefers-reduced-motion:reduce){
+ .gj-macro-copy-inner{mask-image:none;-webkit-mask-image:none;overflow:visible}
+ .gj-macro-ribbon{transform:none;gap:24px;padding-block:95px 28px}
+}

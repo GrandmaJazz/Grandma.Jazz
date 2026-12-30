@@ -63,66 +63,67 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    if(!ctx){setFailed(true);return;}
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,beatTravel=240,headerHeight=90;
+   let assetsReady=false,headerHeight=90,viewportHeight=1,ribbonStart=0,ribbonTravel=1;
+   const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
-   let wordLines=new Map<HTMLElement,Array<{el:HTMLElement;row:number;column:number}>>();
+   let words:Array<{el:HTMLElement;top:number;row:number;column:number}>=[];
+   let stagger:Array<{el:HTMLElement;top:number}>=[];
+   function offsetInRibbon(el:HTMLElement){
+     let y=0;
+     for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
+     return y;
+   }
    function measureWords(){
-     wordLines=new Map();
+     if(!ribbon||!beats.length)return;
+     viewportHeight=pin!.offsetHeight;
+     // Begin below the actual header, then bring the last pair of buttons
+     // into the bright centre of the same continuous ribbon.
+     ribbonStart=Math.max(headerHeight+17,viewportHeight*.17);
+     const last=beats[beats.length-1];
+     ribbonTravel=Math.max(1,ribbonStart+offsetInRibbon(last)+last.offsetHeight*.5-viewportHeight*.52);
+     words=[];
      for(const beat of beats){
-       const entries:Array<{el:HTMLElement;row:number;column:number}>=[];
        let row=-1,lastTop=-10000,col=0;
        for(const el of beat.querySelectorAll<HTMLElement>('[data-macro-word]')){
-         const top=el.offsetTop;
+         const top=offsetInRibbon(el);
          if(Math.abs(top-lastTop)>8){row++;col=0;lastTop=top;}
-         entries.push({el,row,column:col++});
+         words.push({el,top:top+el.offsetHeight*.5,row,column:col++});
        }
-       wordLines.set(beat,entries);
+     }
+     stagger=Array.from(ribbon.querySelectorAll<HTMLElement>('[data-macro-stagger]')).map(el=>({el,top:offsetInRibbon(el)+el.offsetHeight*.5}));
+   }
+   function updateBeats(progress:number) {
+     if(!ribbon)return;
+     // There are no discrete stages or paragraph fades. Each section
+     // follows the others in document order at a continuous scroll speed.
+     const y=ribbonStart-ribbonTravel*progress;
+     ribbon.style.setProperty('--gj-ribbon-y',String(y)+'px');
+     const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
+     for(const {el,top,row,column} of words){
+       const at=(y+top)/viewportHeight;
+       // Spread the words slightly near the ends of the readable window.
+       // The stationary gradient provides the main fade, not each block.
+       const drift=smooth((Math.abs(at-.5)-.19)/.34);
+       const sign=at>=.5?1:-1;
+       el.style.setProperty('--gj-word-opacity',String(1-.18*drift));
+       el.style.setProperty('--gj-word-y',String(sign*drift*(5+Math.min(12,row*3)))+'px');
+       el.style.setProperty('--gj-word-x',String(drift*Math.min(9,column*3))+'px');
+     }
+     for(const {el,top} of stagger){
+       const at=(y+top)/viewportHeight;
+       const q=smooth((.98-at)/.22);
+       el.style.setProperty('--gj-stagger-opacity',String(q));
+       el.style.setProperty('--gj-stagger-y',String(26*(1-q))+'px');
      }
    }
-   const staggers=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
-   function updateBeats(progress:number, localScroll:number) {
-     // A continuous spatial sequence: pull each section up and out, then
-     // bring the next one up from below. No timers, snapping or interception.
-     if(!beats.length)return;
-     const n=beats.length;
-     const step=clamp(progress);
-     let stage=0;
-     for(let i=1;i<n;i++){
-       const boundary=i/n;
-       const half=.056;
-       const v=clamp((step-(boundary-half))/(2*half));
-       stage+=v*v*(3-2*v);
-     }
-     beats.forEach((el,i)=>{
-       const offset=i-stage;
-       const opacity=clamp((.92-Math.abs(offset))/.58);
-       const titleLift=i===0?Math.min(localScroll,headerHeight):0;
-       el.style.setProperty('--gj-beat-shift',String(offset*beatTravel-titleLift)+'px');
-       el.style.setProperty('--gj-beat-spacing',String(1.48+.24*clamp(offset)));
-       el.style.setProperty('--gj-beat-opacity',String(opacity));
-       el.dataset.active=opacity>.84?'true':'false';
-       const words=wordLines.get(el)||[];
-       const lastRow=words.at(-1)?.row||0;
-       for(const {el:word,row,column} of words){
-         // The copy converges on its exact typeset positions; reversing
-         // the native scroll reverses the same continuously defined path.
-         const entering=offset>=0;
-         const wait=entering?row:lastRow-row;
-         const q=clamp((.92-Math.abs(offset))/(.48+Math.min(.23,wait*.055+column*.022)));
-         const e=q*q*(3-2*q);
-         word.style.setProperty('--gj-word-opacity',String(e));
-         word.style.setProperty('--gj-word-y',String((entering?1:-1)*(1-e)*(16+wait*8))+'px');
-         word.style.setProperty('--gj-word-x',String((entering?1:-1)*(1-e)*Math.min(16,column*5))+'px');
-       }
-     });
-     for(const el of staggers){
-       const [kind,index]=el.dataset.macroStagger!.split('-');
-       const i=Number(index);
-       const onset=kind==='press'?(n-2)/n-.045+i*.043:(n-1)/n-.035+i*.067;
-       const q=clamp((progress-onset)/.065), eased=q*q*(3-2*q);
-       el.style.setProperty('--gj-stagger-opacity',String(eased));
-       el.style.setProperty('--gj-stagger-y',String(42*(1-eased))+'px');
-     }
+   function onFocus(event:FocusEvent){
+     if(!ribbon||motion.matches||track!.dataset.fallback==='true')return;
+     const target=event.target;
+     if(!(target instanceof HTMLElement)||!ribbon.contains(target))return;
+     const rect=target.getBoundingClientRect();
+     if(rect.top>viewportHeight*.14&&rect.bottom<viewportHeight*.87)return;
+     const y=offsetInRibbon(target)+target.offsetHeight*.5;
+     window.scrollTo({top:start+distance*clamp((ribbonStart+y-viewportHeight*.52)/ribbonTravel),behavior:'instant'});
    }
    const decoded=new Map<number,Decoded>(), loading=new Map<number,Promise<Decoded>>(), blobs=new Map<number,Promise<Blob>>();
    const controller=new AbortController();
@@ -179,10 +180,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      start=0;
      for(let el:HTMLElement|null=track;el;el=el.offsetParent as HTMLElement|null) start+=el.offsetTop;
      distance=Math.max(1,track.offsetHeight-pin.offsetHeight);
-     beatTravel=Math.min(250,Math.max(118,pin.offsetHeight*.25));
-     measureWords();
+
      const header=document.querySelector<HTMLElement>('.gj-header-bar');
      if(header&&header.offsetHeight)headerHeight=header.offsetHeight+12;
+     measureWords();
      onScroll();
    }
    function onScroll(){
@@ -204,7 +205,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const progress=clamp(localScroll/distance);
      const frame=frameAt(progress);
      track!.style.setProperty("--gj-macro-progress",String(progress));
-     updateBeats(progress,localScroll);
+     updateBeats(progress);
      desired=frame;
      // A real release: once fully aligned, sound when the collar clears
      // on the reverse scroll; never chatter at the same boundary.
@@ -227,7 +228,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(visible){measure();void preload();if(assetsReady)schedule();}
    },{rootMargin:'120% 0px 120% 0px'});
    observer.observe(track);
-   const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);
+   const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);
+   track.addEventListener('focusin',onFocus);
    const motionChanged=()=>{if(motion.matches){delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');canvas.removeAttribute('data-ready');canvas.parentElement?.removeAttribute('data-ready');armRef.current=false;}else{init=false;drawn=-1;measure();void preload();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
    window.addEventListener('resize',measure,{passive:true});
@@ -239,7 +241,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      disposed=true;controller.abort();observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
-     window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
+     track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
      for(const im of decoded.values())if('close'in im)im.close();
      decoded.clear();blobs.clear();loading.clear();
      if(audioRef.current){void audioRef.current.close().catch(()=>{});audioRef.current=null;}

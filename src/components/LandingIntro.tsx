@@ -40,6 +40,7 @@ export default function LandingIntro() {
       <BambooMacroStage alt={strings.bambooAlt}>
 
       <div className="gj-macro-copy-inner">
+        <div className="gj-macro-ribbon">
         <div className="gj-macro-beat gj-macro-title-beat" data-macro-beat="0">
           <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
             <MotionCopy text={strings.eyebrow}/>
@@ -117,6 +118,7 @@ export default function LandingIntro() {
                       {strings.shop}
                     </Link>
           </div>
+        </div>
         </div>
       </div>
       </BambooMacroStage>
