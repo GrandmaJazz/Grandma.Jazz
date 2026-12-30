@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './bamboo-macro.css';
 
-const ROOT = '/images/bamboo-v22';
-const W = 540, H = 720, COUNT = 204, PER_SHEET = 12, SHEETS = 17;
+const ROOT = '/images/bamboo-v23';
+const W = 300, H = 960, COUNT = 204, PER_SHEET = 12, SHEETS = 17;
 const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 
 // Give the physical join its own generous part of the scroll distance,
@@ -63,9 +63,24 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    if(!ctx){setFailed(true);return;}
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,coverScale=1,narrowArt=false,beatTravel=240;
+   let assetsReady=false,beatTravel=240,headerHeight=90;
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
-   function updateBeats(progress:number) {
+   let wordLines=new Map<HTMLElement,Array<{el:HTMLElement;row:number;column:number}>>();
+   function measureWords(){
+     wordLines=new Map();
+     for(const beat of beats){
+       const entries:Array<{el:HTMLElement;row:number;column:number}>=[];
+       let row=-1,lastTop=-10000,col=0;
+       for(const el of beat.querySelectorAll<HTMLElement>('[data-macro-word]')){
+         const top=el.offsetTop;
+         if(Math.abs(top-lastTop)>8){row++;col=0;lastTop=top;}
+         entries.push({el,row,column:col++});
+       }
+       wordLines.set(beat,entries);
+     }
+   }
+   const staggers=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
+   function updateBeats(progress:number, localScroll:number) {
      // A continuous spatial sequence: pull each section up and out, then
      // bring the next one up from below. No timers, snapping or interception.
      if(!beats.length)return;
@@ -80,20 +95,34 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      beats.forEach((el,i)=>{
        const offset=i-stage;
-       const opacity=clamp(1-Math.abs(offset)*1.65);
-       el.style.setProperty('--gj-beat-shift',String(offset*beatTravel)+'px');
+       const opacity=clamp((.92-Math.abs(offset))/.58);
+       const titleLift=i===0?Math.min(localScroll,headerHeight):0;
+       el.style.setProperty('--gj-beat-shift',String(offset*beatTravel-titleLift)+'px');
+       el.style.setProperty('--gj-beat-spacing',String(1.48+.24*clamp(offset)));
        el.style.setProperty('--gj-beat-opacity',String(opacity));
        el.dataset.active=opacity>.84?'true':'false';
+       const words=wordLines.get(el)||[];
+       const lastRow=words.at(-1)?.row||0;
+       for(const {el:word,row,column} of words){
+         // The copy converges on its exact typeset positions; reversing
+         // the native scroll reverses the same continuously defined path.
+         const entering=offset>=0;
+         const wait=entering?row:lastRow-row;
+         const q=clamp((.92-Math.abs(offset))/(.48+Math.min(.23,wait*.055+column*.022)));
+         const e=q*q*(3-2*q);
+         word.style.setProperty('--gj-word-opacity',String(e));
+         word.style.setProperty('--gj-word-y',String((entering?1:-1)*(1-e)*(16+wait*8))+'px');
+         word.style.setProperty('--gj-word-x',String((entering?1:-1)*(1-e)*Math.min(16,column*5))+'px');
+       }
      });
-   }
-   function displayScale(frame:number){
-     const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     if(narrowArt){
-       const detail=Math.min(coverScale,1.42);
-       const arrive=smooth((frame-28)/49),depart=smooth((frame-155)/48);
-       return coverScale+(detail-coverScale)*arrive*(1-depart);
+     for(const el of staggers){
+       const [kind,index]=el.dataset.macroStagger!.split('-');
+       const i=Number(index);
+       const onset=kind==='press'?(n-2)/n-.045+i*.043:(n-1)/n-.035+i*.067;
+       const q=clamp((progress-onset)/.065), eased=q*q*(3-2*q);
+       el.style.setProperty('--gj-stagger-opacity',String(eased));
+       el.style.setProperty('--gj-stagger-y',String(42*(1-eased))+'px');
      }
-     return 1+(coverScale-1)*(1-smooth((frame-155)/48));
    }
    const decoded=new Map<number,Decoded>(), loading=new Map<number,Promise<Decoded>>(), blobs=new Map<number,Promise<Blob>>();
    const controller=new AbortController();
@@ -129,7 +158,6 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      ctx!.drawImage(img,(within%4)*W,Math.floor(within/4)*H,W,H,0,0,W,H);
      drawn=frame;
      canvas!.dataset.frame=String(frame);
-     pin!.style.setProperty("--gj-macro-art-scale",String(displayScale(frame)));
      if(!init){init=true;canvas!.dataset.ready='true';if(canvas!.parentElement)canvas!.parentElement.dataset.ready='true';}
      return true;
    }
@@ -151,17 +179,32 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      start=0;
      for(let el:HTMLElement|null=track;el;el=el.offsetParent as HTMLElement|null) start+=el.offsetTop;
      distance=Math.max(1,track.offsetHeight-pin.offsetHeight);
-     beatTravel=Math.min(360,Math.max(160,pin.offsetHeight*.36));
-     const art=canvas!.parentElement;
-     if(art&&art.clientHeight&&art.clientWidth){const ar=art.clientWidth/art.clientHeight;narrowArt=ar<.58;coverScale=Math.max(1,ar/(W/H),(W/H)/ar);pin.style.setProperty("--gj-macro-art-scale",String(displayScale(desired)));}
+     beatTravel=Math.min(250,Math.max(118,pin.offsetHeight*.25));
+     measureWords();
+     const header=document.querySelector<HTMLElement>('.gj-header-bar');
+     if(header&&header.offsetHeight)headerHeight=header.offsetHeight+12;
      onScroll();
    }
    function onScroll(){
-     if(disposed||!visible||motion.matches)return;
-     const progress=clamp((window.scrollY-start)/distance);
+     if(disposed||motion.matches||track!.dataset.fallback==='true'){
+       delete document.documentElement.dataset.gjBambooHeader;
+       document.documentElement.style.removeProperty('--gj-bamboo-header-y');
+       return;
+     }
+     const localScroll=Math.max(0,window.scrollY-start);
+     const root=document.documentElement;
+     if(window.scrollY<=start+distance){
+       root.dataset.gjBambooHeader='true';
+       root.style.setProperty('--gj-bamboo-header-y',String(-Math.min(localScroll,headerHeight))+'px');
+     }else{
+       delete root.dataset.gjBambooHeader;
+       root.style.removeProperty('--gj-bamboo-header-y');
+     }
+     if(!visible)return;
+     const progress=clamp(localScroll/distance);
      const frame=frameAt(progress);
      track!.style.setProperty("--gj-macro-progress",String(progress));
-     updateBeats(progress);
+     updateBeats(progress,localScroll);
      desired=frame;
      // A real release: once fully aligned, sound when the collar clears
      // on the reverse scroll; never chatter at the same boundary.
@@ -185,7 +228,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    },{rootMargin:'120% 0px 120% 0px'});
    observer.observe(track);
    const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);
-   const motionChanged=()=>{if(motion.matches){canvas.removeAttribute('data-ready');canvas.parentElement?.removeAttribute('data-ready');armRef.current=false;}else{init=false;drawn=-1;measure();void preload();schedule();}};
+   const motionChanged=()=>{if(motion.matches){delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');canvas.removeAttribute('data-ready');canvas.parentElement?.removeAttribute('data-ready');armRef.current=false;}else{init=false;drawn=-1;measure();void preload();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
    window.addEventListener('resize',measure,{passive:true});
    window.addEventListener('orientationchange',measure);
@@ -194,6 +237,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    measure();
    return()=>{
      disposed=true;controller.abort();observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
+     delete document.documentElement.dataset.gjBambooHeader;
+     document.documentElement.style.removeProperty('--gj-bamboo-header-y');
      window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
      for(const im of decoded.values())if('close'in im)im.close();
      decoded.clear();blobs.clear();loading.clear();

@@ -10,6 +10,24 @@ import { MarkedCopy } from '../../shared/site/MarkedCopy';
 import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { visitPath } from '../../shared/site/visitLocale';
 
+
+// Preserve the exact localized copy and accent while letting each visible
+// word float into its natural line. Scripts without space-delimited words
+// keep their native shaping and wrapping.
+function MotionCopy({text,accent=false}:{text:string;accent?:boolean}) {
+  if(/[\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\u0600-\u06FF]/u.test(text)) return <MarkedCopy text={text} accent={accent}/>;
+  const [start,marked,end]=text.split(/\[([^\]]+)\]/);
+  const plain=marked?start+marked+(end||''):text;
+  const from=marked?start.length:-1,to=marked?from+marked.length:-1;
+  return <>{Array.from(plain.matchAll(/[^\s]+|\s+/gu)).map((m,i)=>{
+    const word=m[0],a=m.index!,b=a+word.length;
+    if(/^\s+$/u.test(word))return word;
+    const x=Math.max(a,from),y=Math.min(b,to);
+    const part=x<y? <>{plain.slice(a,x)}{accent?<span className="gj-title-accent">{plain.slice(x,y)}</span>:<strong className="gj-copy-highlight">{plain.slice(x,y)}</strong>}{plain.slice(y,b)}</>:word;
+    return <span key={i} data-macro-word>{part}</span>;
+  })}</>;
+}
+
 export default function LandingIntro() {
   const { language } = useSiteLanguage();
   const strings = homeCopy(language).intro;
@@ -24,36 +42,21 @@ export default function LandingIntro() {
       <div className="gj-macro-copy-inner">
         <div className="gj-macro-beat gj-macro-title-beat" data-macro-beat="0">
           <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
-            {strings.eyebrow}
+            <MotionCopy text={strings.eyebrow}/>
           </p>
           <h2 className="gj-display-title mt-4 sm:mt-6">
-            <MarkedCopy text={strings.heading} accent />
+            <MotionCopy text={strings.heading} accent />
           </h2>
         </div>
         {textBeats.map((beat,index) => (
           <div className="gj-macro-beat gj-macro-text-beat" key={index} data-macro-beat={index+1}>
             <p className="gj-home-copy text-[#F5F1E6]/85">
-              <MarkedCopy text={beat} />
+              <MotionCopy text={beat} />
             </p>
           </div>
         ))}
-        <div className="gj-macro-beat gj-macro-action-beat" data-macro-beat={textBeats.length+1}>
-          <div className="gj-macro-actions flex flex-wrap items-start gap-3">
-                    <Link
-                      href={visitPath(language)}
-                      data-gj-primary="true"
-                      className="font-label-mono text-[#B49B73] text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#B49B73]/70 hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
-                    >
-                      {strings.visit}
-                    </Link>
-                    <Link
-                      href="/products/"
-                      className="font-label-mono text-[#F5F1E6]/50 hover:text-[#F5F1E6]/85 text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#F5F1E6]/20 hover:border-[#F5F1E6]/45 rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5F1E6]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
-                    >
-                      {strings.shop}
-                    </Link>
-          </div>
-          {/* The original press band arrives with the calls to action. */}
+        <div className="gj-macro-beat gj-macro-press-beat" data-macro-beat={textBeats.length+1}>
+          {/* Press recognition arrives as its own three-part beat before the actions. */}
           <div className="shrink-0 max-w-6xl mx-auto w-full flex flex-col items-center">
             <div className="gj-divider w-full max-w-md border-t" />
             <p className="font-label-mono text-[#e3dcd4]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.28em] mt-8 sm:mt-10 mb-5 sm:mb-7">
@@ -61,6 +64,7 @@ export default function LandingIntro() {
             </p>
             <div ref={pressRef} className="gj-macro-press-row flex w-full max-w-md flex-row items-center justify-center gap-x-4 min-[375px]:gap-x-6 sm:gap-x-10 lg:gap-x-12">
               <a
+                data-macro-stagger="press-0"
                 href="https://headmagazine.com/the-quiet-revolution-of-grandma-jazz/"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -71,6 +75,7 @@ export default function LandingIntro() {
                 <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(0)} style={{ mask: 'url(/images/press/head-magazine.png) center / contain no-repeat' }} />
               </a>
               <a
+                data-macro-stagger="press-1"
                 href="https://hightimes.com/dispensaries/grandma-jazz-worlds-first-plastic-free-dispensary/"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -81,6 +86,7 @@ export default function LandingIntro() {
                 <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(1)} style={{ mask: 'url(/images/press/high-times.png) center / contain no-repeat' }} />
               </a>
               <a
+                data-macro-stagger="press-2"
                 href="https://skunkglobalmarijuanaculture.com/cannabis-world-news/grandma-jazz-a-legacy-continued/"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -91,6 +97,25 @@ export default function LandingIntro() {
                 <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(2)} style={{ mask: 'url(/images/press/skunk.png) center / contain no-repeat' }} />
               </a>
             </div>
+          </div>
+        </div>
+        <div className="gj-macro-beat gj-macro-action-beat" data-macro-beat={textBeats.length+2}>
+          <div className="gj-macro-actions flex flex-wrap items-start gap-3">
+                    <Link
+                      href={visitPath(language)}
+                      data-macro-stagger="action-0"
+                      data-gj-primary="true"
+                      className="font-label-mono text-[#B49B73] text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#B49B73]/70 hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
+                    >
+                      {strings.visit}
+                    </Link>
+                    <Link
+                      href="/products/"
+                      data-macro-stagger="action-1"
+                      className="font-label-mono text-[#F5F1E6]/50 hover:text-[#F5F1E6]/85 text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#F5F1E6]/20 hover:border-[#F5F1E6]/45 rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5F1E6]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
+                    >
+                      {strings.shop}
+                    </Link>
           </div>
         </div>
       </div>
