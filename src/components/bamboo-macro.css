@@ -191,3 +191,24 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
  .gj-macro-copy-inner{mask-image:none;-webkit-mask-image:none}
  .gj-macro-ribbon{gap:24px}
 }
+
+/* V26: one section in focus at a time. Movement is reversible, with
+   words gathering at centre and separating before the next section. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-ribbon{
+  display:block;height:100%;gap:0;transform:none;will-change:auto;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-ribbon .gj-macro-beat{
+  position:absolute;inset-inline:0;top:50%;
+  transform:translate3d(0,calc(-50% + var(--gj-beat-shift,0px)),0)!important;
+  opacity:var(--gj-beat-opacity,0)!important;pointer-events:none;
+  will-change:transform,opacity;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-ribbon .gj-macro-beat:first-child{
+  opacity:var(--gj-beat-opacity,1)!important;
+ }
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-ribbon .gj-macro-beat[data-active=true]{pointer-events:auto}
+ .gj-macro-track:not([data-fallback=true]) .gj-macro-copy-inner:has(.gj-macro-beat:focus-within) .gj-macro-ribbon .gj-macro-beat{
+  opacity:var(--gj-beat-opacity,0)!important;
+ }
+}
