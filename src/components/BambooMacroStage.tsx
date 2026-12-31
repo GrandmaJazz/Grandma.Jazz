@@ -49,6 +49,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    let disposed=false,visible=false,raf=0,start=0,distance=1;
    let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1,desiredRotationProgress=0,paintedRotationProgress=-1;
    let exploring=false,copyPainted=-1,playFrom=0,playStart=0;
+   let sampledY=NaN,lastNativeMotion=-Infinity,touching=false;
+   const nativeIdleMs=220;
    const playDuration=1200;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
@@ -189,6 +191,12 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    function paint(){
      raf=0;
      if(disposed||motion.matches||!visible)return;
+     // Safari can expose a new native scroll offset before dispatching the
+     // corresponding scroll event. Sample just before the shared draw rather
+     // than waiting for that event; the camera and text use exactly one value.
+     // No prediction, easing, layout read or extra redraw at an unchanged offset.
+     const nativeY=window.scrollY;
+     if(nativeY!==sampledY){syncScroll(nativeY);lastNativeMotion=performance.now();}
      if(paintedProgress!==desiredProgress||paintedRotationProgress!==desiredRotationProgress){
        viewRef.current?.setProgress(desiredProgress,desiredRotationProgress);
        paintedProgress=desiredProgress;paintedRotationProgress=desiredRotationProgress;
@@ -198,7 +206,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const t=clamp((performance.now()-playStart)/playDuration);
      const copyProgress=exploring?playFrom+(1-playFrom)*(t*t*(3-2*t)):desiredProgress;
      if(copyPainted!==copyProgress){updateBeats(copyProgress);copyPainted=copyProgress;window.__gjScrollCheck?.mark('text',copyProgress);}
-     if(exploring&&t<1)schedule();
+     if((exploring&&t<1)||touching||performance.now()-lastNativeMotion<nativeIdleMs)schedule();
    }
    function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
    exploreChangeRef.current=(active)=>{
@@ -227,16 +235,19 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      // without changing any svh geometry. Don't remeasure every text line.
      const nextKey=[start,distance,pin.offsetWidth,pin.offsetHeight,ribbon?.offsetWidth??0,ribbon?.offsetHeight??0,headerHeight].join(':');
      if(force||nextKey!==measurementKey){measurementKey=nextKey;measureWords();}
-     onScroll();
+     syncScroll(window.scrollY,true);
+     if(visible)schedule();
    }
-   function onScroll(){
+   function syncScroll(nativeY:number,force=false){
+     if(!force&&nativeY===sampledY)return;
+     sampledY=nativeY;
      if(disposed||motion.matches||track!.dataset.fallback==='true'){
        delete document.documentElement.dataset.gjBambooHeader;
        document.documentElement.style.removeProperty('--gj-bamboo-header-y');
        document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');
        return;
      }
-     const localScroll=Math.max(0,window.scrollY-start);
+     const localScroll=Math.max(0,nativeY-start);
      const titleLabel=clamp(localScroll/Math.max(1,headerHeight));
      write(track!,'--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
      write(track!,'--gj-eyebrow-opacity',String(1-titleLabel));
@@ -244,9 +255,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      // The café now comes first. Let the desktop header leave *before* the
      // macro begins; on compact screens it is already hidden by native scroll.
      // Never reset it to zero at the boundary and flash the logo back in.
-     if(window.scrollY>=start-headerHeight&&window.scrollY<=start+distance+2){
+     if(nativeY>=start-headerHeight&&nativeY<=start+distance+2){
        setData(root,'gjBambooHeader','true');
-       const out=window.innerWidth<1050?headerHeight:clamp(window.scrollY-start+headerHeight,0,headerHeight);
+       const out=window.innerWidth<1050?headerHeight:clamp(nativeY-start+headerHeight,0,headerHeight);
        const y=String(-out)+'px',opacity=String(1-out/headerHeight);
        if(root.style.getPropertyValue('--gj-bamboo-header-y')!==y)root.style.setProperty('--gj-bamboo-header-y',y);
        if(root.style.getPropertyValue('--gj-bamboo-header-opacity')!==opacity)root.style.setProperty('--gj-bamboo-header-opacity',opacity);
@@ -264,14 +275,24 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const glass=1-clamp((progress-.12)/.16);
      write(track!,"--gj-macro-glass",String(glass*glass*(3-2*glass)));
      desiredProgress=progress;progressRef.current=progress;
-     desiredRotationProgress=bambooRotationProgress(progress,bambooEntryProgress(window.scrollY,start,viewportHeight));
+     desiredRotationProgress=bambooRotationProgress(progress,bambooEntryProgress(nativeY,start,viewportHeight));
      rotationProgressRef.current=desiredRotationProgress;
 
-     if(paintedProgress!==desiredProgress||paintedRotationProgress!==desiredRotationProgress||(!exploring&&copyPainted!==desiredProgress))schedule();
+   }
+   function onScroll(){
+     const nativeY=window.scrollY;
+     if(nativeY!==sampledY){syncScroll(nativeY);lastNativeMotion=performance.now();}
+     if(visible)schedule();
+   }
+   // Passive observation only; native touch and momentum remain untouched.
+   function onNativeTouch(event:TouchEvent){
+     touching=visible&&event.touches.length>0;
+     if(visible){lastNativeMotion=performance.now();schedule();}
    }
    const observer=new IntersectionObserver(entries=>{
      visible=entries.some(e=>e.isIntersecting);
      viewRef.current?.setVisible(visible);
+     if(!visible)touching=false;
      if(visible){paintedProgress=-1;measure();schedule();}
    },{rootMargin:'100% 0px 100% 0px'});
    observer.observe(track);
@@ -280,6 +301,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');
        document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');}else{measure();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
+   window.addEventListener('touchstart',onNativeTouch,{passive:true});
+   window.addEventListener('touchend',onNativeTouch,{passive:true});
+   window.addEventListener('touchcancel',onNativeTouch,{passive:true});
    const onResize=()=>measure(),onOrientation=()=>measure(true);
    window.addEventListener('resize',onResize,{passive:true});
    window.addEventListener('orientationchange',onOrientation);
@@ -291,7 +315,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
        document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');
-     track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
+     track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);window.removeEventListener('orientationchange',onOrientation);window.removeEventListener('touchstart',onNativeTouch);window.removeEventListener('touchend',onNativeTouch);window.removeEventListener('touchcancel',onNativeTouch);motion.removeEventListener('change',motionChanged);
    };
  // The stable refs are intentionally scoped to this component's mount.
  // eslint-disable-next-line react-hooks/exhaustive-deps
