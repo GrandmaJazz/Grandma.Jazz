@@ -122,20 +122,20 @@ const EventBooking: React.FC = () => {
 
   return (
     <section id="event-booking" className="contain-paint">
-      <div className="bg-[#000000] px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 text-center">
+      <div className="bg-[#000000] px-6 pt-8 pb-6 sm:pt-12 sm:pb-8 text-center">
         <p className="uppercase tracking-[0.25em] text-[#B49B73]/70 text-xs sm:text-sm font-label-mono mb-3">
           {strings.eyebrow}
         </p>
         <h2 className="gj-display-title">
           <MarkedCopy text={strings.heading} accent />
         </h2>
-        <p className="gj-section-copy max-w-2xl mx-auto mt-5">
+        <p className="gj-section-copy max-w-2xl mx-auto mt-4">
           <MarkedCopy text={strings.copy} />
         </p>
-        <p className="gj-section-copy max-w-2xl mx-auto mt-5">
+        <p className="gj-section-copy max-w-2xl mx-auto mt-3">
           {strings.quiz}
         </p>
-        <p className="gj-section-copy max-w-2xl mx-auto mt-5">
+        <p className="gj-section-copy max-w-2xl mx-auto mt-3">
           {strings.film}
         </p>
         {eventData && Date.parse(eventData.eventDate) >= Date.now() - 86_400_000 && (
@@ -184,7 +184,7 @@ const EventBooking: React.FC = () => {
           </div>
         </motion.div>
       </motion.div>
-      <div className="bg-[#000000] px-6 pt-8 pb-16 sm:pb-24 text-center flex flex-wrap justify-center gap-4">
+      <div className="bg-[#000000] px-6 pt-6 pb-8 sm:pb-12 text-center flex flex-wrap justify-center gap-4">
         <a
           href={YOUTUBE_SESSION_URL}
           target="_blank"

@@ -168,14 +168,19 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       // Pull back from genuinely microscopic surface detail; then keep
       // the whole object comfortably framed while its seam comes together.
       const leftWidth=host!.parentElement?.clientWidth??host!.clientWidth;
-      const aspect=Math.max(.1,leftWidth/host!.clientHeight);
-      const wide=host!.clientWidth;
+      const leftHeight=host!.parentElement?.clientHeight??host!.clientHeight;
+      const aspect=Math.max(.1,leftWidth/leftHeight);
+      const wide=host!.clientWidth,high=host!.clientHeight;
+      // A fixed-size cinematic framebuffer removes the one-frame flash
+      // from resizing at the macro-to-silhouette boundary. Projection
+      // smoothly restores the original left-hand frame instead.
       if(wide>leftWidth+1){
-        // On wider displays let the circular rim reach into the text pane,
-        // then drift back into the original framing as the camera rises.
-        const drift=wide>=768?(wide-leftWidth)*.28*(1-smooth(progress/.23)):0;
-        camera.setViewOffset(wide,host!.clientHeight,(wide-leftWidth)/2-drift,0,wide,host!.clientHeight);
-      }
+        const restore=smooth(progress/.30);
+        const drift=wide>=768?(wide-leftWidth)*.46*(1-smooth(progress/.23)):0;
+        const upper=Math.max(0,high-leftHeight);
+        camera.zoom=1-(1-leftHeight/high)*restore;
+        camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5*restore,wide,high);
+      }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
       const fit=Math.max(1,.28/aspect);
       const d=curve(progress,1)* (1+(fit-1)*smooth(progress/.39));
       const y=curve(progress,2),e=curve(progress,3);
@@ -287,7 +292,7 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       // Off-axis projection preserves the original left-hand crop pixel for
       // pixel while rendering the actual continuation behind the copy.
       if(width>leftWidth+1)camera.setViewOffset(width,height,(width-leftWidth)/2,0,width,height);
-      else {camera.clearViewOffset();camera.aspect=width/height;camera.updateProjectionMatrix();}
+      else {camera.zoom=1;camera.clearViewOffset();camera.aspect=width/height;camera.updateProjectionMatrix();}
       if(!manual)applyStory();invalidate();
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();

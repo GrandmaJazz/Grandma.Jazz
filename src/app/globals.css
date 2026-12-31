@@ -583,3 +583,14 @@
 
 /* Give the still café chapter a small pure-black breath before the macro. */
 .gj-cafe-orientation{border-bottom:clamp(24px,4svh,42px) solid #000}
+
+/* Homepage editorial contract: one body language, one gold title accent,
+   ivory emphasized phrases. Other pages continue using the shared defaults. */
+#gj-home-content{--gj-type-copy-size:.9375rem;--gj-type-copy:rgba(227,220,212,.74);--gj-type-highlight:#f5f1e6}
+#gj-home-content .gj-section-copy.gj-section-copy,#gj-home-content .gj-home-copy.gj-home-copy{font-size:var(--gj-type-copy-size);font-weight:300;line-height:1.65;letter-spacing:.018em;color:var(--gj-type-copy)}
+#gj-home-content .gj-copy-highlight.gj-copy-highlight{color:var(--gj-type-highlight);font-weight:500;letter-spacing:inherit}
+#gj-home-content .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:1rem;line-height:1.65;letter-spacing:.018em;text-wrap:pretty}
+#gj-home-content .gj-macro-title-beat .gj-display-title.gj-display-title{font-size:clamp(2.5rem,4.7vw,4rem);line-height:1.16}
+@media(min-width:769px){#gj-home-content{--gj-type-copy-size:1rem}#gj-home-content .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:1.125rem}}
+@media(max-width:768px){#gj-home-content .gj-macro-title-beat .gj-display-title.gj-display-title{font-size:clamp(1.625rem,6.5vw,1.875rem);line-height:1.18}}
+@media(max-width:360px){#gj-home-content{--gj-type-copy-size:.875rem}#gj-home-content .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:.9375rem}#gj-home-content .gj-macro-title-beat .gj-display-title.gj-display-title{font-size:1.5rem}}

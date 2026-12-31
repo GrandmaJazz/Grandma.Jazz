@@ -33,47 +33,31 @@ function MotionCopy({text,accent=false}:{text:string;accent?:boolean}) {
 // and the closed, reusable signature holder. Keep the existing site title.
 const bambooStory:Record<SiteLanguage,readonly string[]>={
  en:[
-  'One shoot of bamboo, a little piece of Thailand.',
+  'One shoot of bamboo, a little piece of [Thailand].',
   '[Nature made] the shape. We made the fit.',
   'Our signature holder replaces disposable plastic tubes with something [made to keep].'
  ],
  th:[
-  'จากไผ่เพียงลำเดียว สู่ชิ้นเล็ก ๆ ของเมืองไทย',
+  'จากไผ่เพียงลำเดียว สู่ชิ้นเล็ก ๆ ของ[เมืองไทย]',
   '[ธรรมชาติสร้าง]รูปทรง เราทำให้ประกบกันพอดี',
   'กระบอกไม้ไผ่ซิกเนเจอร์ของเราใช้แทนหลอดพลาสติกแบบใช้แล้วทิ้ง [ทำมาให้ใช้ซ้ำ]'
  ],
  ru:[
-  'Один стебель бамбука — маленькая частичка Таиланда.',
+  'Один стебель бамбука — маленькая частичка [Таиланда].',
   '[Природа создала] форму. Мы подогнали детали.',
   'Наш фирменный футляр заменяет одноразовые пластиковые трубки. Он [создан надолго].'
  ],
  'zh-Hans':[
-  '一根竹子，承载一份泰国风情。',
+  '一根竹子，承载一份[泰国风情]。',
   '[形状由大自然赋予]，契合由我们打磨。',
   '我们的标志性竹筒替代一次性塑料管，[为长久使用而制]。'
  ],
  es:[
-  'Un tallo de bambú, un pequeño pedazo de Tailandia.',
+  'Un tallo de bambú, un pequeño pedazo de [Tailandia].',
   '[La naturaleza le dio] la forma. Nosotros, el ajuste.',
   'Nuestro estuche distintivo sustituye los tubos de plástico desechables por algo [hecho para durar].'
  ]
 };
-
-// Keep meaningful groups together; the narrower phone column gets one
-// intentional phrase per row instead of leaving a stray word at the end.
-const englishLines=[
- [['One shoot','of bamboo,'],['a little piece','of Thailand.']],
- [['[Nature made]','the shape.'],['We made','the fit.']],
- [['Our signature','holder replaces'],['disposable','plastic tubes'],['with something','[made to keep].']]
-] as const;
-function EditorialLines({index}:{index:number}){
- return <>{englishLines[index].map((phrase,i)=>
-  <span className="gj-macro-phrase" key={i}>
-   {phrase.map((line,j)=><span className="gj-macro-narrow-line" key={j}><MotionCopy text={line}/>{j<phrase.length-1?' ':null}</span>)}
-   {i<englishLines[index].length-1?' ':null}
-  </span>
- )}</>;
-}
 
 export default function LandingIntro() {
   const { language } = useSiteLanguage();
@@ -94,7 +78,7 @@ export default function LandingIntro() {
         {textBeats.map((beat,index) => (
           <div className="gj-macro-beat gj-macro-text-beat" key={index} data-macro-beat={index+1}>
             <p className="gj-home-copy text-[#F5F1E6]/85">
-              {language==='en'?<EditorialLines index={index}/>:<MotionCopy text={beat} />}
+              <MotionCopy text={beat} />
             </p>
           </div>
         ))}

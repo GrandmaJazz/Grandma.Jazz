@@ -46,7 +46,7 @@ export default function ProductStory({ kind }: { kind: StoryKind }) {
         <div className="gj-cafe-description">
           <h1 className="gj-cafe-location font-label-mono text-[#B49B73]" aria-label={allCopy.intro.pageTitle}>{allCopy.intro.eyebrow}</h1>
           <h2 className="gj-display-title gj-cafe-title"><MarkedCopy text={story.heading} accent /></h2>
-          <p className="gj-section-copy gj-cafe-copy">{cafeOrientationCopy[language]}</p>
+          <p className="gj-section-copy gj-cafe-copy"><MarkedCopy text={cafeOrientationCopy[language]} /></p>
           <p className="gj-cafe-hours font-label-mono">{fillCopy(allCopy.footer.hoursValue,{opens:BUSINESS_HOURS.opens,closes:BUSINESS_HOURS.closes})}</p>
           <div className="gj-cafe-primary-actions">
             <Link href={visitPath(language)} className="gj-cta">{allCopy.intro.visit}<span aria-hidden="true">→</span></Link>
@@ -59,8 +59,8 @@ export default function ProductStory({ kind }: { kind: StoryKind }) {
   );
 
   return (
-    <section ref={sectionRef} id={kind === 'story' ? 'our-story' : `the-${kind}`} className={`w-full px-6 pb-16 sm:px-10 sm:pb-24 lg:pb-28 pt-16 sm:pt-24 lg:pt-28`} style={{ background: story.background }}>
-      <div className={`mx-auto flex max-w-7xl flex-col items-center gap-9 lg:gap-14 ${kind === 'story' ? 'lg:flex-row-reverse' : 'lg:flex-row'}`}>
+    <section ref={sectionRef} id={kind === 'story' ? 'our-story' : `the-${kind}`} className={`w-full px-6 py-8 sm:px-10 sm:py-12`} style={{ background: story.background }}>
+      <div className={`mx-auto flex max-w-7xl flex-col items-center gap-6 lg:gap-12 ${kind === 'story' ? 'lg:flex-row-reverse' : 'lg:flex-row'}`}>
         <div className="w-full lg:w-[55%]">
           {kind === 'story' ? <FounderPortraits /> : (
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-box shadow-lg">
@@ -73,8 +73,8 @@ export default function ProductStory({ kind }: { kind: StoryKind }) {
         <div className="w-full text-center lg:w-[40%] lg:text-left">
           <p className="font-label-mono text-xs uppercase tracking-[.22em] text-[#B49B73] sm:text-sm">{story.eyebrow}</p>
           <h2 className="gj-display-title mt-3"><MarkedCopy text={story.heading} accent /></h2>
-          <div className="gj-section-copy mx-auto mt-7 max-w-xl space-y-5 lg:mx-0">{story.copy.map(paragraph => <p key={paragraph}><MarkedCopy text={paragraph} /></p>)}</div>
-          <div className="mt-8 flex flex-wrap justify-center gap-4 lg:justify-start">
+          <div className="gj-section-copy mx-auto mt-4 max-w-xl space-y-3 lg:mx-0">{story.copy.map(paragraph => <p key={paragraph}><MarkedCopy text={paragraph} /></p>)}</div>
+          <div className="mt-6 flex flex-wrap justify-center gap-4 lg:justify-start">
             <Link href={story.href} className="gj-cta" {...(story.href.startsWith('https://') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
               {kind === 'ritual' && <svg className="gj-cta-icon gj-cta-icon--pulse h-5 w-5 shrink-0 [--gj-icon-brand-color:#25D366]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 1a11 11 0 0 0-9.51 16.53L1 23l5.61-1.47A11 11 0 1 0 12 1Zm0 2a9 9 0 1 1-4.69 16.68l-.36-.22-3.13.82.83-3.03-.24-.38A9 9 0 0 1 12 3Zm-3.4 4.1c-.25 0-.6.1-.85.38-.29.3-.99.97-.99 2.35s1.02 2.71 1.16 2.9c.14.18 1.95 3.02 4.81 4.18 2.37.95 2.86.76 3.38.71.52-.05 1.67-.68 1.91-1.34.24-.67.24-1.24.17-1.36-.07-.12-.26-.19-.54-.33l-1.99-.94c-.27-.1-.47-.15-.66.14-.19.28-.73.94-.9 1.12-.16.19-.33.21-.61.07-.29-.14-1.2-.44-2.28-1.4-.84-.75-1.41-1.68-1.57-1.96-.17-.28-.02-.43.12-.57.13-.13.28-.33.42-.5.14-.16.19-.28.29-.47.09-.19.05-.36-.03-.5-.07-.14-.63-1.55-.87-2.12-.23-.55-.46-.56-.65-.57l-.32.01Z" />

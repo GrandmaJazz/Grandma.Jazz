@@ -146,7 +146,7 @@ export default function Featured() {
   }, [isLoading, featuredProducts, loopedProducts, needsScrolling, scrollContainerRef, mediaNearby, warmCards, strings, language]);
 
   return (
-    <AnimatedSection animation="fadeIn" className="w-full pt-16 pb-6 sm:pt-24 sm:pb-8 bg-[#0A0A0A] text-[#F5F1E6] px-6 relative">
+    <AnimatedSection animation="fadeIn" className="w-full pt-8 pb-6 sm:pt-12 sm:pb-8 bg-[#0A0A0A] text-[#F5F1E6] px-6 relative">
       {/* Ambient background elements */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-40 mix-blend-soft-light">
         <div className="absolute top-0 left-0 w-1/3 h-1/2 rounded-full bg-[#B49B73]/10 blur-[150px] transform -translate-x-1/2"></div>
@@ -154,7 +154,7 @@ export default function Featured() {
       </div>
 
       {/* Section header with title and button side by side */}
-      <div className="max-w-7xl mx-auto mb-10">
+      <div className="max-w-7xl mx-auto mb-6 sm:mb-8">
         <div className="flex flex-wrap justify-between items-center gap-y-6">
           <div className="w-full sm:w-auto sm:max-w-2xl">
             <p className="uppercase tracking-[0.25em] text-[#B49B73]/70 text-xs sm:text-sm font-label-mono mb-2">

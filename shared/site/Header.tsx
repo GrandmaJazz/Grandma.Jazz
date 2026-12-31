@@ -34,7 +34,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
   const [isMobile, setIsMobile] = useState(false);
   const [isMenuTransitioning, setIsMenuTransitioning] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+  const lastScrollY = useRef(0);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const menuTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -89,16 +89,14 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
       if (currentScrollY <= scrollThreshold) {
         setIsHeaderVisible(true);
       }
-      // Not at the top and scrolling down - hide immediately
-      else if (currentScrollY > lastScrollY) {
+      // Equal positions from layout updates must not count as upward
+      // scrolling. Keep the previous direction on subpixel/no-motion events.
+      else if (currentScrollY > lastScrollY.current + 1) {
         setIsHeaderVisible(false);
-      }
-      // Scrolling up - show header
-      else {
+      } else if (currentScrollY < lastScrollY.current - 1) {
         setIsHeaderVisible(true);
       }
-
-      setLastScrollY(currentScrollY);
+      lastScrollY.current = currentScrollY;
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -106,7 +104,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
     return () => {
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [lastScrollY, isMobile, isMobileMenuOpen, pathname]);
+  }, [isMobile, isMobileMenuOpen, pathname]);
 
   useEffect(() => {
     closeMenu();

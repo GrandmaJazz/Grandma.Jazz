@@ -9,7 +9,7 @@ import Link from 'next/link';
 export default function GarmentsTeaser() {
   const strings = homeCopy(useSiteLanguage().language).garments;
   return (
-    <section aria-labelledby="garments-teaser-title" className="px-6 pt-2 pb-14 text-center sm:pt-4 sm:pb-20">
+    <section aria-labelledby="garments-teaser-title" className="px-6 pt-6 pb-8 text-center sm:pt-8 sm:pb-12">
       <h2 id="garments-teaser-title" className="gj-section-title text-balance">
         <MarkedCopy text={strings.heading} accent />
       </h2>

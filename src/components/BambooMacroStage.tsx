@@ -100,7 +100,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        }else if(beatIndex>0){
          // Start the next line entering just as the preceding one reaches
          // the top quarter, preserving white space without a motionless gap.
-         cursor+=clamp(viewportHeight*.60+previousTop-top,viewportHeight*.47,viewportHeight*.73);
+         const narrative=beatIndex<pressIndex;
+         cursor+=narrative?clamp(viewportHeight*.50+previousTop-top,viewportHeight*.42,viewportHeight*.62):clamp(viewportHeight*.60+previousTop-top,viewportHeight*.47,viewportHeight*.73);
        }
        centers.push(cursor);
        previousTop=top;
@@ -118,7 +119,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      };
      // A natural row travels in as one line; the first line enters first,
      // later lines follow. The same mirrored curve is used above 25%.
-     const lineFlight=viewportHeight*.43;
+     const lineFlight=viewportHeight*.22;
      for(const [i,beat] of beats.entries()){
        const center=viewportHeight*.5+centers[i]-position;
        const relative=center/viewportHeight;
@@ -209,6 +210,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(disposed||motion.matches||track!.dataset.fallback==='true'){
        delete document.documentElement.dataset.gjBambooHeader;
        document.documentElement.style.removeProperty('--gj-bamboo-header-y');
+       document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');
        return;
      }
      const localScroll=Math.max(0,window.scrollY-start);
@@ -216,12 +218,18 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      track!.style.setProperty('--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
      track!.style.setProperty('--gj-eyebrow-opacity',String(1-titleLabel));
      const root=document.documentElement;
-     if(window.scrollY>=start&&window.scrollY<=start+distance+2){
+     // The café now comes first. Let the desktop header leave *before* the
+     // macro begins; on compact screens it is already hidden by native scroll.
+     // Never reset it to zero at the boundary and flash the logo back in.
+     if(window.scrollY>=start-headerHeight&&window.scrollY<=start+distance+2){
        root.dataset.gjBambooHeader='true';
-       root.style.setProperty('--gj-bamboo-header-y',String(-Math.min(localScroll,headerHeight))+'px');
+       const out=window.innerWidth<1050?headerHeight:clamp(window.scrollY-start+headerHeight,0,headerHeight);
+       root.style.setProperty('--gj-bamboo-header-y',String(-out)+'px');
+       root.style.setProperty('--gj-bamboo-header-opacity',String(1-out/headerHeight));
      }else{
        delete root.dataset.gjBambooHeader;
        root.style.removeProperty('--gj-bamboo-header-y');
+       root.style.removeProperty('--gj-bamboo-header-opacity');
      }
      if(!visible)return;
      const progress=clamp(localScroll/distance);
@@ -243,7 +251,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    observer.observe(track);
    const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);const previous=track.closest("section")?.previousElementSibling;if(previous)resize.observe(previous);
    track.addEventListener('focusin',onFocus);
-   const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');}else{measure();schedule();}};
+   const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');
+       document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');}else{measure();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
    window.addEventListener('resize',measure,{passive:true});
    window.addEventListener('orientationchange',measure);
@@ -254,6 +263,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      disposed=true;exploreChangeRef.current=null;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
+       document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');
      track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
    };
  // The stable refs are intentionally scoped to this component's mount.
@@ -264,7 +274,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-macro-wide="true" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-wide.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-wide.webp" alt={alt} width={1416} height={852} loading="lazy" fetchPriority="low" draggable={false}/></picture>
+         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-continuous.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-continuous.webp" alt={alt} width={1416} height={888} loading="lazy" fetchPriority="low" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole-black.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>

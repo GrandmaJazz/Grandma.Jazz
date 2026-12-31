@@ -82,7 +82,7 @@
 .gj-macro-pin{padding-inline:12px}
 .gj-macro-title-beat{top:46%}
 .gj-macro-text-beat .gj-home-copy{line-height:var(--gj-beat-spacing,1.48)}
-html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{transform:translate3d(0,var(--gj-bamboo-header-y,0px),0)!important;opacity:1!important;transition:none!important}
+html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{transform:translate3d(0,var(--gj-bamboo-header-y,0px),0)!important;opacity:var(--gj-bamboo-header-opacity,1)!important;transition:none!important}
 @media(max-width:768px){
  .gj-macro-pin{padding:84px 5px 36px}
  .gj-macro-copy{padding:84px 15px 28px 6px}
@@ -440,4 +440,24 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
 
 @media(prefers-reduced-motion:no-preference){
  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-title-beat .gj-display-title {text-shadow:0 1px 3px rgba(0,0,0,.85),0 3px 18px rgba(0,0,0,.55)}
+}
+
+/* Extend the initial real macro into the black pause above, beneath the
+   navigation layer. No extra surface or crop once the full holder appears. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host:not([data-exploring=true]){top:calc(-1 * clamp(24px,4svh,42px))}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{top:calc(-1 * clamp(24px,4svh,42px));height:calc(100% + clamp(24px,4svh,42px))}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-top-glass{top:calc(-1 * clamp(24px,4svh,42px))}
+}
+
+/* Keep the real framebuffer the same size for the entire reversible scroll
+   chapter (including the transition from wide macro to whole silhouette).
+   Only manual Play returns to its original narrow interactive viewport. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-pin:not(:has(.gj-hybrid-host[data-exploring=true])),
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-art:not(:has(.gj-hybrid-host[data-exploring=true])){overflow:visible}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host:not([data-exploring=true]){top:calc(-1 * clamp(24px,4svh,42px));width:calc(100vw - 24px);right:auto}
+ @media(max-width:768px){.gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host:not([data-exploring=true]){width:calc(100vw - 10px)}}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=false] .gj-hybrid-host:not([data-exploring=true]) canvas{mask-image:none;-webkit-mask-image:none}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]){overflow:hidden}
 }
