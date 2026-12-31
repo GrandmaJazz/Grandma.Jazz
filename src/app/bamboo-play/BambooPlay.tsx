@@ -3,66 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './bamboo-play.css';
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
-
-/** Deliberately a geometry/gesture prototype. The texture is sampled from
- * the actual photographed bamboo render; replace the proxy with the
- * separately exported photographic Blender GLB when it is available. */
-function profile(points:number[][],wood:THREE.MeshStandardMaterial){
-  const geometry=new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),112);
-  const pos=geometry.attributes.position,uv=geometry.attributes.uv;
-  const color=new Float32Array(pos.count*3);
-  for(let i=0;i<pos.count;i++){
-    const y=pos.getY(i),r=Math.hypot(pos.getX(i),pos.getZ(i));
-    uv.setY(i,clamp((y+2)/4));
-    const shade=r<.365&&y<1.88&&y>-1.90 ? .66 : r<.455&&y>1.03&&y<1.5 ? .82 : 1;
-    color[i*3]=shade;color[i*3+1]=shade;color[i*3+2]=shade;
-  }
-  uv.needsUpdate=true;
-  geometry.setAttribute('color',new THREE.BufferAttribute(color,3));
-  return new THREE.Mesh(geometry,wood);
-}
-
-function makeTexture(){
-  const canvas=document.createElement('canvas');
-  canvas.width=1024;canvas.height=2048;
-  const ctx=canvas.getContext('2d')!;
-  const cap=document.createElement('canvas');cap.width=512;cap.height=512;
-  const capCtx=cap.getContext('2d')!;
-  const map=new THREE.CanvasTexture(canvas),capMap=new THREE.CanvasTexture(cap);
-  for(const t of [map,capMap]){t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;}
-  function paint(source?:HTMLImageElement){
-    ctx.fillStyle='#998060';ctx.fillRect(0,0,1024,2048);
-    capCtx.fillStyle='#9d8565';capCtx.fillRect(0,0,512,512);
-    if(source){
-      // The opaque central grain of the original close-up, mirrored
-      // at tile boundaries to keep the cylinder's seam unobtrusive.
-      ctx.save();ctx.filter='brightness(1.22) contrast(.91)';
-      for(let i=0;i<4;i++){
-        ctx.save();ctx.translate(i*256+(i%2?256:0),0);
-        if(i%2)ctx.scale(-1,1);
-        ctx.drawImage(source,28,35,348,640,0,0,256,2048);
-        ctx.restore();
-      }
-      ctx.restore();
-      capCtx.drawImage(source,36,60,350,350,0,0,512,512);
-    }
-    // Proxy engraving, on the single continuous body/lid UV map.
-    ctx.save();
-    ctx.strokeStyle='rgba(42,29,17,.86)';ctx.lineWidth=6;
-    if(typeof ctx.roundRect==='function'){ctx.beginPath();ctx.roundRect(445,410,134,890,20);ctx.stroke();}
-    else ctx.strokeRect(445,410,134,890);
-    ctx.fillStyle='rgba(40,28,17,.89)';
-    ctx.translate(512,855);ctx.rotate(Math.PI/2);
-    ctx.font='47px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('Grandma',0,-27);ctx.fillText('Jazz',0,30);
-    ctx.restore();map.needsUpdate=true;capMap.needsUpdate=true;
-  }
-  paint();
-  return {map,capMap,paint};
-}
 
 export default function BambooPlay(){
   const mount=useRef<HTMLDivElement>(null);
@@ -96,47 +40,60 @@ export default function BambooPlay(){
     controls.minPolarAngle=.05;
     controls.maxPolarAngle=Math.PI-.05;
     controls.minDistance=4.8;controls.maxDistance=14;
-    controls.target.set(0,.32,0);
-    const resetPosition=(distance=8.8)=>{
-      camera.position.set(.28*distance,2.0,.95*distance);
-      controls.target.set(0,.32,0);
+    controls.target.set(0,.49,0);
+    const resetPosition=(distance=9.65)=>{
+      camera.position.set(.11*distance,2.65,.994*distance);
+      controls.target.set(0,.49,0);
       controls.update();
     };
     resetPosition();
-    scene.add(new THREE.HemisphereLight(0xece1cf,0x554534,1.4));
-    const key=new THREE.DirectionalLight(0xffead0,2.30);key.position.set(-4.5,5,5);scene.add(key);
-    const rim=new THREE.DirectionalLight(0xf5e9d5,.62);rim.position.set(3,3,-4);scene.add(rim);
-    const fill=new THREE.DirectionalLight(0xe4c9ad,.23);fill.position.set(4,-1,3);scene.add(fill);
-    const {map,capMap,paint}=makeTexture();
-    const wood=new THREE.MeshStandardMaterial({map,roughness:.77,metalness:0,vertexColors:true});
-    const endWood=new THREE.MeshStandardMaterial({map:capMap,roughness:.86,metalness:0});
-    const holder=new THREE.Group();
-    // The logo faces the initial camera. The body and lid share a UV
-    // coordinate system, so the cut line joins correctly when closed.
-    holder.rotation.y=Math.PI;
-    const base=profile([
-      [0,-2],[.45,-2],[.485,-1.977],[.500,-1.93],
-      [.505,-1.10],[.495,-.1],[.493,.98],[.49,1.05],
-      [.415,1.05],[.414,1.42],[.398,1.455],[.350,1.455],
-      [.336,1.42],[.336,-1.76],[0,-1.76]
-    ],wood);
-    const lid=profile([
-      [.426,1.05],[.49,1.05],[.493,1.09],[.495,1.93],
-      [.483,1.97],[.455,1.995],[0,2.0],[0,1.84],
-      [.426,1.84],[.426,1.05]
-    ],wood);
-    const lidGroup=new THREE.Group();lidGroup.add(lid);
-    const cap=new THREE.Mesh(new THREE.CircleGeometry(.45,88),endWood);
-    cap.rotation.x=-Math.PI/2;cap.position.y=2.002;lidGroup.add(cap);
-    const bottom=new THREE.Mesh(new THREE.CircleGeometry(.447,88),endWood);
-    bottom.rotation.x=Math.PI/2;bottom.position.y=-2.002;holder.add(bottom);
-    holder.add(base,lidGroup);scene.add(holder);
+    scene.add(new THREE.HemisphereLight(0xece1cf,0x554534,.72));
+    const key=new THREE.DirectionalLight(0xffead0,2.15);key.position.set(-4.5,5,5);scene.add(key);
+    const rim=new THREE.DirectionalLight(0xf5e9d5,.52);rim.position.set(3,3,-4);scene.add(rim);
+    const fill=new THREE.DirectionalLight(0xe4c9ad,.13);fill.position.set(4,-1,3);scene.add(fill);
+    let model:THREE.Object3D|null=null,base:THREE.Object3D|null=null,lid:THREE.Object3D|null=null;
+    let closedY=0,closedTurn=0;
+    function disposeModel(root:THREE.Object3D){
+      const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
+      root.traverse(obj=>{
+        if(!(obj instanceof THREE.Mesh))return;
+        geometries.add(obj.geometry);
+        for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
+          materials.add(mat);
+          for(const v of Object.values(mat))if(v instanceof THREE.Texture)textures.add(v);
+        }
+      });
+      geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+    }
+    // Actual baked photographic Blender geometry, oiled inside/out, and
+    // independent lid/base meshes with their original engraving children.
+    new GLTFLoader().load('/models/bamboo-photographic.glb',gltf=>{
+      if(disposed){disposeModel(gltf.scene);return;}
+      model=gltf.scene;model.scale.setScalar(.5);
+      base=model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Bamboo Body'))??null;
+      lid=model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Bamboo Cap'))??null;
+      if(!base||!lid){disposeModel(model);model=null;setUnsupported(true);return;}
+      closedY=lid.position.y;closedTurn=lid.rotation.y;
+      const aniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+      model.traverse(obj=>{
+        if(!(obj instanceof THREE.Mesh))return;
+        for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
+          if(mat.map)mat.map.anisotropy=aniso;
+          if(mat.normalMap)mat.normalMap.anisotropy=aniso;
+          // The original thin engraved decals stay opaque where ink exists.
+          if(mat.transparent){mat.depthWrite=false;mat.alphaTest=.025;obj.renderOrder=2;}
+        }
+      });
+      scene.add(model);applyOpen();invalidate();
+    },undefined,()=>{if(!disposed)setUnsupported(true);});
 
     let disposed=false,raf=0,last=0,open=0,target=0,resized=false;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
     function applyOpen(){
-      lidGroup.position.y=open*1.08;
-      lidGroup.rotation.y=open*.14;
+      if(!lid)return;
+      lid.position.y=closedY+open*2.16;
+      // Twist only after the photographed collar has physically cleared its sleeve.
+      lid.rotation.y=closedTurn+Math.max(0,(open-.37)/.63)*.10;
     }
     function setOpen(value:number,immediate=false){
       target=clamp(value);
@@ -151,7 +108,7 @@ export default function BambooPlay(){
       controls.update();
       renderer.render(scene,camera);
       if(moving)invalidate();
-      if(!resized){resized=true;setReady(true);}
+      if(!resized&&model){resized=true;setReady(true);}
     }
     function invalidate(){if(!raf&&!disposed)raf=requestAnimationFrame(tick);}
     controls.addEventListener('change',invalidate);
@@ -161,32 +118,55 @@ export default function BambooPlay(){
       camera.aspect=width/height;camera.updateProjectionMatrix();invalidate();
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
-    const image=new Image();image.onload=()=>{
-      if(disposed)return;paint(image);invalidate();
-    };image.src='/images/bamboo-v22/first.webp';
-
     const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
     let grab:{id:number;startY:number;initial:number;startX:number;moved:boolean}|null=null;
+    const touches=new Map<number,THREE.Vector2>();
+    let customPinch:{distance:number;radius:number}|null=null;
     function onDown(e:PointerEvent){
-      if(grab||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
+      if(e.pointerType==='touch'){
+        touches.set(e.pointerId,new THREE.Vector2(e.clientX,e.clientY));
+        if(grab&&touches.size===2){
+          const pts=[...touches.values()];
+          customPinch={distance:Math.max(1,pts[0].distanceTo(pts[1])),radius:camera.position.distanceTo(controls.target)};
+          grab=null;setDragging(false);controls.enabled=false;
+          canvas.setPointerCapture(e.pointerId);return;
+        }
+      }
+      if(grab||customPinch||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
       const rect=canvas.getBoundingClientRect();
       pointer.set((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height*2-1));
       scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
       // Compare all parts so an occluded lid cannot catch a body drag.
-      const hits=ray.intersectObjects([base,lid,cap,bottom],false);
-      if(hits[0]?.object!==lid&&hits[0]?.object!==cap)return;
+      if(!base||!lid)return;
+      const hits=ray.intersectObjects([base,lid],true);
+      let hit:THREE.Object3D|null=hits[0]?.object??null;
+      while(hit&&hit!==base&&hit!==lid)hit=hit.parent;
+      if(hit!==lid)return;
       controls.enabled=false;
       grab={id:e.pointerId,startY:e.clientY,startX:e.clientX,initial:open,moved:false};
       canvas.setPointerCapture(e.pointerId);
       setDragging(true);
     }
     function onMove(e:PointerEvent){
+      if(touches.has(e.pointerId))touches.get(e.pointerId)!.set(e.clientX,e.clientY);
+      if(customPinch&&touches.size>=2){
+        const pts=[...touches.values()];
+        const radius=clamp(customPinch.radius*customPinch.distance/Math.max(1,pts[0].distanceTo(pts[1])),controls.minDistance,controls.maxDistance);
+        camera.position.copy(camera.position.clone().sub(controls.target).setLength(radius).add(controls.target));
+        controls.update();invalidate();return;
+      }
       if(grab?.id!==e.pointerId)return;
       const dy=grab.startY-e.clientY;
       if(Math.abs(dy)>7||Math.abs(grab.startX-e.clientX)>7)grab.moved=true;
       if(grab.moved)setOpen(grab.initial+dy/Math.max(112,host!.clientHeight*.26),true);
     }
     function onEnd(e:PointerEvent){
+      touches.delete(e.pointerId);
+      if(customPinch){
+        if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+        if(!touches.size){customPinch=null;controls.enabled=true;invalidate();}
+        return;
+      }
       if(grab?.id!==e.pointerId)return;
       if(e.type!=='pointercancel'&&!grab.moved)setOpen(target>.5?0:1);
       else if(target<.045)setOpen(0);
@@ -223,12 +203,11 @@ export default function BambooPlay(){
     return()=>{
       disposed=true;if(raf)cancelAnimationFrame(raf);
       observer.disconnect();controlsRef.current=null;
-      image.onload=null;controls.removeEventListener('change',invalidate);controls.dispose();
+      controls.removeEventListener('change',invalidate);controls.dispose();
       canvas.removeEventListener('pointerdown',onDown,true);canvas.removeEventListener('pointermove',onMove,true);
       canvas.removeEventListener('pointerup',onEnd,true);canvas.removeEventListener('pointercancel',onEnd,true);
       canvas.removeEventListener('keydown',onKey);canvas.removeEventListener('webglcontextlost',lost);
-      for(const mesh of [base,lid,cap,bottom])mesh.geometry.dispose();
-      wood.dispose();endWood.dispose();map.dispose();capMap.dispose();renderer.dispose();
+      if(model)disposeModel(model);renderer.dispose();
       if(host.contains(canvas))host.removeChild(canvas);
     };
   },[]);
@@ -251,7 +230,7 @@ export default function BambooPlay(){
           <button disabled={!ready||unsupported} type="button" aria-pressed={isOpen} onClick={()=>controlsRef.current?.toggle()}>{isOpen?'close it':'open it'}</button>
           <button disabled={!ready||unsupported} type="button" onClick={()=>controlsRef.current?.reset()}>reset view</button>
         </div>
-        <p className="bamboo-play-note">motion prototype · final photographic model to follow</p>
+        <p className="bamboo-play-note">photographic bamboo · interactive study</p>
       </div>
     </main>
   );
