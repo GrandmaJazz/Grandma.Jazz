@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './bamboo-macro.css';
 import dynamic from 'next/dynamic';
 import type {HybridApi} from './BambooHybridView';
+import {bambooEntryProgress,bambooRotationProgress} from '../lib/bambooStoryTurn';
 const BambooHybridView=dynamic(()=>import('./BambooHybridView'),{ssr:false});
 
 const ROOT = '/images/bamboo-roof';
@@ -13,7 +14,7 @@ const clamp=(v:number,min=0,max=1)=>Math.min(max,Math.max(min,v));
 export default function BambooMacroStage({ alt, children }: { alt: string, children: ReactNode }) {
  const trackRef=useRef<HTMLDivElement>(null), pinRef=useRef<HTMLDivElement>(null);
  const viewRef=useRef<HybridApi|null>(null);
- const progressRef=useRef(0);
+ const progressRef=useRef(0),rotationProgressRef=useRef(0);
  const exploreChangeRef=useRef<((active:boolean)=>void)|null>(null);
  const [mountModel,setMountModel]=useState(false);
  const [failed,setFailed]=useState(false);
@@ -44,7 +45,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    if (!track||!pin) return;
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,visible=false,raf=0,start=0,distance=1;
-   let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
+   let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1,desiredRotationProgress=0,paintedRotationProgress=-1;
    let exploring=false,copyPainted=-1,playFrom=0,playStart=0;
    const playDuration=1200;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
@@ -170,9 +171,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    function paint(){
      raf=0;
      if(disposed||motion.matches||!visible)return;
-     if(paintedProgress!==desiredProgress){
-       viewRef.current?.setProgress(desiredProgress);
-       paintedProgress=desiredProgress;
+     if(paintedProgress!==desiredProgress||paintedRotationProgress!==desiredRotationProgress){
+       viewRef.current?.setProgress(desiredProgress,desiredRotationProgress);
+       paintedProgress=desiredProgress;paintedRotationProgress=desiredRotationProgress;
      }
      // Play quietly completes the right-hand composition, independently
      // of the immediately responsive model and native page movement.
@@ -240,8 +241,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const glass=1-clamp((progress-.12)/.16);
      track!.style.setProperty("--gj-macro-glass",String(glass*glass*(3-2*glass)));
      desiredProgress=progress;progressRef.current=progress;
+     desiredRotationProgress=bambooRotationProgress(progress,bambooEntryProgress(window.scrollY,start,viewportHeight));
+     rotationProgressRef.current=desiredRotationProgress;
 
-     if(paintedProgress!==desiredProgress||(!exploring&&copyPainted!==desiredProgress))schedule();
+     if(paintedProgress!==desiredProgress||paintedRotationProgress!==desiredRotationProgress||(!exploring&&copyPainted!==desiredProgress))schedule();
    }
    const observer=new IntersectionObserver(entries=>{
      visible=entries.some(e=>e.isIntersecting);
@@ -276,7 +279,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        <div className="gj-macro-art">
          <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-arc-soft.webp"/><source media="(max-width:1100px)" srcSet="/images/bamboo-roof/first-tablet-arc-soft.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-arc-soft.webp" alt={alt} width={1440} height={1068} loading="eager" fetchPriority="low" decoding="async" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole-black.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
-         {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
+         {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} rotationProgressRef={rotationProgressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
        <div className="gj-macro-unified-glass" aria-hidden="true"/>
      </div>

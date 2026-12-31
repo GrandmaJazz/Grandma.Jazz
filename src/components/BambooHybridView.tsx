@@ -30,7 +30,8 @@ function curve(p:number,j:1|2|3|4|5|6){
   const a=KEYS[i],b=KEYS[i+1];if(p>b[0])continue;
   const h=b[0]-a[0],u=clamp((p-a[0])/h);
   function slope(k:number){
-   if(k===0||k===KEYS.length-1)return 0;
+   if(k===0)return j===4?(KEYS[1][j]-KEYS[0][j])/(KEYS[1][0]-KEYS[0][0]):0;
+   if(k===KEYS.length-1)return 0;
    const prev=KEYS[k-1],mid=KEYS[k],next=KEYS[k+1];
    const d0=(mid[j]-prev[j])/(mid[0]-prev[0]),d1=(next[j]-mid[j])/(next[0]-mid[0]);
    return d0*d1>0?2*d0*d1/(d0+d1):0;
@@ -59,8 +60,8 @@ function coastPlan(angle:number,velocity:number,front:number){
  const duration=speed>=3?clamp(3*Math.abs(arc)/speed,.8,3.4):clamp(.42+Math.abs(arc)*.12,.42,.85);
  return {end,duration:duration*1000,turns:arc/TAU};
 }
-export type HybridApi={setProgress:(p:number)=>void;setVisible:(visible:boolean)=>void};
-export default function BambooHybridView({apiRef,progressRef,onExploreChange,onFailure}:{apiRef:MutableRefObject<HybridApi|null>;progressRef:MutableRefObject<number>;onExploreChange:MutableRefObject<((active:boolean)=>void)|null>;onFailure:()=>void}){
+export type HybridApi={setProgress:(p:number,rotationProgress?:number)=>void;setVisible:(visible:boolean)=>void};
+export default function BambooHybridView({apiRef,progressRef,rotationProgressRef,onExploreChange,onFailure}:{apiRef:MutableRefObject<HybridApi|null>;progressRef:MutableRefObject<number>;rotationProgressRef:MutableRefObject<number>;onExploreChange:MutableRefObject<((active:boolean)=>void)|null>;onFailure:()=>void}){
 
   const controlCopy=bambooControlCopy[useSiteLanguage().language];
   const mount=useRef<HTMLDivElement>(null);
@@ -140,11 +141,11 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
           if(mat.transparent){mat.depthWrite=false;mat.alphaTest=.025;obj.renderOrder=2;}
         }
       });
-      scene.add(model);setProgress(progressRef.current);invalidate();
+      scene.add(model);setProgress(progressRef.current,rotationProgressRef.current);invalidate();
     },undefined,()=>{if(!disposed){setUnsupported(true);onFailure();}});
 
     let disposed=false,raf=0,last=0,open=0,target=0,resized=false;
-    let progress=progressRef.current,manual=false,visible=true,available=false;
+    let progress=progressRef.current,rotationProgress=rotationProgressRef.current,manual=false,visible=true,available=false;
     let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
     let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -191,7 +192,9 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       camera.position.set(.075*d,y+e,.997*d);
       controls.target.set(curve(progress,5),y,curve(progress,6));
       camera.lookAt(controls.target);
-      model.rotation.y=curve(progress,4);
+      model.rotation.y=curve(rotationProgress,4);
+      host!.dataset.storyTurn=model.rotation.y.toFixed(5);
+      host!.dataset.rotationProgress=rotationProgress.toFixed(5);
       // Match motion to finger travel precisely. The lid is fully clear
       // at first and moves directly with scroll through the fit interval.
       const travel=clamp((progress-.39)/.40);
@@ -258,8 +261,8 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();applyStory();}
       invalidate();
     }
-    function setProgress(p:number){
-      progress=clamp(p);
+    function setProgress(p:number,bodyProgress=p){
+      progress=clamp(p);rotationProgress=clamp(bodyProgress);
       const next=progress>=.80;
       if(next!==available){available=next;setCanExplore(next);}
       if(!next&&manual)setMode(false);
