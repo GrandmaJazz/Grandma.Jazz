@@ -20,7 +20,7 @@ test('scroll styles compare exact prior values before invalidating WebKit style 
  assert.match(stage,/write\(lineBeat,property,String\(shift\)\+'px'\)/);
 });
 test('stable viewport geometry does not cause redundant buffer or text-layout invalidation',()=>{
- assert.match(view,/if\(width!==bufferWidth\|\|height!==bufferHeight\)\{renderer\.setSize/);
+ assert.match(view,/if\(width!==bufferWidth\|\|height!==bufferHeight\|\|pixelRatio!==bufferPixelRatio\)\{renderer\.setDrawingBufferSize/);
  assert.match(view,/if\(storyProjectionKey!==projectKey\)/);
  assert.match(stage,/if\(force\|\|nextKey!==measurementKey\)\{measurementKey=nextKey;measureWords\(\);/);
  assert.match(stage,/const outside=halfHeights\[i\]\*2\+lineFlight\+24/);
@@ -44,4 +44,10 @@ test('optional scroll diagnostic is query-gated, local-only and measures model/t
  assert.match(check,/visualViewport\?\.addEventListener\('scroll'/);
  assert.match(stage,/__gjScrollCheck\?\.mark\('text',copyProgress\)/);
  assert.match(view,/probe\?\.mark\('model',progress,/);
+});
+
+test('mobile cinema uses a stable bounded pixel budget while Play and desktop retain full resolution',()=>{
+ assert.match(view,/!manual&&width<=768&&fullPixelRatio>1.4\?Math\.min\(fullPixelRatio,Math\.max\(1.25,Math\.sqrt\(850000\/\(width\*height\)\)\)\):fullPixelRatio/);
+ const story=view.slice(view.indexOf('function applyStory('),view.indexOf('function facingAngle('));
+ assert.doesNotMatch(story,/setDrawingBufferSize|setPixelRatio|setSize\(/);
 });

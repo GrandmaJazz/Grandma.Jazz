@@ -76,7 +76,8 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     let renderer:THREE.WebGLRenderer;
     try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}
     catch{setUnsupported(true);onFailure();return;}
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+    const fullPixelRatio=Math.min(window.devicePixelRatio||1,1.7);
+    renderer.setPixelRatio(fullPixelRatio);
     renderer.setClearColor(0x000000,0);
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -152,7 +153,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     let progress=progressRef.current,rotationProgress=rotationProgressRef.current,manual=false,visible=true,available=false;
     // Only resize/entry changes these layout dimensions, not each scroll frame.
     let storyViewport={leftWidth:1,leftHeight:1,wide:1,high:1};
-    let storyProjectionKey='',storyPoseKey='',bufferWidth=0,bufferHeight=0;
+    let storyProjectionKey='',storyPoseKey='',bufferWidth=0,bufferHeight=0,bufferPixelRatio=0;
     let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
     let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -339,7 +340,12 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         host!.style.setProperty('--gj-play-left-width',art.clientWidth+'px');
       }
       const width=Math.max(1,host!.clientWidth),height=Math.max(1,host!.clientHeight);
-      if(width!==bufferWidth||height!==bufferHeight){renderer.setSize(width,height,false);bufferWidth=width;bufferHeight=height;}
+      // A modest fixed mobile cinema pixel budget limits framebuffer and
+      // multisample cost as standalone Safari exposes a taller viewport.
+      // Do not resize during individual scroll frames. Manual Play, desktop
+      // and low-DPR screens keep their original full photographic quality.
+      const pixelRatio=!manual&&width<=768&&fullPixelRatio>1.4?Math.min(fullPixelRatio,Math.max(1.25,Math.sqrt(850000/(width*height)))):fullPixelRatio;
+      if(width!==bufferWidth||height!==bufferHeight||pixelRatio!==bufferPixelRatio){renderer.setDrawingBufferSize(width,height,pixelRatio);bufferWidth=width;bufferHeight=height;bufferPixelRatio=pixelRatio;}
       const leftWidth=Math.min(width,art.clientWidth);
       storyViewport={leftWidth,leftHeight:Math.max(1,art.clientHeight),wide:width,high:height};
       if(manual){
