@@ -83,7 +83,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        }else if(beatIndex>0){
          // Start the next line entering just as the preceding one reaches
          // the top quarter, preserving white space without a motionless gap.
-         cursor+=clamp(viewportHeight*.58+previousTop-top,viewportHeight*.47,viewportHeight*.73);
+         cursor+=clamp(viewportHeight*.60+previousTop-top,viewportHeight*.47,viewportHeight*.73);
        }
        centers.push(cursor);
        previousTop=top;
@@ -101,7 +101,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      };
      // A natural row travels in as one line; the first line enters first,
      // later lines follow. The same mirrored curve is used above 25%.
-     const lineFlight=viewportHeight*.65;
+     const lineFlight=viewportHeight*.43;
      for(const [i,beat] of beats.entries()){
        const center=viewportHeight*.5+centers[i]-position;
        const relative=center/viewportHeight;

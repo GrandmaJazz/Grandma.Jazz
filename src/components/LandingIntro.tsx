@@ -34,30 +34,46 @@ function MotionCopy({text,accent=false}:{text:string;accent?:boolean}) {
 const bambooStory:Record<SiteLanguage,readonly string[]>={
  en:[
   'One shoot of bamboo, a little piece of Thailand.',
-  'Nature made the shape. We made the fit.',
+  '[Nature made] the shape. We made the fit.',
   'Our signature holder replaces disposable plastic tubes with something [made to keep].'
  ],
  th:[
   'จากไผ่เพียงลำเดียว สู่ชิ้นเล็ก ๆ ของเมืองไทย',
-  'ธรรมชาติสร้างรูปทรง เราทำให้ประกบกันพอดี',
+  '[ธรรมชาติสร้าง]รูปทรง เราทำให้ประกบกันพอดี',
   'กระบอกไม้ไผ่ซิกเนเจอร์ของเราใช้แทนหลอดพลาสติกแบบใช้แล้วทิ้ง [ทำมาให้ใช้ซ้ำ]'
  ],
  ru:[
   'Один стебель бамбука — маленькая частичка Таиланда.',
-  'Природа создала форму. Мы подогнали детали.',
+  '[Природа создала] форму. Мы подогнали детали.',
   'Наш фирменный футляр заменяет одноразовые пластиковые трубки. Он [создан надолго].'
  ],
  'zh-Hans':[
   '一根竹子，承载一份泰国风情。',
-  '形状由大自然赋予，契合由我们打磨。',
+  '[形状由大自然赋予]，契合由我们打磨。',
   '我们的标志性竹筒替代一次性塑料管，[为长久使用而制]。'
  ],
  es:[
   'Un tallo de bambú, un pequeño pedazo de Tailandia.',
-  'La naturaleza le dio la forma. Nosotros, el ajuste.',
+  '[La naturaleza le dio] la forma. Nosotros, el ajuste.',
   'Nuestro estuche distintivo sustituye los tubos de plástico desechables por algo [hecho para durar].'
  ]
 };
+
+// Keep meaningful groups together; the narrower phone column gets one
+// intentional phrase per row instead of leaving a stray word at the end.
+const englishLines=[
+ [['One shoot','of bamboo,'],['a little piece','of Thailand.']],
+ [['[Nature made]','the shape.'],['We made','the fit.']],
+ [['Our signature','holder replaces'],['disposable','plastic tubes'],['with something','[made to keep].']]
+] as const;
+function EditorialLines({index}:{index:number}){
+ return <>{englishLines[index].map((phrase,i)=>
+  <span className="gj-macro-phrase" key={i}>
+   {phrase.map((line,j)=><span className="gj-macro-narrow-line" key={j}><MotionCopy text={line}/>{j<phrase.length-1?' ':null}</span>)}
+   {i<englishLines[index].length-1?' ':null}
+  </span>
+ )}</>;
+}
 
 export default function LandingIntro() {
   const { language } = useSiteLanguage();
@@ -79,7 +95,7 @@ export default function LandingIntro() {
         {textBeats.map((beat,index) => (
           <div className="gj-macro-beat gj-macro-text-beat" key={index} data-macro-beat={index+1}>
             <p className="gj-home-copy text-[#F5F1E6]/85">
-              <MotionCopy text={beat} />
+              {language==='en'?<EditorialLines index={index}/>:<MotionCopy text={beat} />}
             </p>
           </div>
         ))}
@@ -99,8 +115,8 @@ export default function LandingIntro() {
                 className="relative inline-flex gj-press-logo"
                 style={{ '--gj-footer-brand': '#C99677' } as CSSProperties}
               >
-                <Image src="/images/press/head-magazine.png" alt="head Magazine" width={536} height={200} className="h-5 min-[375px]:h-6 sm:h-9 w-auto object-contain opacity-0" />
-                <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(0)} style={{ mask: 'url(/images/press/head-magazine.png) center / contain no-repeat' }} />
+                <Image src="/images/press/head-magazine-official.png" alt="head Magazine" width={766} height={312} className="h-5 min-[375px]:h-6 sm:h-9 w-auto object-contain opacity-0" />
+                <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(0)} style={{ mask: 'url(/images/press/head-magazine-official.png) center / contain no-repeat' }} />
               </a>
               <a
                 data-macro-stagger="press-1"
@@ -110,8 +126,8 @@ export default function LandingIntro() {
                 className="relative inline-flex gj-press-logo"
                 style={{ '--gj-footer-brand': '#ED1C24' } as CSSProperties}
               >
-                <Image src="/images/press/high-times.png" alt="High Times" width={1339} height={305} className="h-6 min-[375px]:h-7 sm:h-10 w-auto object-contain opacity-0" />
-                <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(1)} style={{ mask: 'url(/images/press/high-times.png) center / contain no-repeat' }} />
+                <Image src="/images/press/high-times-official.png" alt="High Times" width={2155} height={523} className="h-6 min-[375px]:h-7 sm:h-10 w-auto object-contain opacity-0" />
+                <span aria-hidden="true" className="gj-press-mark gj-footer-icon pointer-events-none absolute inset-0" data-pulse={pressPhase(1)} style={{ mask: 'url(/images/press/high-times-official.png) center / contain no-repeat' }} />
               </a>
               <a
                 data-macro-stagger="press-2"

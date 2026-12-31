@@ -329,3 +329,36 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
 .gj-macro-track[data-fallback=true] .gj-macro-eyebrow{position:relative;transform:none;opacity:1;padding-top:88px}
 
 .gj-hybrid-actions button.gj-hybrid-explore{text-transform:none}
+
+/* Editorial review: quieter narrative flight and intentional, semantic
+   line breaks. The title/CTA composition remains unchanged. */
+.gj-macro-phrase{display:block;font:inherit;color:inherit}
+.gj-macro-narrow-line{display:inline;font:inherit;color:inherit}
+:root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{
+ font-size:clamp(1.5rem,2.13vw,1.875rem);line-height:1.62;letter-spacing:.012em;text-wrap:normal;
+}
+:root .gj-hybrid-track .gj-macro-text-beat .gj-copy-highlight.gj-copy-highlight{
+ color:#c9ae81;font-weight:400;
+}
+/* Native alpha masks, rendered close to twice the previous optical width,
+   bounded to the actual text column without distorting their proportions. */
+.gj-hybrid-track .gj-macro-press-beat .gj-macro-press-row{
+ gap:clamp(13px,2.2svh,20px);width:100%;align-items:center
+}
+.gj-hybrid-track .gj-macro-press-beat .gj-press-logo{
+ width:min(100%,clamp(170px,14vw,220px));flex:none;display:flex;
+}
+.gj-hybrid-track .gj-macro-press-beat .gj-press-logo:nth-child(2){
+ width:min(100%,clamp(185px,17vw,245px));
+}
+.gj-hybrid-track .gj-macro-press-beat .gj-press-logo img{
+ width:100%;max-width:100%;height:auto;object-fit:contain;display:block
+}
+@media(max-width:768px){
+ .gj-macro-narrow-line{display:block}
+ :root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:clamp(1.02rem,4.4vw,1.125rem);line-height:1.65;letter-spacing:.01em}
+ .gj-hybrid-track .gj-macro-press-beat .gj-macro-press-row{gap:12px}
+ .gj-hybrid-track .gj-macro-press-beat .gj-press-logo{width:min(100%,118px)}
+ .gj-hybrid-track .gj-macro-press-beat .gj-press-logo:nth-child(2){width:min(100%,150px)}
+}
+@media(max-width:360px){:root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:.97rem;line-height:1.65}}

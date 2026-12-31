@@ -38,6 +38,25 @@ function curve(p:number,j:1|2|3|4|5|6){
  return KEYS[KEYS.length-1][j];
 }
 const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q)};
+// A flick is allowed to carry through several complete revolutions, but
+// its exact resting angle is always an equivalent forward-facing engraving.
+// Cubic deceleration matches the release velocity, never reverses a flick.
+const TAU=Math.PI*2;
+function coastPlan(angle:number,velocity:number,front:number){
+ const speed=Math.abs(velocity);
+ let end=front+Math.round((angle-front)/TAU)*TAU;
+ if(speed>=3){
+  const direction=Math.sign(velocity);
+  const travel=clamp(speed*.84,TAU*.38,TAU*3.1);
+  const predicted=angle+direction*travel;
+  end=front+Math.round((predicted-front)/TAU)*TAU;
+  if((end-angle)*direction<.15)end+=direction*TAU;
+  if(speed>=10&&Math.abs(end-angle)<TAU*.95)end+=direction*TAU;
+ }
+ const arc=end-angle;
+ const duration=speed>=3?clamp(3*Math.abs(arc)/speed,.8,3.4):clamp(.42+Math.abs(arc)*.12,.42,.85);
+ return {end,duration:duration*1000,turns:arc/TAU};
+}
 export type HybridApi={setProgress:(p:number)=>void;setVisible:(visible:boolean)=>void};
 export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:MutableRefObject<HybridApi|null>;progressRef:MutableRefObject<number>;onFailure:()=>void}){
 
@@ -123,6 +142,8 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
 
     let disposed=false,raf=0,last=0,open=0,target=0,resized=false;
     let progress=progressRef.current,manual=false,visible=true,available=false;
+    let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
+    let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
     function applyOpen(){
       if(!lid)return;
@@ -159,14 +180,53 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       host!.style.setProperty('--gj-macro-feather',(4*(1-smooth(progress/.36))).toFixed(2)+'%');
       invalidate();
     }
+    function facingAngle(){
+      return Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);
+    }
+    function stopCoast(){
+      coast=null;host!.dataset.spinState='idle';
+    }
+    function updateSpinDebug(){
+      if(!model)return;
+      host!.dataset.spinAngle=model.rotation.y.toFixed(5);
+      host!.dataset.spinError=Math.atan2(Math.sin(model.rotation.y-facingAngle()),Math.cos(model.rotation.y-facingAngle())).toFixed(5);
+    }
+    function startCoast(velocity:number){
+      if(!manual||!model)return;
+      const front=facingAngle(),angle=model.rotation.y;
+      const plan=coastPlan(angle,clamp(velocity,-30,30),front);
+      host!.dataset.spinTurns=plan.turns.toFixed(3);
+      if(Math.abs(plan.end-angle)<.0001||reduced.matches){model.rotation.y=front;stopCoast();updateSpinDebug();invalidate();return;}
+      coast={angle,end:plan.end,start:performance.now(),duration:plan.duration,front};
+      host!.dataset.spinState='coasting';invalidate();
+    }
+    function moveSpin(e:PointerEvent){
+      if(!spinGrab||!model)return;
+      const dx=e.clientX-spinGrab.x,dy=e.clientY-spinGrab.y;
+      const elapsed=clamp((e.timeStamp-spinGrab.time)/1000,.008,.1);
+      const delta=dx*TAU/Math.max(180,Math.min(host!.clientWidth,380));
+      spinGrab.velocity=.42*spinGrab.velocity+.58*delta/elapsed;
+      spinGrab.moved=spinGrab.moved||Math.abs(dx)+Math.abs(dy)>1.5;
+      spinGrab.x=e.clientX;spinGrab.y=e.clientY;spinGrab.time=e.timeStamp;
+      // Turn the object itself around its own axis. Up/down changes the
+      // viewpoint, so users can still look into either end.
+      model.rotation.y+=delta;
+      if(Math.abs(dy)>0){
+        const pos=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+        pos.phi=clamp(pos.phi-dy*Math.PI/Math.max(280,host!.clientHeight),.05,Math.PI-.05);
+        camera.position.copy(new THREE.Vector3().setFromSpherical(pos).add(controls.target));
+        camera.lookAt(controls.target);
+      }
+      updateSpinDebug();invalidate();
+    }
     function setMode(value:boolean){
       manual=value;controls.enabled=value;
       canvas.style.touchAction=value?'none':'pan-y';
       canvas.tabIndex=value?0:-1;
       host!.dataset.exploring=String(value);
       setExploring(value);setDragging(false);
-      if(value){controls.update();setIsOpen(open>.07);}
-      else{grab=null;customPinch=null;touches.clear();applyStory();}
+      if(value){controls.update();setIsOpen(open>.07);startCoast(0);}
+      else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();applyStory();}
       invalidate();
     }
     function setProgress(p:number){
@@ -181,6 +241,12 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
       const moving=manual&&Math.abs(target-open)>.0007;
       if(moving){open+=(target-open)*(1-Math.exp(-15*dt));if(Math.abs(target-open)<.001)open=target;applyOpen();}
+      if(manual&&coast&&model){
+        const t=clamp((now-coast.start)/coast.duration);
+        model.rotation.y=coast.angle+(coast.end-coast.angle)*(1-(1-t)**3);
+        if(t>=1){model.rotation.y=coast.front;stopCoast();}
+        updateSpinDebug();
+      }
       if(manual)controls.update();
       // The soft key always remains screen-left, including free orbit.
       const q=camera.quaternion;
@@ -188,7 +254,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       rim.position.copy(new THREE.Vector3(3,3,-4).applyQuaternion(q));
       fill.position.copy(new THREE.Vector3(4,-1,3).applyQuaternion(q));
       renderer.render(scene,camera);
-      if(moving)invalidate();
+      if(moving||coast)invalidate();
       if(!resized&&model){resized=true;setReady(true);}
     }
     function invalidate(){if(!raf&&!disposed&&visible)raf=requestAnimationFrame(tick);}
@@ -201,21 +267,21 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
     const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
-    let grab:{id:number;startY:number;initial:number;startX:number;moved:boolean}|null=null;
+    let grab:{id:number;startY:number;initial:number;startX:number;startTime:number;moved:boolean}|null=null;
     const touches=new Map<number,THREE.Vector2>();
     let customPinch:{distance:number;radius:number}|null=null;
     function onDown(e:PointerEvent){
       if(!manual)return;
       if(e.pointerType==='touch'){
         touches.set(e.pointerId,new THREE.Vector2(e.clientX,e.clientY));
-        if(grab&&touches.size===2){
+        if((grab||spinGrab)&&touches.size===2){
           const pts=[...touches.values()];
           customPinch={distance:Math.max(1,pts[0].distanceTo(pts[1])),radius:camera.position.distanceTo(controls.target)};
-          grab=null;setDragging(false);controls.enabled=false;
+          grab=null;spinGrab=null;stopCoast();setDragging(false);controls.enabled=false;
           canvas.setPointerCapture(e.pointerId);return;
         }
       }
-      if(grab||customPinch||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
+      if(grab||spinGrab||customPinch||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
       const rect=canvas.getBoundingClientRect();
       pointer.set((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height*2-1));
       scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
@@ -224,9 +290,10 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       const hits=ray.intersectObjects([base,lid],true);
       let hit:THREE.Object3D|null=hits[0]?.object??null;
       while(hit&&hit!==base&&hit!==lid)hit=hit.parent;
-      if(hit!==lid)return;
+      stopCoast();
       controls.enabled=false;
-      grab={id:e.pointerId,startY:e.clientY,startX:e.clientX,initial:open,moved:false};
+      if(hit===lid)grab={id:e.pointerId,startY:e.clientY,startX:e.clientX,startTime:e.timeStamp,initial:open,moved:false};
+      else{spinGrab={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,velocity:0,moved:false};host!.dataset.spinState='dragging';}
       canvas.setPointerCapture(e.pointerId);
       setDragging(true);
     }
@@ -239,9 +306,16 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
         camera.position.copy(camera.position.clone().sub(controls.target).setLength(radius).add(controls.target));
         controls.update();invalidate();return;
       }
+      if(spinGrab?.id===e.pointerId){moveSpin(e);return;}
       if(grab?.id!==e.pointerId)return;
-      const dy=grab.startY-e.clientY;
-      if(Math.abs(dy)>7||Math.abs(grab.startX-e.clientX)>7)grab.moved=true;
+      const dy=grab.startY-e.clientY,dx=e.clientX-grab.startX;
+      // A sideways flick on the cap spins the whole holder; a deliberate
+      // vertical pull operates the lid. This avoids a dead spot on the cap.
+      if(!grab.moved&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.35){
+        spinGrab={id:grab.id,x:grab.startX,y:grab.startY,time:grab.startTime,velocity:0,moved:false};
+        grab=null;host!.dataset.spinState='dragging';moveSpin(e);return;
+      }
+      if(Math.abs(dy)>7||Math.abs(dx)>10)grab.moved=true;
       if(grab.moved)setOpen(grab.initial+dy/Math.max(112,host!.clientHeight*.26),true);
     }
     function onEnd(e:PointerEvent){
@@ -249,8 +323,14 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       touches.delete(e.pointerId);
       if(customPinch){
         if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
-        if(!touches.size){customPinch=null;controls.enabled=true;invalidate();}
+        if(!touches.size){customPinch=null;controls.enabled=true;startCoast(0);invalidate();}
         return;
+      }
+      if(spinGrab?.id===e.pointerId){
+        const v=e.type==='pointercancel'||e.timeStamp-spinGrab.time>115?0:spinGrab.velocity;
+        spinGrab=null;controls.enabled=true;setDragging(false);
+        if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+        startCoast(v);return;
       }
       if(grab?.id!==e.pointerId)return;
       if(e.type!=='pointercancel'&&!grab.moved)setOpen(target>.5?0:1);
@@ -258,7 +338,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       else if(target>.955)setOpen(1);
       grab=null;controls.enabled=true;setDragging(false);
       if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
-      invalidate();
+      startCoast(0);invalidate();
     }
     function onKey(e:KeyboardEvent){
       if(!manual)return;
@@ -285,7 +365,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
     canvas.addEventListener('webglcontextlost',lost);
     controlsRef.current={
       toggle:()=>setOpen(target>.5?0:1),
-      reset:()=>{setOpen(0);resetPosition();if(model)model.rotation.y=0;invalidate();},
+      reset:()=>{stopCoast();setOpen(0);resetPosition();if(model)model.rotation.y=facingAngle();updateSpinDebug();invalidate();},
       explore:()=>{if(available)setMode(!manual);}
     };
     invalidate();
@@ -303,7 +383,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
   return <>
     <div className="gj-hybrid-host" data-ready={ready?'true':undefined} data-exploring={exploring?'true':'false'} data-dragging={dragging?'true':'false'} ref={mount}/>
     {ready&&!unsupported&&canExplore&&<div className="gj-hybrid-actions">
-      {exploring&&<><span className="gj-hybrid-hint">turn · pinch · pull</span><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.toggle()}>{isOpen?'close':'open'}</button><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.reset()}>reset</button></>}
+      {exploring&&<><span className="gj-hybrid-hint">flick · pinch · pull</span><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.toggle()}>{isOpen?'close':'open'}</button><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.reset()}>reset</button></>}
       <button type="button" className="gj-hybrid-explore" aria-pressed={exploring} onClick={()=>controlsRef.current?.explore()}>{exploring?'back to scroll':'Play with the Bamboo'}</button>
     </div>}
   </>;
