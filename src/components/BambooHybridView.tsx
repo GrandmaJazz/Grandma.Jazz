@@ -145,11 +145,14 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
           if(mat.transparent){mat.depthWrite=false;mat.alphaTest=.025;obj.renderOrder=2;}
         }
       });
-      scene.add(model);setProgress(progressRef.current,rotationProgressRef.current);invalidate();
+      scene.add(model);setProgress(progressRef.current,rotationProgressRef.current);
     },undefined,()=>{if(!disposed){setUnsupported(true);onFailure();}});
 
     let disposed=false,raf=0,last=0,open=0,target=0,resized=false;
     let progress=progressRef.current,rotationProgress=rotationProgressRef.current,manual=false,visible=true,available=false;
+    // Only resize/entry changes these layout dimensions, not each scroll frame.
+    let storyViewport={leftWidth:1,leftHeight:1,wide:1,high:1};
+    let storyProjectionKey='',storyPoseKey='',bufferWidth=0,bufferHeight=0;
     let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
     let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -172,33 +175,40 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       if(!model||manual)return;
       // Pull back from genuinely microscopic surface detail; then keep
       // the whole object comfortably framed while its seam comes together.
-      const leftWidth=host!.parentElement?.clientWidth??host!.clientWidth;
-      const leftHeight=host!.parentElement?.clientHeight??host!.clientHeight;
+      const {leftWidth,leftHeight,wide,high}=storyViewport;
       const aspect=Math.max(.1,leftWidth/leftHeight);
-      const wide=host!.clientWidth,high=host!.clientHeight;
-      // A fixed-size cinematic framebuffer removes the one-frame flash
-      // from resizing at the macro-to-silhouette boundary. Projection
-      // smoothly restores the original left-hand frame instead.
-      if(wide>leftWidth+1){
-        // Preserve the left panel’s scale and vertical center throughout,
-        // while the extended transparent camera reveals the real upper arc.
-        const drift=wide>=768?(wide-leftWidth)*.46*(1-smooth(progress/.23)):0;
-        const upper=Math.max(0,high-leftHeight);
-        camera.zoom=leftHeight/high;
-        // Lower the opening rim so the hint begins at the café buttons,
-        // never underneath the café description. No change after the reveal.
-        const lift=(wide<768?18:0)*(1-smooth(progress/.23));
-        camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
-      }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
-      const fit=Math.max(1,.28/aspect);
-      const d=curve(progress,1)* (1+(fit-1)*smooth(progress/.39));
-      const y=curve(progress,2),e=curve(progress,3);
-      camera.position.set(.075*d,y+e,.997*d);
-      controls.target.set(curve(progress,5),y,curve(progress,6));
-      camera.lookAt(controls.target);
+      // The cover already turns during the approach, but the camera and
+      // collar stay exactly on their first native-scroll key. Don't calculate
+      // that static pose afresh on every micro step of the early body spin.
+      const poseKey=[progress,leftWidth,leftHeight,wide,high].join(':');
+      const poseChanged=storyPoseKey!==poseKey;
+      if(poseChanged){
+        storyPoseKey=poseKey;
+        const phase=smooth(progress/.23);
+        const projectKey=[leftWidth,leftHeight,wide,high,phase].join(':');
+        // Projection changes only during the macro framing transition;
+        // after .23 the matrix is constant, even though camera pose moves.
+        if(storyProjectionKey!==projectKey){
+          storyProjectionKey=projectKey;
+          if(wide>leftWidth+1){
+            const drift=wide>=768?(wide-leftWidth)*.46*(1-phase):0;
+            const upper=Math.max(0,high-leftHeight);
+            camera.zoom=leftHeight/high;
+            const lift=(wide<768?18:0)*(1-phase);
+            camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
+          }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
+        }
+        const fit=Math.max(1,.28/aspect);
+        const d=curve(progress,1)*(1+(fit-1)*smooth(progress/.39));
+        const y=curve(progress,2),e=curve(progress,3);
+        camera.position.set(.075*d,y+e,.997*d);
+        controls.target.set(curve(progress,5),y,curve(progress,6));
+        camera.lookAt(controls.target);
+      }
       model.rotation.y=curve(rotationProgress,4);
       host!.dataset.storyTurn=model.rotation.y.toFixed(5);
       host!.dataset.rotationProgress=rotationProgress.toFixed(5);
+      if(!poseChanged)return;
       // Match motion to finger travel precisely. The lid is fully clear
       // at first and moves directly with scroll through the fit interval.
       const travel=clamp((progress-.39)/.40);
@@ -212,8 +222,8 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       host!.dataset.progress=progress.toFixed(4);
       host!.dataset.lid=open.toFixed(4);
       // Feather only the deliberate extreme macro edges, not the silhouette.
-      host!.style.setProperty('--gj-macro-feather',(4*(1-smooth(progress/.36))).toFixed(2)+'%');
-      invalidate();
+      const feather=(4*(1-smooth(progress/.36))).toFixed(2)+'%';
+      if(host!.style.getPropertyValue('--gj-macro-feather')!==feather)host!.style.setProperty('--gj-macro-feather',feather);
     }
     function facingAngle(){
       return Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);
@@ -261,7 +271,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       host!.dataset.exploring=String(value);
       setExploring(value);setDragging(false);
       onExploreChange.current?.(value);
-      if(value){resize();controls.update();setIsOpen(open>.07);startCoast(0);}
+      if(value){storyPoseKey='';storyProjectionKey='';resize();controls.update();setIsOpen(open>.07);startCoast(0);}
       else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();resize();applyStory();}
       invalidate();
     }
@@ -270,7 +280,23 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       const next=progress>=.80;
       if(next!==available){available=next;setCanExplore(next);}
       if(!next&&manual)setMode(false);
-      if(!manual)applyStory();
+      if(!manual){
+        applyStory();
+        // The parent calls this in its single scroll-animation frame. Drawing
+        // now removes the extra queued RAF that lagged native Safari scrolling.
+        if(raf){cancelAnimationFrame(raf);raf=0;}
+        renderFrame();
+      }
+    }
+    const keyVector=new THREE.Vector3(),rimVector=new THREE.Vector3(),fillVector=new THREE.Vector3();
+    function renderFrame(){
+      if(disposed||!visible||!model)return;
+      const q=camera.quaternion;
+      key.position.copy(keyVector.set(-4.5,5,5).applyQuaternion(q));
+      rim.position.copy(rimVector.set(3,3,-4).applyQuaternion(q));
+      fill.position.copy(fillVector.set(4,-1,3).applyQuaternion(q));
+      renderer.render(scene,camera);
+      if(!resized){resized=true;setReady(true);}
     }
     function tick(now:number){
       raf=0;if(disposed||!visible)return;
@@ -292,14 +318,8 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         host!.dataset.playRadius=radius.toFixed(4);
         host!.dataset.playLid=open.toFixed(4);
       }
-      // The soft key always remains screen-left, including free orbit.
-      const q=camera.quaternion;
-      key.position.copy(new THREE.Vector3(-4.5,5,5).applyQuaternion(q));
-      rim.position.copy(new THREE.Vector3(3,3,-4).applyQuaternion(q));
-      fill.position.copy(new THREE.Vector3(4,-1,3).applyQuaternion(q));
-      renderer.render(scene,camera);
+      renderFrame();
       if(moving||coast)invalidate();
-      if(!resized&&model){resized=true;setReady(true);}
     }
     function invalidate(){if(!raf&&!disposed&&visible)raf=requestAnimationFrame(tick);}
     apiRef.current={setProgress,setVisible:value=>{visible=value;if(value)invalidate();}};
@@ -317,8 +337,9 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         host!.style.setProperty('--gj-play-left-width',art.clientWidth+'px');
       }
       const width=Math.max(1,host!.clientWidth),height=Math.max(1,host!.clientHeight);
-      renderer.setSize(width,height,false);
+      if(width!==bufferWidth||height!==bufferHeight){renderer.setSize(width,height,false);bufferWidth=width;bufferHeight=height;}
       const leftWidth=Math.min(width,art.clientWidth);
+      storyViewport={leftWidth,leftHeight:Math.max(1,art.clientHeight),wide:width,high:height};
       if(manual){
         const artRect=art.getBoundingClientRect(),hostRect=host!.getBoundingClientRect();
         const reserve=parseFloat(getComputedStyle(host!).getPropertyValue('--gj-play-control-reserve'))||0;
@@ -328,8 +349,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         const projection=bambooPlayProjection(width,height,leftWidth,leftHeight,offsetX,offsetY);
         camera.zoom=projection.zoom;
         camera.setViewOffset(width,height,projection.x,projection.y,width,height);
-      }else if(width>leftWidth+1)camera.setViewOffset(width,height,(width-leftWidth)/2,0,width,height);
-      else {camera.zoom=1;camera.clearViewOffset();camera.aspect=width/height;camera.updateProjectionMatrix();}
+      }
       if(!manual)applyStory();invalidate();
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();

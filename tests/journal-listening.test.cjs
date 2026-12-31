@@ -22,8 +22,10 @@ test("Journal listens only after an explicit record choice and has a quiet exit"
   assert.match(source, /onClose=/);
 });
 
-test("Journal continuity does not silently replace the music gate in other destinations", () => {
-  for (const path of ["src/app/products/page.tsx", "src/app/my-tickets/page.tsx", "src/app/booking/[eventId]/page.tsx"]) {
+test("Approved optional Journal and Counter music preserve booking and ticket music gates", () => {
+  for (const path of ["src/app/my-tickets/page.tsx", "src/app/booking/[eventId]/page.tsx"]) {
     assert.match(read(path), /<MusicProtectedRoute>/);
   }
+  assert.doesNotMatch(read("src/app/products/page.tsx"), /MusicProtectedRoute/);
+  assert.match(read("src/app/products/page.tsx"), /<CounterMusicInvitation\s*\/>/);
 });

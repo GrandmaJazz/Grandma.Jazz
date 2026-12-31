@@ -12,7 +12,8 @@
 import Link from 'next/link';
 import { ProductsBrowser, type BrowsableProduct } from '@/components/ProductsBrowser';
 import { AnimatedSection } from '@/components/AnimatedSection';
-import { MusicProtectedRoute } from '@/components/MusicProtectedRoute';
+import { CounterMusicInvitation } from '@/components/CounterMusicInvitation';
+import './counter.css';
 import Contact from '@/components/Contact';
 import { serializeJsonLd } from '@/lib/structuredData';
 
@@ -62,7 +63,7 @@ export default async function ProductsPage() {
   const products = await getProducts();
 
   return (
-    <MusicProtectedRoute>
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd }}
@@ -74,36 +75,20 @@ export default async function ProductsPage() {
         />
       )}
 
-      <div className="min-h-screen pt-24 pb-16 bg-[#181818] relative overflow-hidden">
-        {/* Ambient background elements */}
-        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-40 mix-blend-soft-light">
-          <div className="absolute top-0 left-0 w-1/3 h-1/2 rounded-full bg-[#7c4d33]/10 blur-[150px] transform -translate-x-1/2"></div>
-          <div className="absolute bottom-0 right-0 w-1/2 h-1/2 rounded-full bg-[#B49B73]/10 blur-[180px] transform translate-x-1/4"></div>
-        </div>
-
-        {/* Noise texture overlay */}
-        <div
-          className="absolute inset-0 opacity-20 mix-blend-overlay pointer-events-none"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
-            backgroundSize: '150px',
-            backgroundRepeat: 'repeat',
-          }}
-        />
-
-        {/* Header */}
-        <AnimatedSection animation="fadeIn" className="pt-2 pb-6 px-4 relative">
-          <div className="max-w-4xl mx-auto text-center">
-            <h1 className="gj-display-title mb-4">
-              Shop <span className="gj-title-accent">All</span>
-            </h1>
-            <div className="h-0.5 bg-gradient-to-r from-transparent via-[#7c4d33] to-transparent w-48 mx-auto"></div>
+      <div className="gj-counter min-h-screen">
+        <header className="gj-counter-intro">
+          <h1 className="gj-display-title">The <span className="gj-title-accent">counter.</span></h1>
+          <div className="gj-counter-intro-line">
+            <p>Made to be kept.</p>
+            <CounterMusicInvitation />
           </div>
-        </AnimatedSection>
+        </header>
+
+        <ProductsBrowser products={products} />
 
         {/* Intro copy — real words on the page, for people and for Google */}
-        <AnimatedSection animation="fadeIn" className="px-4 relative">
-          <div className="gj-section-copy max-w-3xl mx-auto mb-4">
+        <AnimatedSection animation="fadeIn" className="gj-counter-story px-4 relative">
+          <div className="gj-section-copy max-w-3xl mx-auto">
             <p>
               Everything here is <strong className="gj-copy-highlight">made to be kept</strong>. Bamboo holders hand-carved by family in Thailand,
               grinders and trays that outlast the thing they replaced, Phuket-roasted coffee,
@@ -131,10 +116,9 @@ export default async function ProductsPage() {
           </div>
         </AnimatedSection>
 
-        <ProductsBrowser products={products} />
       </div>
       <Contact />
-    </MusicProtectedRoute>
+    </>
   );
 }
 

@@ -54,8 +54,19 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    let lines:Array<{elements:HTMLElement[];beatIndex:number;relativeY:number}>=[];
    let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
    let stackCenters=new Map<number,number[]>();
-   let centers:number[]=[];
-   let totalTravel=1;
+   let centers:number[]=[],halfHeights:number[]=[];
+   let totalTravel=1,measurementKey='';
+   // Repeated identical inline writes force WebKit style invalidation, even
+   // when a word is parked outside its entrance/exit zone. Cache exact values.
+   const styles=new WeakMap<HTMLElement,Map<string,string>>();
+   function write(el:HTMLElement,name:string,value:string){
+     let values=styles.get(el);if(!values){values=new Map();styles.set(el,values);}
+     if(values.get(name)===value)return;
+     values.set(name,value);el.style.setProperty(name,value);
+   }
+   function setData(el:HTMLElement,key:string,value:string){
+     if(el.dataset[key]!==value)el.dataset[key]=value;
+   }
    const pressIndex=beats.findIndex(b=>b.classList.contains('gj-macro-press-beat'));
    const actionIndex=beats.findIndex(b=>b.classList.contains('gj-macro-action-beat'));
    function offsetInRibbon(el:HTMLElement){
@@ -69,7 +80,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      lines=[];
      stagger=[];
      stackCenters=new Map();
-     centers=[];
+     centers=[];halfHeights=[];
      let cursor=0,previousTop=0;
      for(const [beatIndex,beat] of beats.entries()){
        // Measure natural line wrapping at the current viewport/font size;
@@ -93,7 +104,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          const origin=offsetInRibbon(beat)+beat.offsetHeight*.5;
          stackCenters.set(beatIndex,marks.map(el=>offsetInRibbon(el)+el.offsetHeight*.5-origin));
        }
-       const top=-beat.offsetHeight*.5;
+       const top=-beat.offsetHeight*.5;halfHeights.push(-top);
        if(beatIndex===actionIndex&&pressIndex>=0){
          // The press and calls to action occupy a single final composition.
          // At the last scroll pixel their centers are 28% / 73% of the panel.
@@ -122,7 +133,11 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      // later lines follow. The same mirrored curve is used above 25%.
      const lineFlight=viewportHeight*.22;
      for(const [i,beat] of beats.entries()){
-       const center=viewportHeight*.5+centers[i]-position;
+       const rawCenter=viewportHeight*.5+centers[i]-position;
+       // Park fully clipped beats beyond their actual content, including all
+       // possible line/stack flight. Their visible trajectories are unchanged.
+       const outside=halfHeights[i]*2+lineFlight+24;
+       const center=clamp(rawCenter,-outside,viewportHeight+outside);
        const relative=center/viewportHeight;
        const isPress=i===pressIndex,isActions=i===actionIndex,isFinal=isPress||isActions;
        const stack=stackCenters.get(i);
@@ -132,8 +147,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length,isActions);
          stackOffset=(stack[0]+last)*.5;
        }
-       beat.dataset.active=relative>.12&&relative<.9?'true':'false';
-       beat.style.setProperty('--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
+       setData(beat,'active',relative>.12&&relative<.9?'true':'false');
+       write(beat,'--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
        for(const {elements,beatIndex,relativeY} of lines){
          if(beatIndex!==i)continue;
          const y=(center+relativeY)/viewportHeight;
@@ -141,8 +156,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          const leaving=smooth((.25-y)/.25);
          const shift=(entering-leaving)*lineFlight;
          for(const el of elements){
-           el.style.setProperty('--gj-word-y',String(shift)+'px');
-           el.style.setProperty('--gj-word-x','0px');
+           write(el,'--gj-word-y',String(shift)+'px');
+           write(el,'--gj-word-x','0px');
          }
        }
        for(const {el,beatIndex,row,rows} of stagger){
@@ -152,7 +167,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          // The press intentionally stays in the top half while the CTAs
          // assemble below. The final screen leaves together with native scroll.
          const leaving=isFinal?0:smooth((.25-markY/viewportHeight)/.25);
-         el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*(isActions?.65:1.15)-leaving*lineFlight)+'px');
+         write(el,'--gj-stagger-y',String((1-arrive)*viewportHeight*(isActions?.65:1.15)-leaving*lineFlight)+'px');
        }
      }
    }
@@ -194,7 +209,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      copyPainted=-1;schedule();
    };
-   function measure(){
+   function measure(force=false){
      if(disposed||!track||!pin)return;
      // Stable svh measurement, no layout reads on scroll. Re-measure only
      // when the layout actually changes (orientation or record intro reveal).
@@ -204,7 +219,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
 
      const header=document.querySelector<HTMLElement>('.gj-header-bar');
      if(header&&header.offsetHeight)headerHeight=header.offsetHeight+12;
-     measureWords();
+     // Safari's address bar can dispatch resize events during a slow swipe
+     // without changing any svh geometry. Don't remeasure every text line.
+     const nextKey=[start,distance,pin.offsetWidth,pin.offsetHeight,ribbon?.offsetWidth??0,ribbon?.offsetHeight??0,headerHeight].join(':');
+     if(force||nextKey!==measurementKey){measurementKey=nextKey;measureWords();}
      onScroll();
    }
    function onScroll(){
@@ -216,17 +234,18 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      const localScroll=Math.max(0,window.scrollY-start);
      const titleLabel=clamp(localScroll/Math.max(1,headerHeight));
-     track!.style.setProperty('--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
-     track!.style.setProperty('--gj-eyebrow-opacity',String(1-titleLabel));
+     write(track!,'--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
+     write(track!,'--gj-eyebrow-opacity',String(1-titleLabel));
      const root=document.documentElement;
      // The café now comes first. Let the desktop header leave *before* the
      // macro begins; on compact screens it is already hidden by native scroll.
      // Never reset it to zero at the boundary and flash the logo back in.
      if(window.scrollY>=start-headerHeight&&window.scrollY<=start+distance+2){
-       root.dataset.gjBambooHeader='true';
+       setData(root,'gjBambooHeader','true');
        const out=window.innerWidth<1050?headerHeight:clamp(window.scrollY-start+headerHeight,0,headerHeight);
-       root.style.setProperty('--gj-bamboo-header-y',String(-out)+'px');
-       root.style.setProperty('--gj-bamboo-header-opacity',String(1-out/headerHeight));
+       const y=String(-out)+'px',opacity=String(1-out/headerHeight);
+       if(root.style.getPropertyValue('--gj-bamboo-header-y')!==y)root.style.setProperty('--gj-bamboo-header-y',y);
+       if(root.style.getPropertyValue('--gj-bamboo-header-opacity')!==opacity)root.style.setProperty('--gj-bamboo-header-opacity',opacity);
      }else{
        delete root.dataset.gjBambooHeader;
        root.style.removeProperty('--gj-bamboo-header-y');
@@ -234,12 +253,12 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      if(!visible)return;
      const progress=clamp(localScroll/distance);
-     track!.style.setProperty("--gj-macro-progress",String(progress));
+     write(track!,"--gj-macro-progress",String(progress));
      // Only the macro can bleed through the editorial copy. Restore the
      // original isolated left viewport before the whole-object reveal.
-     track!.dataset.macroWide=String(progress<.30);
+     setData(track!,'macroWide',String(progress<.30));
      const glass=1-clamp((progress-.12)/.16);
-     track!.style.setProperty("--gj-macro-glass",String(glass*glass*(3-2*glass)));
+     write(track!,"--gj-macro-glass",String(glass*glass*(3-2*glass)));
      desiredProgress=progress;progressRef.current=progress;
      desiredRotationProgress=bambooRotationProgress(progress,bambooEntryProgress(window.scrollY,start,viewportHeight));
      rotationProgressRef.current=desiredRotationProgress;
@@ -252,15 +271,16 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(visible){paintedProgress=-1;measure();schedule();}
    },{rootMargin:'100% 0px 100% 0px'});
    observer.observe(track);
-   const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);const previous=track.closest("section")?.previousElementSibling;if(previous)resize.observe(previous);
+   const resize=new ResizeObserver(()=>measure());resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);const previous=track.closest("section")?.previousElementSibling;if(previous)resize.observe(previous);
    track.addEventListener('focusin',onFocus);
    const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');
        document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');}else{measure();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
-   window.addEventListener('resize',measure,{passive:true});
-   window.addEventListener('orientationchange',measure);
+   const onResize=()=>measure(),onOrientation=()=>measure(true);
+   window.addEventListener('resize',onResize,{passive:true});
+   window.addEventListener('orientationchange',onOrientation);
    motion.addEventListener('change',motionChanged);
-   document.fonts?.ready.then(measure).catch(()=>{});
+   document.fonts?.ready.then(()=>measure(true)).catch(()=>{});
    measure();
    return()=>{
      disposed=true;exploreChangeRef.current=null;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
