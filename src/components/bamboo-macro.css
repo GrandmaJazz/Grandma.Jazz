@@ -474,13 +474,17 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-unified-glass{
   display:block;position:absolute;z-index:4;top:calc(-1 * var(--gj-macro-overhang));left:0;width:100vw;bottom:0;pointer-events:none;
   background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(15px)!important;backdrop-filter:blur(15px)!important;
-  mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 40%,rgba(0,0,0,.18) 48%,rgba(0,0,0,.60) 60%,black 78%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.8) 6%,black 12%,black 18%,rgba(0,0,0,.6) 24%,transparent 36%);
-  -webkit-mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 40%,rgba(0,0,0,.18) 48%,rgba(0,0,0,.60) 60%,black 78%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.8) 6%,black 12%,black 18%,rgba(0,0,0,.6) 24%,transparent 36%);
-  mask-composite:intersect,add;-webkit-mask-composite:source-in,source-over;opacity:var(--gj-macro-glass);
+  /* Single continuous, smoothly eased optical field avoids Safari's
+     overlapping mask-composite seams. Mild alpha dithering reduces banding. */
+  mask-image:url('/images/bamboo-roof/glass-field-desktop.png');
+  -webkit-mask-image:url('/images/bamboo-roof/glass-field-desktop.png');
+  mask-size:100% 100%;-webkit-mask-size:100% 100%;
+  mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;
+  mask-composite:add;-webkit-mask-composite:source-over;opacity:var(--gj-macro-glass);
  }
  @media(max-width:768px){.gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-unified-glass{
-  mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 33%,rgba(0,0,0,.18) 42%,rgba(0,0,0,.65) 56%,black 72%),linear-gradient(180deg,transparent,rgba(0,0,0,.8) 6%,black 12%,black 18%,rgba(0,0,0,.6) 24%,transparent 36%);
-  -webkit-mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 33%,rgba(0,0,0,.18) 42%,rgba(0,0,0,.65) 56%,black 72%),linear-gradient(180deg,transparent,rgba(0,0,0,.8) 6%,black 12%,black 18%,rgba(0,0,0,.6) 24%,transparent 36%);
+  mask-image:url('/images/bamboo-roof/glass-field-phone.png');
+  -webkit-mask-image:url('/images/bamboo-roof/glass-field-phone.png');
  }}
 }
 
@@ -497,4 +501,24 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
 
 @media(prefers-reduced-motion:no-preference){
  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{object-position:center top}
+}
+
+/* Feather the actual camera edge too: the virtual glass cannot expose
+   a hard top edge when the photoreal macro extends under the café. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host:not([data-exploring=true]) canvas,
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{
+  mask-image:url('/images/bamboo-roof/camera-feather-desktop.png'),linear-gradient(rgba(0,0,0,calc(1 - var(--gj-macro-glass))),rgba(0,0,0,calc(1 - var(--gj-macro-glass))));
+  -webkit-mask-image:url('/images/bamboo-roof/camera-feather-desktop.png'),linear-gradient(rgba(0,0,0,calc(1 - var(--gj-macro-glass))),rgba(0,0,0,calc(1 - var(--gj-macro-glass))));
+  mask-size:100% 100%;-webkit-mask-size:100% 100%;
+  mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;
+  mask-composite:add;-webkit-mask-composite:source-over;
+ }
+ @media(max-width:768px){
+  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host:not([data-exploring=true]) canvas,
+  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{
+   mask-image:url('/images/bamboo-roof/camera-feather-phone.png'),linear-gradient(rgba(0,0,0,calc(1 - var(--gj-macro-glass))),rgba(0,0,0,calc(1 - var(--gj-macro-glass))));
+   -webkit-mask-image:url('/images/bamboo-roof/camera-feather-phone.png'),linear-gradient(rgba(0,0,0,calc(1 - var(--gj-macro-glass))),rgba(0,0,0,calc(1 - var(--gj-macro-glass))));
+  }
+ }
 }
