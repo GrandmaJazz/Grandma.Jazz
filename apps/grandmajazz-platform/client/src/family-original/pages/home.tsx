@@ -446,7 +446,7 @@ export default function Home() {
             className={`gj-cta family-secondary-action brick-wall-toggle${hasSubmitted ? " family-wall-invite family-member-wall-action" : " family-primary-action"}`}
             data-testid="button-toggle-wall"
           >
-            <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Create your brick, dear →") : "See the family"}</span>
+            <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Join the family, dear.") : "See the family"}</span>
           </button>}
           {isExistingMember && !arrivalActive && (
             <button type="button" className="family-access-link" onClick={() => void signOut()}>Sign out on this device</button>
