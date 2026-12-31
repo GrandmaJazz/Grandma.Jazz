@@ -20,7 +20,7 @@ test('scroll styles compare exact prior values before invalidating WebKit style 
  assert.match(stage,/write\(lineBeat,property,String\(shift\)\+'px'\)/);
 });
 test('stable viewport geometry does not cause redundant buffer or text-layout invalidation',()=>{
- assert.match(view,/if\(width!==bufferWidth\|\|height!==bufferHeight\)\{renderer\.setSize/);
+ assert.match(view,/if\(bufferKey===frame.key\)return/);
  assert.match(view,/if\(storyProjectionKey!==projectKey\)/);
  assert.match(stage,/if\(force\|\|nextKey!==measurementKey\)\{measurementKey=nextKey;measureWords\(\);/);
  assert.match(stage,/const outside=halfHeights\[i\]\*2\+lineFlight\+24/);
@@ -56,4 +56,11 @@ test('native scroll sampling reads freshest offset before the shared frame and i
  assert.match(stage,/addEventListener\('touchstart',onNativeTouch,\{passive:true\}\)/);
  assert.match(stage,/removeEventListener\('touchstart',onNativeTouch\)/);
  assert.doesNotMatch(paint,/getBoundingClientRect|offsetHeight|clientWidth|preventDefault/);
+});
+
+test('compact mobile story framebuffer crops only transparent space at full pixel density',()=>{
+ assert.match(view,/storyViewport.wide<768&&storyViewport.high>=storyViewport.wide\*1.25&&\(croppedStory\?progress>.33:progress>=.38\)/);
+ assert.match(view,/renderer.setDrawingBufferSize\(frame.pixelWidth\/storyPixelRatio\+1e-6,frame.pixelHeight\/storyPixelRatio\+1e-6,storyPixelRatio\)/);
+ assert.match(view,/camera.setViewOffset\(wide,high,\(wide-leftWidth\)\/2-drift,-upper\*\.5\+lift\+frame.viewTop,frame.viewWidth,frame.viewHeight\)/);
+ assert.match(view,/croppedStory=false;useDrawFrame\(fullFrame\)/);
 });

@@ -76,7 +76,8 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     let renderer:THREE.WebGLRenderer;
     try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}
     catch{setUnsupported(true);onFailure();return;}
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+    const storyPixelRatio=Math.min(window.devicePixelRatio||1,1.7);
+    renderer.setPixelRatio(storyPixelRatio);
     renderer.setClearColor(0x000000,0);
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -152,7 +153,51 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     let progress=progressRef.current,rotationProgress=rotationProgressRef.current,manual=false,visible=true,available=false;
     // Only resize/entry changes these layout dimensions, not each scroll frame.
     let storyViewport={leftWidth:1,leftHeight:1,wide:1,high:1};
-    let storyProjectionKey='',storyPoseKey='',bufferWidth=0,bufferHeight=0;
+    let storyProjectionKey='',storyPoseKey='',bufferKey='',croppedStory=false;
+    type DrawFrame={key:string;cropped:boolean;wide:number;high:number;viewWidth:number;viewHeight:number;viewTop:number;cssWidth:number;cssHeight:number;cssTop:number;pixelWidth:number;pixelHeight:number};
+    function makeFrame(view:typeof storyViewport,crop:boolean):DrawFrame{
+      const {wide,high,leftWidth,leftHeight}=view;
+      const fullW=Math.floor(wide*storyPixelRatio),fullH=Math.floor(high*storyPixelRatio);
+      // Three rounds its GL viewport while the drawing buffer floors. Preserve
+      // that original one-pixel projection distinction on fractional DPR sizes.
+      const viewportW=Math.round(wide*storyPixelRatio),viewportH=Math.round(high*storyPixelRatio);
+      // The measured full holder occupies only the left column after macro.
+      // Keep a generous eight CSS-pixel safety margin and most of the black
+      // overhang margin; crop only known transparent space, not the model.
+      // Align the crop tile to a 10-CSS-pixel grid (17 framebuffer pixels
+      // at the original 1.7 DPR). This avoids fractional compositor scaling
+      // at the transition on the common high-density phone widths.
+      const cropWidth=Math.ceil((leftWidth+8)/10)*10;
+      const cropTop=Math.floor(Math.max(0,high-leftHeight)*.75/10)*10;
+      const pixelWidth=crop?Math.min(fullW,Math.round(cropWidth*storyPixelRatio)):fullW;
+      const pixelTop=crop?Math.min(fullH-1,Math.round(cropTop*storyPixelRatio)):0;
+      const pixelHeight=fullH-pixelTop;
+      // Logical view offsets use the exact ratio of full physical pixels,
+      // so the narrower framebuffer is a tile of the *same* virtual camera.
+      return {key:[wide,high,pixelWidth,pixelHeight,pixelTop,crop].join(':'),cropped:crop,wide,high,viewWidth:crop?wide*pixelWidth/viewportW:wide,viewHeight:crop?high*pixelHeight/viewportH:high,viewTop:crop?high*(viewportH-pixelHeight)/viewportH:0,cssWidth:wide*pixelWidth/fullW,cssHeight:high*pixelHeight/fullH,cssTop:high*pixelTop/fullH,pixelWidth,pixelHeight};
+    }
+    let fullFrame=makeFrame(storyViewport,false),compactFrame=makeFrame(storyViewport,true);
+    function useDrawFrame(frame:DrawFrame){
+      if(bufferKey===frame.key)return;
+      bufferKey=frame.key;
+      if(frame.cropped){
+        // Retain the identical pixels-per-CSS-pixel density; allocate a
+        // smaller physical surface once at the phase boundary, not per frame.
+        renderer.setDrawingBufferSize(frame.pixelWidth/storyPixelRatio+1e-6,frame.pixelHeight/storyPixelRatio+1e-6,storyPixelRatio);
+        canvas.style.position='absolute';canvas.style.left='0px';canvas.style.top=(100*frame.cssTop/frame.high)+'%';
+        canvas.style.width=(100*frame.cssWidth/frame.wide)+'%';canvas.style.height=(100*frame.cssHeight/frame.high)+'%';
+      }else{
+        renderer.setSize(frame.wide,frame.high,false);
+        for(const name of ['position','left','top','width','height'])canvas.style.removeProperty(name);
+      }
+      host!.dataset.storyFramebuffer=frame.cropped?'compact':'full';
+    }
+    function getStoryFrame(){
+      // Hysteresis avoids repeatedly reallocating if the visitor reverses
+      // around the seam. Macro frost and manual Play always keep full canvas.
+      croppedStory=storyViewport.wide<768&&storyViewport.high>=storyViewport.wide*1.25&&(croppedStory?progress>.33:progress>=.38);
+      return croppedStory?compactFrame:fullFrame;
+    }
     let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
     let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -180,12 +225,13 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       // The cover already turns during the approach, but the camera and
       // collar stay exactly on their first native-scroll key. Don't calculate
       // that static pose afresh on every micro step of the early body spin.
-      const poseKey=[progress,leftWidth,leftHeight,wide,high].join(':');
+      const frame=getStoryFrame();useDrawFrame(frame);
+      const poseKey=[progress,leftWidth,leftHeight,wide,high,frame.key].join(':');
       const poseChanged=storyPoseKey!==poseKey;
       if(poseChanged){
         storyPoseKey=poseKey;
         const phase=smooth(progress/.23);
-        const projectKey=[leftWidth,leftHeight,wide,high,phase].join(':');
+        const projectKey=[leftWidth,leftHeight,wide,high,phase,frame.key].join(':');
         // Projection changes only during the macro framing transition;
         // after .23 the matrix is constant, even though camera pose moves.
         if(storyProjectionKey!==projectKey){
@@ -195,7 +241,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
             const upper=Math.max(0,high-leftHeight);
             camera.zoom=leftHeight/high;
             const lift=(wide<768?18:0)*(1-phase);
-            camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
+            camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift+frame.viewTop,frame.viewWidth,frame.viewHeight);
           }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
         }
         const fit=Math.max(1,.28/aspect);
@@ -339,10 +385,11 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         host!.style.setProperty('--gj-play-left-width',art.clientWidth+'px');
       }
       const width=Math.max(1,host!.clientWidth),height=Math.max(1,host!.clientHeight);
-      if(width!==bufferWidth||height!==bufferHeight){renderer.setSize(width,height,false);bufferWidth=width;bufferHeight=height;}
       const leftWidth=Math.min(width,art.clientWidth);
       storyViewport={leftWidth,leftHeight:Math.max(1,art.clientHeight),wide:width,high:height};
+      fullFrame=makeFrame(storyViewport,false);compactFrame=makeFrame(storyViewport,true);
       if(manual){
+        croppedStory=false;useDrawFrame(fullFrame);
         const artRect=art.getBoundingClientRect(),hostRect=host!.getBoundingClientRect();
         const reserve=parseFloat(getComputedStyle(host!).getPropertyValue('--gj-play-control-reserve'))||0;
         const leftHeight=Math.max(1,art.clientHeight-reserve);
@@ -352,7 +399,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         camera.zoom=projection.zoom;
         camera.setViewOffset(width,height,projection.x,projection.y,width,height);
       }
-      if(!manual)applyStory();invalidate();
+      if(!manual){if(model)applyStory();else useDrawFrame(fullFrame);}invalidate();
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
     const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
