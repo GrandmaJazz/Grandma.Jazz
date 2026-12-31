@@ -149,9 +149,8 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       if(!lid)return;
       lid.position.y=closedY+open*2.16;
       // Twist only after the photographed collar has physically cleared its sleeve.
-      // Free play keeps the familiar physical pull. The cinematic lid
-      // travels through an independent turn and is fully aligned before
-      // the collar enters the sleeve.
+      // Free play keeps the familiar physical pull. The circular sleeve
+      // permits the cinematic cap to turn until the exact flush closure.
       const turn=storyTurn??Math.max(0,(open-.37)/.63)*.10;
       lid.rotation.y=closedTurn+turn;
       host!.dataset.lidTurn=turn.toFixed(5);
@@ -178,11 +177,11 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       const travel=clamp((progress-.39)/.40);
       const seated=travel<.10?travel*travel/(.20*.95):(travel-.05)/.95;
       open=target=1-clamp(seated);
-      // A full extra revolution is visually identical at frame zero, so the
-      // photographic roof poster still matches. The cap turns from the first
-      // scroll pixel, decelerating naturally to a precise engraved alignment.
-      const capPhase=clamp(progress/.64);
-      applyOpen((TAU+.10)*(1-capPhase)**1.22);
+      // One measured half turn from the first scroll pixel to contact.
+      // Keep the engraving out of alignment for as long as a visible gap
+      // exists, so the final millimetre brings the two lines together.
+      const capPhase=clamp(progress/.79);
+      applyOpen(Math.PI*(1-capPhase)**1.05);
       host!.dataset.progress=progress.toFixed(4);
       host!.dataset.lid=open.toFixed(4);
       // Feather only the deliberate extreme macro edges, not the silhouette.
