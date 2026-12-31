@@ -94,8 +94,13 @@
   background: linear-gradient(110deg, #0a0a0af8 12%, #0a0a0af0 74%, #0a0a0ab3 88%, #0a0a0a00);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0 76%, transparent);
-  mask-image: linear-gradient(to bottom, #000 0 76%, transparent);
+  /* Fade the blur as well as the tint, so the wall never shows a glass edge. */
+  --family-frost-depth: linear-gradient(to bottom, transparent, #000 12px, #000 74%, transparent);
+  --family-frost-sides: linear-gradient(to right, transparent, #000 12px, #000 82%, transparent);
+  -webkit-mask-image: var(--family-frost-depth), var(--family-frost-sides);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--family-frost-depth), var(--family-frost-sides);
+  mask-composite: intersect;
 }
 .family-wall-intro h1 {
   color: #f5f1e6; font-size: clamp(2.65rem, 5.5vw, 4.375rem);
@@ -122,6 +127,7 @@
   .family-wall-intro > p { font-size: .875rem; }
   .family-wall-intro::before {
     background: linear-gradient(to bottom, #0a0a0af8 0 65%, #0a0a0ad9);
+    --family-frost-sides: linear-gradient(#000,#000);
     inset-inline: -18px;
   }
 }
