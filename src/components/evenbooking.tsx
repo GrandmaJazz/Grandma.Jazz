@@ -8,10 +8,11 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import axios from 'axios';
+import {publicHomeEndpoint} from '@/lib/publicHomeData';
 import { getFileUrl } from '@/utils/fileHelper';
 import { EVENTS_BOOKING_URL } from '@/lib/externalLinks';
 import SessionVideo from '@/components/SessionVideo';
-import { YOUTUBE_SESSION_URL } from '@/lib/businessDetails';
+import { YOUTUBE_SESSION_URL, SPOTIFY_PLAYLIST_URL } from '@/lib/businessDetails';
 
 
 // Interface for Event item
@@ -43,7 +44,7 @@ const EventBooking: React.FC = () => {
   useEffect(() => {
     const fetchActiveEvent = async () => {
       try {
-        const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/events/active`, { timeout: 8000 });
+        const response = await axios.get(publicHomeEndpoint('event'), { timeout: 8000 });
         setEventData(response.data);
       } catch (err) {
         console.warn('Active event unavailable; showing the sessions introduction.', err);
@@ -121,20 +122,20 @@ const EventBooking: React.FC = () => {
 
   return (
     <section id="event-booking" className="contain-paint">
-      <div className="bg-[#181818] px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 text-center">
+      <div className="bg-[#000000] px-6 pt-8 pb-6 sm:pt-12 sm:pb-8 text-center">
         <p className="uppercase tracking-[0.25em] text-[#B49B73]/70 text-xs sm:text-sm font-label-mono mb-3">
           {strings.eyebrow}
         </p>
         <h2 className="gj-display-title">
           <MarkedCopy text={strings.heading} accent />
         </h2>
-        <p className="gj-section-copy max-w-2xl mx-auto mt-5">
+        <p className="gj-section-copy max-w-2xl mx-auto mt-4">
           <MarkedCopy text={strings.copy} />
         </p>
-        <p className="gj-section-copy max-w-2xl mx-auto mt-5">
+        <p className="gj-section-copy max-w-2xl mx-auto mt-3">
           {strings.quiz}
         </p>
-        <p className="gj-section-copy max-w-2xl mx-auto mt-5">
+        <p className="gj-section-copy max-w-2xl mx-auto mt-3">
           {strings.film}
         </p>
         {eventData && Date.parse(eventData.eventDate) >= Date.now() - 86_400_000 && (
@@ -144,7 +145,7 @@ const EventBooking: React.FC = () => {
         )}
       </div>
       <motion.div
-        className="bg-[#181818] w-full relative px-6 min-h-[50vh] sm:min-h-0 sm:aspect-[16/9] overflow-hidden isolate"
+        className="bg-[#000000] w-full relative px-6 min-h-[50vh] sm:min-h-0 sm:aspect-[16/9] overflow-hidden isolate"
         variants={containerVariants}
         initial="visible"
         animate="visible"
@@ -183,7 +184,7 @@ const EventBooking: React.FC = () => {
           </div>
         </motion.div>
       </motion.div>
-      <div className="bg-[#181818] px-6 pt-8 pb-16 sm:pb-24 text-center">
+      <div className="bg-[#000000] px-6 pt-6 pb-8 sm:pb-12 text-center flex flex-wrap justify-center gap-4">
         <a
           href={YOUTUBE_SESSION_URL}
           target="_blank"
@@ -195,6 +196,10 @@ const EventBooking: React.FC = () => {
           </svg>
           {strings.seat} <span aria-hidden="true">→</span>
         </a>
+        <a href={SPOTIFY_PLAYLIST_URL} target="_blank" rel="noopener noreferrer" className="gj-cta gj-cta--quiet">
+              <svg className="gj-cta-icon gj-cta-icon--pulse h-5 w-5 shrink-0 [--gj-icon-brand-color:#1ED760]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.52 17.34c-.24.36-.66.48-1.02.24-2.82-1.74-6.36-2.1-10.56-1.14-.42.12-.78-.18-.9-.54-.12-.42.18-.78.54-.9 4.56-1.02 8.52-.6 11.64 1.32.42.18.54.66.3 1.02zm1.44-3.3c-.3.42-.84.6-1.26.3-3.24-1.98-8.16-2.58-11.94-1.38-.48.12-1.02-.12-1.14-.6-.12-.48.12-1.02.6-1.14C9.6 9.9 15 10.56 18.72 12.84c.36.18.54.78.24 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.3c-.6.18-1.2-.18-1.38-.72-.18-.6.18-1.2.72-1.38 4.26-1.26 11.28-1.02 15.72 1.62.54.3.72 1.02.42 1.56-.3.42-1.02.6-1.56.3z" /></svg>
+              {homeCopy(language).groove}<span aria-hidden="true">→</span>
+            </a>
       </div>
     </section>
   );

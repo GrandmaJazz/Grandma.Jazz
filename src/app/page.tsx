@@ -46,7 +46,7 @@ const CDCardCarousel = dynamic(() => import('@/components/CDCardCarousel'), {
   // already shows one spinner; flashing another identical logo here (then the
   // carousel's own data spinner) read as the loader "glitching between loads".
   // Steady black bridges to the carousel with no extra logo remount.
-  loading: () => <div className="w-full h-full bg-[#0A0A0A]" />
+  loading: () => <div className="w-full h-full bg-black" />
 });
 
 export default function Home() {
@@ -407,7 +407,7 @@ export default function Home() {
         {/* Carousel Modal */}
         {uiState.showCarousel && (
           <div 
-            className={`absolute inset-0 z-50 bg-[#0A0A0A] flex items-center justify-center transition-opacity duration-700 ${pickerFading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+            className={`absolute inset-0 z-50 bg-black flex items-center justify-center transition-opacity duration-700 ${pickerFading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
             role="dialog"
             aria-modal="true"
             aria-label={strings.choose}
@@ -424,7 +424,7 @@ export default function Home() {
               />
             </div>
             {holdLoader && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#0A0A0A]" role="status" aria-label={strings.finding}>
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black" role="status" aria-label={strings.finding}>
                 <img src="/images/Grandma-Jazz-Logo-Heavier.webp" alt="" width={220} height={72} className="w-[min(220px,55vw)] h-auto opacity-40 grayscale" />
               </div>
             )}
@@ -469,11 +469,9 @@ export default function Home() {
         data-revealing={isRevealing}
         className={`relative ${showHeroSection ? 'z-10 pointer-events-none' : 'pointer-events-auto'}`}
       >
-        <h1 className="sr-only">{strings.pageTitle}</h1>
-        {/* Record player slides away into the first words of the page:
-            headline, one CTA, one guest's voice. Product follows. */}
-        <LandingIntro />
+        {/* Real café orientation before the signature bamboo experience. */}
         <ProductStory kind="space" />
+        <LandingIntro />
         <ProductStory kind="story" />
         <ProductStory kind="ritual" />
         <Review />

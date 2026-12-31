@@ -23,7 +23,7 @@ const en = {
       cta: 'See life at Grandma’s',
     },
     story: {
-      eyebrow: 'Our Story', heading: 'It started [with] two words.',
+      eyebrow: 'Our Story', heading: 'It started with two [words].',
       copy: ['Grandma honours the people who came before us. Jazz is the ensemble made by everyone who walks through the door.', 'We built this place in 2023 around both ideas — to make people feel [welcome, seen and cared for].'],
       alt: 'Painted portraits of Grandma Jazz founders AC and Joy',
       cta: 'Why Grandma Jazz exists',
@@ -45,14 +45,14 @@ const en = {
     cta: 'Join Grandma’s Family',
   },
   sessions: {
-    eyebrow: 'The Sessions', heading: 'Come [for] the music. Stay for the people.',
+    eyebrow: 'The Sessions', heading: 'Come for the music. Stay for the [people].',
     copy: 'At Grandma Jazz, [the audience is part of the performance]. Musicians arrive, strangers listen, and sometimes something rather special happens.',
     quiz: 'On scheduled Saturdays at 4:20 pm, our free quiz brings people together in a different way.',
     film: 'Some of our musical moments are recorded in 360°, so you can take a seat from anywhere in the world.',
     fallback: 'Sessions at Grandma Jazz', whatsOn: 'See what’s on', seat: 'Take a seat in 360°', free: 'Free',
   },
   counter: {
-    eyebrow: 'From The Counter', heading: 'Take [a] little home.',
+    eyebrow: 'From The Counter', heading: 'Take a little [home].',
     copy: 'Bamboo holders carved by family, Phuket-roasted coffee, things made to last and clothes worth wearing again.',
     aside: 'Little reminders of a place you found along the way.',
     cta: 'Shop the collection', region: 'Products from the counter',
@@ -117,14 +117,14 @@ const th: typeof en = {
     cta: 'เข้าร่วมครอบครัวคุณยาย',
   },
   sessions: {
-    eyebrow: 'เซสชัน', heading: 'มาเพื่อ [ฟังเพลง] อยู่ต่อเพื่อผู้คน',
+    eyebrow: 'เซสชัน', heading: 'มาเพื่อ ฟังเพลง อยู่ต่อเพื่อ[ผู้คน]',
     copy: 'ที่ Grandma Jazz [ผู้ชมเป็นส่วนหนึ่งของการแสดง] นักดนตรีมาเล่น คนที่ไม่เคยรู้จักกันมาฟัง และบางครั้งก็เกิดช่วงเวลาพิเศษขึ้น',
     quiz: 'วันเสาร์ที่มีควิซ เวลา 16:20 น. มารู้จักเพื่อนใหม่ผ่านควิซที่เล่นได้ฟรี',
     film: 'เราบันทึกบางช่วงของการแสดงเป็นวิดีโอ 360° ให้คุณนั่งชมได้จากทุกที่',
     fallback: 'เซสชันที่ Grandma Jazz', whatsOn: 'ดูกิจกรรม', seat: 'นั่งชมแบบ 360°', free: 'ฟรี',
   },
   counter: {
-    eyebrow: 'ของจากหน้าเคาน์เตอร์', heading: 'เอา [ของติดมือ] กลับบ้านสักหน่อย',
+    eyebrow: 'ของจากหน้าเคาน์เตอร์', heading: 'เอา ของติดมือ [กลับบ้าน]สักหน่อย',
     copy: 'กระบอกไม้ไผ่ที่ครอบครัวเราแกะด้วยมือ กาแฟคั่วในภูเก็ต ของที่ทำให้ใช้ได้นาน และเสื้อผ้าที่น่าหยิบกลับมาใส่อีกครั้ง',
     aside: 'ของชิ้นเล็ก ๆ ไว้เตือนใจถึงสถานที่ที่คุณเจอระหว่างทาง',
     cta: 'เลือกซื้อสินค้า', region: 'สินค้าจากหน้าเคาน์เตอร์',
@@ -189,14 +189,14 @@ const ru: typeof en = {
     cta: 'Присоединиться к семье Grandma Jazz',
   },
   sessions: {
-    eyebrow: 'Наши сессии', heading: 'Приходите ради [музыки]. Оставайтесь ради людей.',
+    eyebrow: 'Наши сессии', heading: 'Приходите ради музыки. Оставайтесь ради [людей].',
     copy: 'В Grandma Jazz [слушатели — часть выступления]. Музыканты играют, незнакомые люди слушают, и иногда происходит что-то особенное.',
     quiz: 'По субботам, когда запланирована викторина, встречаемся в 16:20. Участие бесплатное.',
     film: 'Некоторые выступления мы снимаем в 360°, чтобы вы могли занять место из любой точки мира.',
     fallback: 'Сессии Grandma Jazz', whatsOn: 'Посмотреть афишу', seat: 'Смотреть в 360°', free: 'Бесплатно',
   },
   counter: {
-    eyebrow: 'С нашего прилавка', heading: 'Возьмите [что-нибудь] домой.',
+    eyebrow: 'С нашего прилавка', heading: 'Возьмите что-нибудь [домой].',
     copy: 'Бамбуковые футляры ручной работы, кофе местной обжарки, долговечные вещи и одежда, которую стоит носить снова.',
     aside: 'Небольшие напоминания о месте, которое вы нашли по пути.',
     cta: 'Вся коллекция', region: 'Товары с прилавка',
@@ -261,14 +261,14 @@ const zh: typeof en = {
     cta: '加入 Grandma 的家族',
   },
   sessions: {
-    eyebrow: '现场活动', heading: '为[音乐]而来，为人留下。',
+    eyebrow: '现场活动', heading: '为音乐而来，为[人]留下。',
     copy: '在 Grandma Jazz，[听众也是演出的一部分]。音乐人登场，不相识的人一起听，有时就会发生一点特别的事。',
     quiz: '在排定活动的周六下午 4:20，来参加免费的问答活动，换种方式认识新朋友。',
     film: '有些音乐现场会拍成 360° 视频，无论你身在何处，都能坐下来欣赏。',
     fallback: 'Grandma Jazz 的现场活动', whatsOn: '查看活动', seat: '用 360° 视角入座', free: '免费',
   },
   counter: {
-    eyebrow: '柜台上的好物', heading: '带[一点]回家。',
+    eyebrow: '柜台上的好物', heading: '带一点[回家]。',
     copy: '家人亲手雕刻的竹盒、普吉本地烘焙咖啡、经久耐用的物件，以及值得再穿一次的衣服。',
     aside: '一些小物件，提醒你曾在路上找到这么一个地方。',
     cta: '逛逛这组好物', region: '店内商品',
@@ -334,14 +334,14 @@ const es: typeof en = {
     cta: 'Unirme a la familia de Grandma',
   },
   sessions: {
-    eyebrow: 'Las sesiones', heading: 'Ven por la [música]. Quédate por la gente.',
+    eyebrow: 'Las sesiones', heading: 'Ven por la música. Quédate por la [gente].',
     copy: 'En Grandma Jazz, [el público es parte de la actuación]. Llegan músicos, personas que no se conocen se ponen a escuchar y, a veces, sucede algo especial.',
     quiz: 'Los sábados programados, a las 16:20, nuestro concurso gratuito de preguntas reúne a la gente de otra manera.',
     film: 'Grabamos algunas actuaciones en 360° para que puedas sentarte con nosotros desde cualquier parte del mundo.',
     fallback: 'Sesiones en Grandma Jazz', whatsOn: 'Ver la agenda', seat: 'Sentaos con nosotros en 360°', free: 'Gratis',
   },
   counter: {
-    eyebrow: 'Desde el mostrador', heading: 'Llévate [algo] a casa.',
+    eyebrow: 'Desde el mostrador', heading: 'Llévate algo a [casa].',
     copy: 'Estuches de bambú tallados en familia, café tostado en Phuket, cosas hechas para durar y ropa que merece volverse a usar.',
     aside: 'Pequeños recuerdos de un sitio que encontraste por el camino.',
     cta: 'Ver la colección', region: 'Productos del mostrador',
@@ -372,3 +372,19 @@ export const homeCopy = (language: SiteLanguage) => copy[language];
 export function fillCopy(text: string, variables: Record<string, string>) {
   return text.replace(/\{([a-zA-Z]+)\}/g, (token, key) => Object.hasOwn(variables, key) ? variables[key] : token);
 }
+
+// The first screen is a real place, not a second animation gate.
+export const cafeOrientationCopy: Record<SiteLanguage,string> = {
+ en:'Phuket-roasted coffee, music and mountain views. A little café where [people matter].',
+ th:'กาแฟคั่วในภูเก็ต เสียงเพลง และวิวภูเขา คาเฟ่เล็ก ๆ ที่[ให้ความสำคัญกับผู้คน]',
+ ru:'Кофе местной обжарки, музыка и вид на горы. Маленькое кафе, где [важен каждый].',
+ 'zh-Hans':'普吉岛烘焙的咖啡、音乐与山景。一家[以人为本]的小咖啡馆。',
+ es:'Café tostado en Phuket, música y vistas a la montaña. Un pequeño café donde [las personas importan].',
+};
+export const bambooControlCopy: Record<SiteLanguage,{play:string;back:string;hint:string;open:string;close:string;reset:string;aria:string}> = {
+ en:{play:'Play with the Bamboo',back:'back to scroll',hint:'flick · pinch · pull',open:'open',close:'close',reset:'reset',aria:'Interactive bamboo holder. Drag to orbit, pull the lid upward, pinch to zoom. Arrow keys rotate; space opens or closes.'},
+ th:{play:'ลองเล่นกับไม้ไผ่',back:'กลับไปเลื่อน',hint:'ปัด · ซูม · ดึง',open:'เปิด',close:'ปิด',reset:'เริ่มใหม่',aria:'กระบอกไม้ไผ่แบบโต้ตอบ ลากเพื่อหมุน ดึงฝาขึ้น จีบนิ้วเพื่อซูม ใช้ลูกศรหมุน และเว้นวรรคเปิดหรือปิด'},
+ ru:{play:'Поиграйте с бамбуком',back:'к прокрутке',hint:'смахните · масштаб · потяните',open:'открыть',close:'закрыть',reset:'сброс',aria:'Интерактивный бамбуковый футляр. Перетащите для вращения, потяните крышку вверх, сведите пальцы для масштаба. Стрелки вращают; пробел открывает или закрывает.'},
+ 'zh-Hans':{play:'玩转竹筒',back:'返回滚动',hint:'轻扫 · 缩放 · 拉起',open:'打开',close:'关闭',reset:'重置',aria:'互动竹筒。拖动旋转，向上拉开盖子，双指缩放。方向键旋转，空格键打开或关闭。'},
+ es:{play:'Juega con el bambú',back:'volver a desplazar',hint:'desliza · pellizca · tira',open:'abrir',close:'cerrar',reset:'reiniciar',aria:'Estuche de bambú interactivo. Arrastra para girar, tira de la tapa hacia arriba, pellizca para ampliar. Las flechas giran; la barra espaciadora abre o cierra.'},
+};

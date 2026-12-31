@@ -9,7 +9,7 @@ function catalogue(globals) {
   const source = ts.transpileModule(readFileSync('src/lib/musicCatalogue.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(source, { exports, require: () => ({ getAlbumTitle: (_source, title) => title || 'Grandma Jazz' }), AbortController, setTimeout, clearTimeout,
+  vm.runInNewContext(source, { exports, require: name => name==='./publicHomeData' ? {publicHomeEndpoint:resource=> 'https://catalogue.test/api/'+resource} : ({ getAlbumTitle: (_source, title) => title || 'Grandma Jazz' }), AbortController, setTimeout, clearTimeout,
     process: { env: { NEXT_PUBLIC_API_URL: 'https://catalogue.test' } }, ...globals });
   return exports.loadMusicCatalogue;
 }
@@ -85,4 +85,15 @@ test('every existing cover resolves its printed album name rather than a placeho
  for(const [id,title]of Object.entries(names))assert.equal(exports.getAlbumTitle(`/images/records/${id}.webp`,'Music Card'),title);
  assert.equal(exports.getAlbumTitle('/new-cover.webp','New album'),'New album');
  assert.equal(exports.getAlbumTitle('/new-cover.webp','Music Card'),'Grandma Jazz');
+});
+
+test('public homepage catalogue uses a same-origin read path only for local and preview hosts',()=>{
+ const source=ts.transpileModule(readFileSync('src/lib/publicHomeData.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ for(const hostname of ['localhost','127.0.0.1','preview.vercel.app','www.grandmajazz.com']){
+  const exports={};vm.runInNewContext(source,{exports,window:{location:{hostname}},process:{env:{NEXT_PUBLIC_API_URL:'https://api.test'}}});
+  const preview=hostname!=='www.grandmajazz.com';
+  assert.equal(exports.publicHomeEndpoint('cards'),preview?'/api/home-data/cards/':'https://api.test/api/cards');
+  assert.equal(exports.publicHomeEndpoint('products'),preview?'/api/home-data/products/':'https://api.test/api/products');
+  assert.deepEqual(Object.keys(exports.PUBLIC_HOME_PATHS).sort(),['cards','event','products']);
+ }
 });

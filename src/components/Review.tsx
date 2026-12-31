@@ -293,7 +293,7 @@ export default function Review() {
   }, []);
 
   return (
-    <div className="min-h-[400px] pt-16 pb-12 sm:pt-20 sm:pb-16 bg-[#181818] relative overflow-hidden">
+    <div className="min-h-[400px] py-8 sm:py-12 bg-[#0A0A0A] relative overflow-hidden">
       {/* Noise texture overlay */}
       <div 
         className="absolute inset-0 opacity-10 mix-blend-overlay pointer-events-none"
@@ -306,7 +306,7 @@ export default function Review() {
       />
       
       <AnimatedSection animation="fadeIn" className="w-full">
-        <div className="text-center mb-12 sm:mb-16 px-6">
+        <div className="text-center mb-6 sm:mb-8 px-6">
           <h2 className="gj-display-title">
             <MarkedCopy text={strings.heading} accent />
           </h2>
@@ -315,13 +315,13 @@ export default function Review() {
           <div className="flex items-center justify-center mt-3">
             <div className="h-px w-16 bg-[#F5F1E6]/20"></div>
           </div>
-          <p className="gj-section-copy mt-5 max-w-2xl mx-auto">
+          <p className="gj-section-copy mt-4 max-w-2xl mx-auto">
             <MarkedCopy text={strings.copy} />
           </p>
         </div>
         
         {/* Native swipe momentum first; the steady drift resumes as soon as it ends. */}
-        <div className="relative mb-12">
+        <div className="relative mb-6 sm:mb-8">
           <div
             ref={scrollRef}
             className="review-scroll overflow-x-auto px-4 md:px-8 py-4"

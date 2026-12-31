@@ -121,7 +121,7 @@ export default function RecordFlightPreview({ homepage = false, start = false, s
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = .52;
-    renderer.setClearColor(0x0a0a0a, 0);
+    renderer.setClearColor(0x000000, 0);
     container.appendChild(renderer.domElement);
     const manager = new THREE.LoadingManager();
     const shared = new SharedRecordTextureLoader(manager);
@@ -288,7 +288,7 @@ export default function RecordFlightPreview({ homepage = false, start = false, s
     };
   }, [run, homepage]);
 
-  return <div className={`${homepage ? 'absolute inset-0' : 'fixed inset-0 z-[10000]'} overflow-hidden bg-[#0a0a0a] text-[#f3eee6]`} aria-label={homepage ? "Under the Needle opening" : "Under the Needle animation preview"}>
+  return <div className={`${homepage ? 'absolute inset-0' : 'fixed inset-0 z-[10000]'} overflow-hidden bg-black text-[#f3eee6]`} aria-label={homepage ? "Under the Needle opening" : "Under the Needle animation preview"}>
     <div ref={logo} className="absolute inset-x-0 mx-auto origin-bottom pointer-events-none opacity-0" aria-hidden="true">
       <img src="/images/Grandma-Jazz-Logo-Heavier.webp" alt="" width={2000} height={652} className="block h-auto w-full" />
     </div>
@@ -297,7 +297,7 @@ export default function RecordFlightPreview({ homepage = false, start = false, s
       <div><p className="text-[10px] uppercase tracking-[.25em] text-[#b49b73]">Sessions with grandma · motion study 02</p><h1 className="mt-2 text-xl sm:text-2xl font-light">Under the Needle</h1></div>
       <a href="/" className="pointer-events-auto text-xs border border-white/25 rounded-full px-4 py-2 bg-black/60 hover:border-[#b49b73]">Website ↗</a>
     </header>}
-    {status !== 'ready' && (!homepage || start) && <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-[#0a0a0a]" role="status">
+    {status !== 'ready' && (!homepage || start) && <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black" role="status">
       {status === 'loading' ? <><div className="relative w-[220px] h-[72px]"><img src="/images/Grandma-Jazz-Logo-Heavier.webp" alt="Grandma Jazz" className="w-full h-full object-contain opacity-40" /><LogoLoadingTrail /></div><p className="text-xs text-white/60">Preparing the close-up…</p></> : <><p>The record player couldn’t load on this device.</p><button onClick={() => { setStatus('loading'); setRun(r => r + 1); }} className="border rounded px-4 py-2">Try again</button>{homepage ? <button onClick={() => callbacks.current.onComplete?.()} className="gj-cta gj-cta--quiet gj-intro-skip relative">Skip intro</button> : <a href="/">Back to the website</a>}</>}
     </div>}
     {!homepage && <section className="absolute bottom-0 inset-x-0 px-5 pt-10 pb-[max(20px,env(safe-area-inset-bottom))] bg-gradient-to-t from-black via-black/80 to-transparent" aria-label="Preview playback">
