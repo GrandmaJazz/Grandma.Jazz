@@ -387,7 +387,7 @@ export default function Home() {
       <div className="family-foreground relative z-10 w-full min-h-dvh flex flex-col items-center pointer-events-none">
         {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The <span>family</span> wall.</h1><p role="status">{accessStatus || (isExistingMember && latestMember
           ? "Welcome back, " + latestMember.title + " " + latestMember.name + ". Find your place on the Wall, then open your brick whenever you’re ready."
-          : "Swipe to browse. Tap a brick to see when they joined.")}</p>
+          : "Swipe to explore · tap a brick.")}</p>
           {!arrivalActive && !finderOpen && <button ref={finderTrigger} type="button" className="gj-cta gj-cta--quiet gj-cta--compact family-finder-trigger"
             onClick={() => { setFoundBrickId(null); setFinderOpen(true); }}>Already Family? Find your brick</button>}
           {!arrivalActive && finderOpen && <FindFamilyBrick members={wallMembers} selected={foundBrick}
@@ -446,7 +446,7 @@ export default function Home() {
             className={`gj-cta family-secondary-action brick-wall-toggle${hasSubmitted ? " family-wall-invite family-member-wall-action" : " family-primary-action"}`}
             data-testid="button-toggle-wall"
           >
-            <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Create your brick →") : "See the family"}</span>
+            <span className="brick-button-label">{showWallOnly ? (hasSubmitted ? "Show your brick" : "Create your brick, dear →") : "See the family"}</span>
           </button>}
           {isExistingMember && !arrivalActive && (
             <button type="button" className="family-access-link" onClick={() => void signOut()}>Sign out on this device</button>

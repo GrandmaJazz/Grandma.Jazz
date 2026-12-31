@@ -90,7 +90,7 @@
 }
 .family-wall-intro::before {
   content: ""; pointer-events: none; z-index: -1; position: absolute;
-  inset: -16px -16px -28px;
+  inset: -16px -16px -18px;
   background: linear-gradient(110deg, #0a0a0af8 12%, #0a0a0af0 74%, #0a0a0ab3 88%, #0a0a0a00);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
@@ -186,6 +186,17 @@
   width: min(100%,360px); min-height: 58px; padding: 16px 24px;
   font-size: 14px; letter-spacing: .12em;
 }
+/* A slow light around Grandma's invitation, never a flashing button.
+   The gold, text contrast, hit target and wall geometry stay steady. */
+@media (prefers-reduced-motion: no-preference) {
+  .family-page[data-view="wall"] .family-primary-action.brick-wall-toggle:not(:disabled, :hover, :focus-visible, :active, [data-touch-pressed="true"]) {
+    animation: family-wall-create-breathe 4.8s ease-in-out infinite;
+  }
+}
+@keyframes family-wall-create-breathe {
+  0%, 100% { box-shadow: 0 0 0 1px #b49b7318, 0 0 9px #b49b7326; }
+  50% { box-shadow: 0 0 0 3px #b49b7335, 0 0 23px #b49b7360; }
+}
 .family-page .family-next-step { margin: 10px 0 8px; color: #e3dcd4; font: 14px/1.5 Roboto,Arial,sans-serif; }
 .family-page .brick-secondary-actions { gap: 12px; bottom: -64px; }
 .family-page .brick-secondary-actions .gj-cta { min-width: 0; min-height: 44px; padding: 10px 16px; font-size: 11px; letter-spacing: .1em; }
@@ -193,7 +204,7 @@
 .family-page[data-view="wall"] .family-foreground::before {
   /* Dark at the top and foot, clear in the middle for brushing and scrolling. */
   background:
-    linear-gradient(to bottom, #000 0, #0a0a0af2 64px, #0000 min(246px, 48dvh)),
+    linear-gradient(to bottom, #000 0, #0a0a0af2 64px, #0000 min(210px, 44dvh)),
     linear-gradient(to top, #000d 0, #0000 min(118px, 25dvh));
 }
 .family-page[data-view="wall"] .family-foreground { grid-template-rows: minmax(0, 1fr) auto; }
@@ -207,7 +218,7 @@
 .family-wall-intro .family-finder-trigger {
   --gj-button-bg: var(--family-dark); --gj-button-ink: #f5f1e6;
   pointer-events: auto; max-width: 100%; min-height: 44px;
-  margin-top: .8rem; text-align: left; letter-spacing: .06em;
+  margin-top: .5rem; text-align: left; letter-spacing: .06em;
 }
 .family-brick-finder {
   pointer-events: auto; width: min(100%, 26rem); max-height: min(38dvh, 20rem);
@@ -233,6 +244,12 @@
   border: 1px solid #f5f1e672; border-radius: 7.5px; background: #000; color: #f5f1e6; font-size: 16px;
 }
 .family-finder-actions input:focus-visible { outline: 2px solid var(--family-accent); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .family-wall-intro .family-finder-trigger { padding-inline: 12px; letter-spacing: .035em; }
+  .family-page[data-view="wall"] .family-primary-action.brick-wall-toggle {
+    padding-inline: 14px; font-size: 13px; letter-spacing: .07em;
+  }
+}
 @media (max-height: 520px) {
   .family-wall-intro { inset-block-start: 12px; }
   .family-wall-intro h1 { font-size: clamp(2rem, 9vw, 2.75rem); }
