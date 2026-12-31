@@ -385,10 +385,10 @@ export default function Home() {
 
       {/* Foreground Content */}
       <div className="family-foreground relative z-10 w-full min-h-dvh flex flex-col items-center pointer-events-none">
-        {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The family <span>wall.</span></h1><p role="status">{accessStatus || (isExistingMember && latestMember
+        {showWallOnly && <header className="family-wall-intro"><h1 tabIndex={-1}>The <span>family</span> wall.</h1><p role="status">{accessStatus || (isExistingMember && latestMember
           ? "Welcome back, " + latestMember.title + " " + latestMember.name + ". Find your place on the Wall, then open your brick whenever you’re ready."
           : "Swipe to browse. Tap a brick to see when they joined.")}</p>
-          {!arrivalActive && !finderOpen && <button ref={finderTrigger} type="button" className="family-access-link family-finder-trigger"
+          {!arrivalActive && !finderOpen && <button ref={finderTrigger} type="button" className="gj-cta gj-cta--quiet gj-cta--compact family-finder-trigger"
             onClick={() => { setFoundBrickId(null); setFinderOpen(true); }}>Already Family? Find your brick</button>}
           {!arrivalActive && finderOpen && <FindFamilyBrick members={wallMembers} selected={foundBrick}
             onReveal={revealBrick} onClose={closeFinder} onSave={() => { if (foundBrick) void handleExportAndSaveTile(foundBrick); }}
