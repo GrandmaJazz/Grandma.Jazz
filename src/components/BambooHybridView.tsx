@@ -180,7 +180,9 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
         const drift=wide>=768?(wide-leftWidth)*.46*(1-smooth(progress/.23)):0;
         const upper=Math.max(0,high-leftHeight);
         camera.zoom=leftHeight/high;
-        const lift=Math.min(54,leftHeight*.065)*(1-smooth(progress/.23));
+        // Lower the opening rim so the hint begins at the café buttons,
+        // never underneath the café description. No change after the reveal.
+        const lift=(wide<768?18:0)*(1-smooth(progress/.23));
         camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
       }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
       const fit=Math.max(1,.28/aspect);
