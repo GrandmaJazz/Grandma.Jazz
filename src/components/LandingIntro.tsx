@@ -81,12 +81,11 @@ export default function LandingIntro() {
   const textBeats=bambooStory[language];
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
   return (
-    <section className="relative bg-[#181818] w-full">
+    <section className="relative bg-black w-full">
       <BambooMacroStage alt={strings.bambooAlt}>
 
       <div className="gj-macro-copy-inner">
-        <p className="gj-macro-eyebrow font-label-mono uppercase tracking-[0.2em]">{strings.eyebrow}</p>
-        <div className="gj-macro-ribbon">
+          <div className="gj-macro-ribbon">
         <div className="gj-macro-beat gj-macro-title-beat" data-macro-beat="0">
           <h2 className="gj-display-title">
             <MotionCopy text={strings.heading} accent />
@@ -149,14 +148,14 @@ export default function LandingIntro() {
                       href={visitPath(language)}
                       data-macro-stagger="action-0"
                       data-gj-primary="true"
-                      className="font-label-mono text-[#B49B73] text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#B49B73]/70 hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
+                      className="gj-cta"
                     >
                       {strings.visit}
                     </Link>
                     <Link
                       href="/products/"
                       data-macro-stagger="action-1"
-                      className="font-label-mono text-[#F5F1E6]/50 hover:text-[#F5F1E6]/85 text-xs sm:text-sm uppercase tracking-[0.2em] border-[1.5px] border-[#F5F1E6]/20 hover:border-[#F5F1E6]/45 rounded-box px-6 py-3 sm:px-8 sm:py-4 transition-all duration-200 ease-out normal-case will-change-transform hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5F1E6]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181818]"
+                      className="gj-cta gj-cta--quiet"
                     >
                       {strings.shop}
                     </Link>

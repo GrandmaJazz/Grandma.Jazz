@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import axios from 'axios';
+import {publicHomeEndpoint} from '@/lib/publicHomeData';
 import { getFileUrl } from '@/utils/fileHelper';
 import { EVENTS_BOOKING_URL } from '@/lib/externalLinks';
 import SessionVideo from '@/components/SessionVideo';
@@ -43,7 +44,7 @@ const EventBooking: React.FC = () => {
   useEffect(() => {
     const fetchActiveEvent = async () => {
       try {
-        const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/events/active`, { timeout: 8000 });
+        const response = await axios.get(publicHomeEndpoint('event'), { timeout: 8000 });
         setEventData(response.data);
       } catch (err) {
         console.warn('Active event unavailable; showing the sessions introduction.', err);
@@ -121,7 +122,7 @@ const EventBooking: React.FC = () => {
 
   return (
     <section id="event-booking" className="contain-paint">
-      <div className="bg-[#181818] px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 text-center">
+      <div className="bg-[#000000] px-6 pt-12 pb-10 sm:pt-16 sm:pb-12 text-center">
         <p className="uppercase tracking-[0.25em] text-[#B49B73]/70 text-xs sm:text-sm font-label-mono mb-3">
           {strings.eyebrow}
         </p>
@@ -144,7 +145,7 @@ const EventBooking: React.FC = () => {
         )}
       </div>
       <motion.div
-        className="bg-[#181818] w-full relative px-6 min-h-[50vh] sm:min-h-0 sm:aspect-[16/9] overflow-hidden isolate"
+        className="bg-[#000000] w-full relative px-6 min-h-[50vh] sm:min-h-0 sm:aspect-[16/9] overflow-hidden isolate"
         variants={containerVariants}
         initial="visible"
         animate="visible"
@@ -183,7 +184,7 @@ const EventBooking: React.FC = () => {
           </div>
         </motion.div>
       </motion.div>
-      <div className="bg-[#181818] px-6 pt-8 pb-16 sm:pb-24 text-center">
+      <div className="bg-[#000000] px-6 pt-8 pb-16 sm:pb-24 text-center">
         <a
           href={YOUTUBE_SESSION_URL}
           target="_blank"

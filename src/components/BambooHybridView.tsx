@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
+import { bambooControlCopy } from '../../shared/site/homeLocale';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
@@ -60,6 +62,7 @@ function coastPlan(angle:number,velocity:number,front:number){
 export type HybridApi={setProgress:(p:number)=>void;setVisible:(visible:boolean)=>void};
 export default function BambooHybridView({apiRef,progressRef,onExploreChange,onFailure}:{apiRef:MutableRefObject<HybridApi|null>;progressRef:MutableRefObject<number>;onExploreChange:MutableRefObject<((active:boolean)=>void)|null>;onFailure:()=>void}){
 
+  const controlCopy=bambooControlCopy[useSiteLanguage().language];
   const mount=useRef<HTMLDivElement>(null);
   const controlsRef=useRef<{toggle:()=>void;reset:()=>void;explore:()=>void}|null>(null);
   const [ready,setReady]=useState(false),[unsupported,setUnsupported]=useState(false);
@@ -72,16 +75,16 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
     try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}
     catch{setUnsupported(true);onFailure();return;}
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
-    renderer.setClearColor(0x181818);
+    renderer.setClearColor(0x000000);
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.12;
     const canvas=renderer.domElement;
     canvas.tabIndex=-1;canvas.style.touchAction='pan-y';
-    canvas.setAttribute('aria-label','Interactive bamboo holder. Drag to orbit, pull the lid upward, pinch to zoom. Arrow keys rotate; space opens or closes.');
+    canvas.setAttribute('aria-label',controlCopy.aria);
     host.appendChild(canvas);
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color('#181818');
+    scene.background=new THREE.Color('#000000');
     const camera=new THREE.PerspectiveCamera(35,1,.1,40);
     const controls=new OrbitControls(camera,canvas);
     controls.enabled=false;canvas.style.touchAction='pan-y';
@@ -120,7 +123,7 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
     }
     // Actual baked photographic Blender geometry, oiled inside/out, and
     // independent lid/base meshes with their original engraving children.
-    new GLTFLoader().load('/models/bamboo-photographic-rear.glb',gltf=>{
+    new GLTFLoader().load('/models/bamboo-photographic-etched.glb',gltf=>{
       if(disposed){disposeModel(gltf.scene);return;}
       model=gltf.scene;model.scale.setScalar(.5);
       base=model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Bamboo Body'))??null;
@@ -389,11 +392,12 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       if(host.contains(canvas))host.removeChild(canvas);
     };
   },[]);
+  useEffect(()=>{mount.current?.querySelector("canvas")?.setAttribute("aria-label",controlCopy.aria);},[controlCopy,ready]);
   return <>
     <div className="gj-hybrid-host" data-ready={ready?'true':undefined} data-exploring={exploring?'true':'false'} data-dragging={dragging?'true':'false'} ref={mount}/>
     {ready&&!unsupported&&canExplore&&<div className="gj-hybrid-actions">
-      {exploring&&<><span className="gj-hybrid-hint">flick · pinch · pull</span><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.toggle()}>{isOpen?'close':'open'}</button><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.reset()}>reset</button></>}
-      <button type="button" className="gj-hybrid-explore" aria-pressed={exploring} onClick={()=>controlsRef.current?.explore()}>{exploring?'back to scroll':'Play with the Bamboo'}</button>
+      {exploring&&<><span className="gj-hybrid-hint">{controlCopy.hint}</span><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.toggle()}>{isOpen?controlCopy.close:controlCopy.open}</button><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.reset()}>{controlCopy.reset}</button></>}
+      <button type="button" className="gj-hybrid-explore" aria-pressed={exploring} onClick={()=>controlsRef.current?.explore()}>{exploring?controlCopy.back:controlCopy.play}</button>
     </div>}
   </>;
 }

@@ -1,7 +1,7 @@
 /* The actual photographed, 3D-rendered bamboo sits on the exact homepage
    background. Only this scene has a native sticky track; other scrolling
    remains untouched. Product stays left at every screen width. */
-.gj-macro-track{height:222svh;background:#181818;position:relative;width:100%;display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr);align-items:start;--gj-macro-progress:0}
+.gj-macro-track{height:222svh;background:#000000;position:relative;width:100%;display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr);align-items:start;--gj-macro-progress:0}
 .gj-macro-pin{position:sticky;top:0;height:100svh;width:100%;display:flex;align-items:center;justify-content:center;padding:clamp(96px,12svh,118px) 0 24px;overflow:hidden;isolation:isolate;background:transparent;z-index:2}
 .gj-macro-art{position:relative;width:100%;height:100%;overflow:hidden;flex:none;mask-image:linear-gradient(to bottom,transparent,black 1%,black 99%,transparent)}
 .gj-macro-first,.gj-macro-whole,.gj-macro-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;user-select:none;pointer-events:none}
@@ -370,3 +370,23 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
  .gj-hybrid-track:not([data-fallback=true]){height:340svh}
  @media(max-width:768px){.gj-hybrid-track:not([data-fallback=true]){height:350svh}}
 }
+
+/* A monochrome stage and the same shared navigation hierarchy as the site. */
+.gj-hybrid-track{background:#000}
+.gj-hybrid-track .gj-macro-actions .gj-cta{min-height:44px;font-size:clamp(11px,1.15vw,14px);letter-spacing:.1em;width:100%;white-space:normal;overflow-wrap:anywhere;padding:10px 8px}
+.gj-hybrid-actions button{background:#0a0a0ae8;min-height:44px;min-width:44px;font-family:var(--font-suisse-intl-mono,'Grandma Jazz Button Mono'),monospace;letter-spacing:.03em}
+.gj-hybrid-actions .gj-hybrid-small{min-height:44px;min-width:44px;font-size:10px;padding:6px}
+.gj-hybrid-actions .gj-hybrid-explore{min-height:44px;font-size:10px;padding:8px}
+.gj-hybrid-actions button:focus-visible{outline:2px solid #b49b73;outline-offset:2px}
+.gj-hybrid-hint{font-size:10px}
+@media(max-height:560px){
+ .gj-hybrid-track .gj-macro-press-beat .gj-press-logo{width:min(100%,105px)}
+ .gj-hybrid-track .gj-macro-press-beat .gj-press-logo:nth-child(2){width:min(100%,125px)}
+ .gj-hybrid-track .gj-macro-press-beat .gj-macro-press-row{gap:6px}
+ .gj-hybrid-track .gj-macro-press-beat p{margin-block:7px}
+}
+
+/* The fixed wrapper itself must not cover the press links after its bar
+   has translated out of sight; the visible header/menu remains clickable. */
+html[data-gj-bamboo-header=true] .gj-site-header-wrap{pointer-events:none}
+html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-events:auto}

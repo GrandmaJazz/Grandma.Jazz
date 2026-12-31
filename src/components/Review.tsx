@@ -293,7 +293,7 @@ export default function Review() {
   }, []);
 
   return (
-    <div className="min-h-[400px] pt-16 pb-12 sm:pt-20 sm:pb-16 bg-[#181818] relative overflow-hidden">
+    <div className="min-h-[400px] pt-16 pb-12 sm:pt-20 sm:pb-16 bg-[#0A0A0A] relative overflow-hidden">
       {/* Noise texture overlay */}
       <div 
         className="absolute inset-0 opacity-10 mix-blend-overlay pointer-events-none"

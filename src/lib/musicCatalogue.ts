@@ -1,3 +1,4 @@
+import { publicHomeEndpoint } from './publicHomeData';
 import { getAlbumTitle } from './albumArtwork';
 
 export interface MusicCard {
@@ -19,7 +20,7 @@ export function loadMusicCatalogue(refresh = false): Promise<MusicCard[]> {
   if (pending) return pending;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
-  pending = fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/cards`, { signal: controller.signal })
+  pending = fetch(publicHomeEndpoint('cards'), { signal: controller.signal })
     .then(async response => {
       if (!response.ok) throw new Error(`Album request failed: ${response.status}`);
       const data = await response.json();

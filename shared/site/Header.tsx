@@ -216,12 +216,12 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
       {/* Regular header - hidden when mobile menu is open */}
       {!isMobileMenuOpen && !isMenuTransitioning && (
         <header
-          className={`gj-header-bar flex items-center justify-between max-w-6xl w-11/12 py-5 px-4 sm:px-10 rounded-b-box bg-gradient-to-r from-[#0A0A0A]/95 via-[#181818]/95 to-[#0A0A0A]/95 border border-[#B49B73]/20 text-white transition-[transform,opacity] duration-300 ease-out shadow-2xl shadow-[#B49B73]/10 ${
+          className={`gj-header-bar flex items-center justify-between max-w-6xl w-11/12 py-5 px-4 sm:px-10 rounded-b-box bg-gradient-to-r from-[#0A0A0A]/95 via-[#000000]/95 to-[#0A0A0A]/95 border border-[#B49B73]/20 text-white transition-[transform,opacity] duration-300 ease-out shadow-2xl shadow-[#B49B73]/10 ${
             isInitialLoad ? 'opacity-0 -translate-y-full' :
             isMobile && !isHeaderVisible ? 'opacity-0 -translate-y-full' : 'opacity-100 translate-y-0'
           }`}
           style={{
-            background: 'linear-gradient(135deg, rgba(10, 10, 10, 0.95) 0%, rgba(26, 26, 26, 0.95) 50%, rgba(10, 10, 10, 0.95) 100%)',
+            background: 'linear-gradient(135deg, rgba(10, 10, 10, 0.95) 0%, rgba(0, 0, 0, 0.95) 50%, rgba(10, 10, 10, 0.95) 100%)',
             boxShadow: '0 25px 50px -12px rgba(180, 155, 115, 0.15), 0 0 0 1px rgba(180, 155, 115, 0.1), inset 0 1px 0 rgba(180, 155, 115, 0.1)'
           }}
         >
@@ -354,7 +354,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
                     {isProfileDropdownOpen && (
                       <div
                         ref={profileDropdownRef}
-                        className="absolute right-0 mt-3 w-56 bg-gradient-to-br from-[#0A0A0A]/95 to-[#181818]/95 backdrop-blur-xl border border-[#B49B73]/20 rounded-box shadow-2xl shadow-[#B49B73]/10 py-2 z-50 animate-in slide-in-from-top-2 duration-200"
+                        className="absolute right-0 mt-3 w-56 bg-gradient-to-br from-[#0A0A0A]/95 to-[#000000]/95 backdrop-blur-xl border border-[#B49B73]/20 rounded-box shadow-2xl shadow-[#B49B73]/10 py-2 z-50 animate-in slide-in-from-top-2 duration-200"
                         style={{
                           boxShadow: '0 25px 50px -12px rgba(180, 155, 115, 0.25), 0 0 0 1px rgba(180, 155, 115, 0.1)'
                         }}
@@ -469,7 +469,7 @@ export function SiteHeader({ linkComponent: NavigationLink = "a", pathname, isAu
       {/* Mobile Menu - Enhanced styling */}
       {(isMobileMenuOpen || isMenuTransitioning) && (
         <header
-          className={`gj-menu-panel max-w-6xl w-11/12 rounded-b-box bg-gradient-to-br from-[#0A0A0A]/95 via-[#181818]/95 to-[#0A0A0A]/95 border border-[#B49B73]/20 text-white transition-[transform,opacity] duration-300 ease-out shadow-2xl shadow-[#B49B73]/15 ${
+          className={`gj-menu-panel max-w-6xl w-11/12 rounded-b-box bg-gradient-to-br from-[#0A0A0A]/95 via-[#000000]/95 to-[#0A0A0A]/95 border border-[#B49B73]/20 text-white transition-[transform,opacity] duration-300 ease-out shadow-2xl shadow-[#B49B73]/15 ${
             isMenuTransitioning ? 'opacity-0 translate-y-[-100%]' : 'opacity-100 translate-y-0'
           }`}
           style={{

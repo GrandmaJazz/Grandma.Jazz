@@ -372,3 +372,19 @@ export const homeCopy = (language: SiteLanguage) => copy[language];
 export function fillCopy(text: string, variables: Record<string, string>) {
   return text.replace(/\{([a-zA-Z]+)\}/g, (token, key) => Object.hasOwn(variables, key) ? variables[key] : token);
 }
+
+// The first screen is a real place, not a second animation gate.
+export const cafeOrientationCopy: Record<SiteLanguage,string> = {
+ en:'Phuket-roasted coffee, music and mountain views. A little café where people matter.',
+ th:'กาแฟคั่วในภูเก็ต เสียงเพลง และวิวภูเขา คาเฟ่เล็ก ๆ ที่ให้ความสำคัญกับผู้คน',
+ ru:'Кофе местной обжарки, музыка и вид на горы. Маленькое кафе, где важен каждый.',
+ 'zh-Hans':'普吉岛烘焙的咖啡、音乐与山景。一家以人为本的小咖啡馆。',
+ es:'Café tostado en Phuket, música y vistas a la montaña. Un pequeño café donde las personas importan.',
+};
+export const bambooControlCopy: Record<SiteLanguage,{play:string;back:string;hint:string;open:string;close:string;reset:string;aria:string}> = {
+ en:{play:'Play with the Bamboo',back:'back to scroll',hint:'flick · pinch · pull',open:'open',close:'close',reset:'reset',aria:'Interactive bamboo holder. Drag to orbit, pull the lid upward, pinch to zoom. Arrow keys rotate; space opens or closes.'},
+ th:{play:'ลองเล่นกับไม้ไผ่',back:'กลับไปเลื่อน',hint:'ปัด · ซูม · ดึง',open:'เปิด',close:'ปิด',reset:'เริ่มใหม่',aria:'กระบอกไม้ไผ่แบบโต้ตอบ ลากเพื่อหมุน ดึงฝาขึ้น จีบนิ้วเพื่อซูม ใช้ลูกศรหมุน และเว้นวรรคเปิดหรือปิด'},
+ ru:{play:'Поиграйте с бамбуком',back:'к прокрутке',hint:'смахните · масштаб · потяните',open:'открыть',close:'закрыть',reset:'сброс',aria:'Интерактивный бамбуковый футляр. Перетащите для вращения, потяните крышку вверх, сведите пальцы для масштаба. Стрелки вращают; пробел открывает или закрывает.'},
+ 'zh-Hans':{play:'玩转竹筒',back:'返回滚动',hint:'轻扫 · 缩放 · 拉起',open:'打开',close:'关闭',reset:'重置',aria:'互动竹筒。拖动旋转，向上拉开盖子，双指缩放。方向键旋转，空格键打开或关闭。'},
+ es:{play:'Juega con el bambú',back:'volver a desplazar',hint:'desliza · pellizca · tira',open:'abrir',close:'cerrar',reset:'reiniciar',aria:'Estuche de bambú interactivo. Arrastra para girar, tira de la tapa hacia arriba, pellizca para ampliar. Las flechas giran; la barra espaciadora abre o cierra.'},
+};

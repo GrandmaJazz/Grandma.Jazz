@@ -141,7 +141,7 @@ export const SiteFooter = ({ linkComponent: NavigationLink = "a", homepage = fal
       `}</style>
 
       <div
-        lang={language} className="gj-site-chrome gj-site-contact relative w-full bg-[#181818] flex flex-col items-center justify-center py-16 sm:py-24 lg:py-32 overflow-hidden"
+        lang={language} className="gj-site-chrome gj-site-contact relative w-full bg-[#000000] flex flex-col items-center justify-center py-16 sm:py-24 lg:py-32 overflow-hidden"
       >
       <div className="relative max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-md mx-auto mb-10 lg:mb-14">

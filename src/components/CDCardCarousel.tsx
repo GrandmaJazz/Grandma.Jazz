@@ -461,7 +461,7 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
                 className={`relative w-full h-full ${selectedCard?._id === card._id ? 'selected-card' : ''}`}
                 style={{ pointerEvents: hasSelected ? 'none' : 'auto' }}
               >
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#0A0A0A] px-6 text-center text-[#B49B73]" aria-hidden="true">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black px-6 text-center text-[#B49B73]" aria-hidden="true">
                   <span className="font-editorial-ultralight text-3xl">{card.title === 'Music Card' ? strings.fallbackTitle : card.title}</span>
                   <span className="font-label-mono text-xs tracking-[.15em]">{strings.tap}</span>
                 </div>
@@ -633,7 +633,7 @@ const CDCardCarousel: React.FC<CDCardCarouselProps> = ({ onCardClick, onSelectio
           left: 34%;
           right: 34%;
           bottom: 34%;
-          background: #0A0A0A;
+          background: #000000;
           border: 1px solid currentColor;
           border-radius: 50%;
           overflow: hidden;

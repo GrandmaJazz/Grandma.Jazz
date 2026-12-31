@@ -6,6 +6,7 @@ import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { ProductAPI } from '@/lib/api';
+import { publicHomeEndpoint, usesPreviewHomeData } from '@/lib/publicHomeData';
 import { ProductCard } from '@/components/ProductCard';
 import Link from 'next/link';
 import { attachRailGlide } from '@/lib/carouselMotion';
@@ -79,7 +80,7 @@ export default function Featured() {
     const fetchFeaturedProducts = async () => {
       setIsLoading(true);
       try {
-        const data = await ProductAPI.getAll();
+        const data = usesPreviewHomeData() ? await fetch(publicHomeEndpoint('products'),{signal:AbortSignal.timeout(8000)}).then(async r=>{if(!r.ok)throw new Error('Public catalogue unavailable');return r.json();}) : await ProductAPI.getAll();
         setFeaturedProducts(data.products);
       } catch (error) {
         console.error('Error fetching featured products:', error);

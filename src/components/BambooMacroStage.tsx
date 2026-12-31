@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './bamboo-macro.css';
-import BambooHybridView, {type HybridApi} from './BambooHybridView';
+import dynamic from 'next/dynamic';
+import type {HybridApi} from './BambooHybridView';
+const BambooHybridView=dynamic(()=>import('./BambooHybridView'),{ssr:false});
 
-const ROOT = '/images/bamboo-v23';
+const ROOT = '/images/bamboo-roof';
 const W=300,H=960;
 const clamp=(v:number,min=0,max=1)=>Math.min(max,Math.max(min,v));
 
@@ -17,12 +19,24 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  const [failed,setFailed]=useState(false);
 
  useEffect(()=>{
-   // Let the record-player intro finish before allocating a second WebGL context.
-   const home=trackRef.current?.closest('#gj-home-content');
-   if(!home){setMountModel(true);return;}
-   const check=()=>{if(home.getAttribute('data-intro-active')!=='true')setMountModel(true);};
-   const observer=new MutationObserver(check);observer.observe(home,{attributes:true,attributeFilter:['data-intro-active']});check();
-   return()=>observer.disconnect();
+   // Load the renderer only near the bamboo after the music intro has
+   // finished. The actual café photograph owns the first screen.
+   const track=trackRef.current;
+   if(!track)return;
+   const home=track.closest('#gj-home-content');
+   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+   let near=false,loaded=false;
+   const check=()=>{
+     if(motion.matches){setFailed(true);return;}
+     if(!loaded&&near&&home?.getAttribute('data-intro-active')!=='true'&&(window.scrollY>4||track.getBoundingClientRect().top<window.innerHeight*.68)){
+       loaded=true;setMountModel(true);proximity.disconnect();intro.disconnect();window.removeEventListener('scroll',check);
+     }
+   };
+   const proximity=new IntersectionObserver(entries=>{near=entries.some(e=>e.isIntersecting);check();},{rootMargin:'0px 0px 20% 0px'});
+   proximity.observe(track);
+   const intro=new MutationObserver(check);if(home)intro.observe(home,{attributes:true,attributeFilter:['data-intro-active']});
+   motion.addEventListener('change',check);window.addEventListener('scroll',check,{passive:true});check();
+   return()=>{proximity.disconnect();intro.disconnect();motion.removeEventListener('change',check);window.removeEventListener('scroll',check);};
  },[]);
 
  useEffect(()=>{
@@ -202,7 +216,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      track!.style.setProperty('--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
      track!.style.setProperty('--gj-eyebrow-opacity',String(1-titleLabel));
      const root=document.documentElement;
-     if(window.scrollY<=start+distance){
+     if(window.scrollY>=start&&window.scrollY<=start+distance+2){
        root.dataset.gjBambooHeader='true';
        root.style.setProperty('--gj-bamboo-header-y',String(-Math.min(localScroll,headerHeight))+'px');
      }else{
@@ -222,7 +236,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(visible){paintedProgress=-1;measure();schedule();}
    },{rootMargin:'100% 0px 100% 0px'});
    observer.observe(track);
-   const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);
+   const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);const previous=track.closest("section")?.previousElementSibling;if(previous)resize.observe(previous);
    track.addEventListener('focusin',onFocus);
    const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');}else{measure();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
@@ -245,8 +259,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop.webp" alt={alt} width={840} height={852} fetchPriority="high" draggable={false}/></picture>
-         <img className="gj-macro-whole" src={ROOT+'/whole.webp'} alt={alt} width={W} height={H} draggable={false}/>
+         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop.webp" alt={alt} width={840} height={852} loading="lazy" fetchPriority="low" draggable={false}/></picture>
+         <img className="gj-macro-whole" src={ROOT+'/whole.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
      </div>
