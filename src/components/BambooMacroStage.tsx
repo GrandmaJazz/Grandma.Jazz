@@ -13,9 +13,6 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  const viewRef=useRef<HybridApi|null>(null);
  const progressRef=useRef(0);
  const [mountModel,setMountModel]=useState(false);
- const audioRef=useRef<AudioContext|null>(null);
- const enabledRef=useRef(false), armRef=useRef(false);
- const [sound,setSound]=useState(false);
  const [failed,setFailed]=useState(false);
 
  useEffect(()=>{
@@ -27,87 +24,50 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    return()=>observer.disconnect();
  },[]);
 
- async function toggleSound() {
-   if (enabledRef.current) { enabledRef.current=false;setSound(false);return; }
-   try {
-     const Ctor=window.AudioContext || (window as typeof window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
-     if (!Ctor) return;
-     if (!audioRef.current) audioRef.current=new Ctor();
-     await audioRef.current.resume();
-     enabledRef.current=audioRef.current.state==='running';setSound(enabledRef.current);
-   } catch { enabledRef.current=false;setSound(false); }
- }
-
- function pop() {
-   // Temporary dry, quiet wood-like sound design cue, not a recorded bamboo.
-   // Only armed by intentional opt-in and a genuinely closed lid.
-   const ctx=audioRef.current;
-   if(!enabledRef.current || !ctx ||ctx.state!=='running') return;
-   const length=Math.floor(ctx.sampleRate*.072), b=ctx.createBuffer(1,length,ctx.sampleRate), data=b.getChannelData(0);
-   let seed=137;
-   for(let i=0;i<length;i++){
-     const t=i/ctx.sampleRate;
-     seed=(seed*16807)%2147483647;
-     const n=(seed/2147483647)*2-1;
-     const attack=Math.min(1,t/.0016);
-     data[i]=attack*(.24*Math.sin(2*Math.PI*(530*t-600*t*t))*Math.exp(-t*95)+.13*Math.sin(2*Math.PI*1190*t)*Math.exp(-t*125)+.10*n*Math.exp(-t*175));
-   }
-   const src=ctx.createBufferSource(), gain=ctx.createGain();src.buffer=b;gain.gain.value=.25;
-   src.connect(gain);gain.connect(ctx.destination);src.start();src.onended=()=>{src.disconnect();gain.disconnect();};
- }
-
  useEffect(()=>{
    const track=trackRef.current,pin=pinRef.current;
    if (!track||!pin) return;
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-   let disposed=false,visible=false,raf=0,start=0,distance=1,lastFrame=0;
+   let disposed=false,visible=false,raf=0,start=0,distance=1;
    let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
-   let words:Array<{el:HTMLElement;beatIndex:number;shiftX:number;relativeY:number;edgeBias:number}>=[];
+   // Every visible line owns a single translation. Words in that line stay typeset as a unit.
+   let lines:Array<{elements:HTMLElement[];beatIndex:number;relativeY:number}>=[];
    let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
    let stackCenters=new Map<number,number[]>();
    let centers:number[]=[];
    let totalTravel=1;
+   const pressIndex=beats.findIndex(b=>b.classList.contains('gj-macro-press-beat'));
+   const actionIndex=beats.findIndex(b=>b.classList.contains('gj-macro-action-beat'));
    function offsetInRibbon(el:HTMLElement){
      let y=0;
      for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)y+=node.offsetTop;
      return y;
    }
-   function offsetXInRibbon(el:HTMLElement){
-     let x=0;
-     for(let node:HTMLElement|null=el;node&&node!==ribbon;node=node.offsetParent as HTMLElement|null)x+=node.offsetLeft;
-     return x;
-   }
    function measureWords(){
      if(!ribbon||!beats.length)return;
      viewportHeight=pin!.offsetHeight;
-     words=[];
+     lines=[];
      stagger=[];
      stackCenters=new Map();
      centers=[];
      let cursor=0,previousTop=0;
      for(const [beatIndex,beat] of beats.entries()){
-       let row=-1,lastTop=-10000,col=0;
-       const group:Array<{el:HTMLElement;row:number;column:number}>=[];
+       // Measure natural line wrapping at the current viewport/font size;
+       // never split words or manually force a row that won't fit on a phone.
+       const groups:Array<{top:number;elements:HTMLElement[]}>= [];
        for(const el of beat.querySelectorAll<HTMLElement>('[data-macro-word]')){
          const top=offsetInRibbon(el);
-         if(Math.abs(top-lastTop)>8){row++;col=0;lastTop=top;}
-         group.push({el,row,column:col++});
+         const row=groups.find(g=>Math.abs(g.top-top)<8);
+         if(row)row.elements.push(el);
+         else groups.push({top,elements:[el]});
        }
+       groups.sort((a,b)=>a.top-b.top);
        const beatCenter=offsetInRibbon(beat)+beat.offsetHeight*.5;
-       for(let r=0;r<=row;r++){
-         const line=group.filter(w=>w.row===r);
-         const right=Math.max(...line.map(w=>offsetXInRibbon(w.el)+w.el.offsetWidth));
-         const spare=Math.max(0,ribbon.clientWidth-right-3);
-         for(const w of line){
-           const shiftX=Math.min(14,spare,w.column*5,spare*w.column/Math.max(1,line.length-1));
-           const relativeY=offsetInRibbon(w.el)+w.el.offsetHeight*.5-beatCenter;
-           // Stagger neighbouring words on a line by only a few pixels.
-           // The true vertical distance to the edge remains the main driver.
-           const edgeBias=Math.min(9,w.column*3);
-           words.push({el:w.el,beatIndex,shiftX,relativeY,edgeBias});
-         }
+       for(const group of groups){
+         const lineHeight=Math.max(...group.elements.map(el=>el.offsetHeight));
+         lines.push({elements:group.elements,beatIndex,relativeY:group.top+lineHeight*.5-beatCenter});
        }
        const marks=Array.from(beat.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
        marks.forEach((el,i)=>stagger.push({el,beatIndex,row:i,rows:marks.length}));
@@ -116,56 +76,64 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          stackCenters.set(beatIndex,marks.map(el=>offsetInRibbon(el)+el.offsetHeight*.5-origin));
        }
        const top=-beat.offsetHeight*.5;
-       // The next paragraph's top reaches the bottom edge just as the
-       // previous paragraph's top begins its exit through the top quarter.
-       if(beatIndex>0)cursor+=clamp(viewportHeight*.67+previousTop-top,viewportHeight*.55,viewportHeight*.82);
+       if(beatIndex===actionIndex&&pressIndex>=0){
+         // The press and calls to action occupy a single final composition.
+         // At the last scroll pixel their centers are 28% / 73% of the panel.
+         cursor=centers[pressIndex]+viewportHeight*.45;
+       }else if(beatIndex>0){
+         // Start the next line entering just as the preceding one reaches
+         // the top quarter, preserving white space without a motionless gap.
+         cursor+=clamp(viewportHeight*.58+previousTop-top,viewportHeight*.47,viewportHeight*.73);
+       }
        centers.push(cursor);
        previousTop=top;
      }
-     totalTravel=Math.max(1,cursor);
+     totalTravel=Math.max(1,pressIndex>=0&&actionIndex>=0?centers[pressIndex]+viewportHeight*.22:cursor);
      paintedProgress=-1;
    }
    function updateBeats(progress:number) {
      if(!ribbon||!centers.length)return;
      const position=progress*totalTravel;
      const smooth=(v:number)=>{const q=clamp(v);return q*q*(3-2*q);};
-     const reveal=(center:number,row:number,count:number)=>{
-       const end=count===2 ? (row===0 ? .66 : .50) : (.69-row*.135);
-       return smooth((end+.32-center)/.32);
+     const reveal=(center:number,row:number,count:number,actions=false)=>{
+       const end=actions?(row===0?.85:.73):count===2?(row===0?.66:.50):(.69-row*.135);
+       return smooth((end+(actions?.22:.32)-center)/(actions?.22:.32));
      };
-     const wordFlight=Math.min(70,viewportHeight*.10);
-     // Continuous, scroll-linked handoff: no empty pause between sections.
-     // Adjacent items can enter/leave at opposite edges, never share the
-     // central reading window. Keep the same per-word edge proximity.
+     // A natural row travels in as one line; the first line enters first,
+     // later lines follow. The same mirrored curve is used above 25%.
+     const lineFlight=viewportHeight*.65;
      for(const [i,beat] of beats.entries()){
        const center=viewportHeight*.5+centers[i]-position;
        const relative=center/viewportHeight;
+       const isPress=i===pressIndex,isActions=i===actionIndex,isFinal=isPress||isActions;
        const stack=stackCenters.get(i);
        let stackOffset=0;
        if(stack?.length){
          let last=stack[0];
-         for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length);
+         for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length,isActions);
          stackOffset=(stack[0]+last)*.5;
        }
-       const onstage=relative>-.5&&relative<1.5;
-       beat.dataset.active=relative>.15&&relative<.85?'true':'false';
+       beat.dataset.active=relative>.12&&relative<.9?'true':'false';
        beat.style.setProperty('--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
-       if(!onstage)continue;
-       for(const {el,beatIndex,shiftX,relativeY,edgeBias} of words){
+       for(const {elements,beatIndex,relativeY} of lines){
          if(beatIndex!==i)continue;
-         const y=center+relativeY;
-         const entering=smooth(((y+edgeBias)/viewportHeight-.65)/.35);
-         const leaving=smooth((.25-(y-edgeBias)/viewportHeight)/.25);
-         const spread=Math.max(entering,leaving);
-         el.style.setProperty('--gj-word-y',String((entering-leaving)*wordFlight)+'px');
-         el.style.setProperty('--gj-word-x',String(spread*shiftX)+'px');
+         const y=(center+relativeY)/viewportHeight;
+         const entering=smooth((y-.75)/.25);
+         const leaving=smooth((.25-y)/.25);
+         const shift=(entering-leaving)*lineFlight;
+         for(const el of elements){
+           el.style.setProperty('--gj-word-y',String(shift)+'px');
+           el.style.setProperty('--gj-word-x','0px');
+         }
        }
        for(const {el,beatIndex,row,rows} of stagger){
          if(beatIndex!==i)continue;
-         const arrive=reveal(relative,row,rows);
+         const arrive=reveal(relative,row,rows,isActions);
          const markY=center+(stack?.[row]??0)-stackOffset;
-         const leaving=smooth((.25-markY/viewportHeight)/.25);
-         el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*1.15-leaving*wordFlight)+'px');
+         // The press intentionally stays in the top half while the CTAs
+         // assemble below. The final screen leaves together with native scroll.
+         const leaving=isFinal?0:smooth((.25-markY/viewportHeight)/.25);
+         el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*(isActions?.65:1.15)-leaving*lineFlight)+'px');
        }
      }
    }
@@ -176,8 +144,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      const beat=target.closest<HTMLElement>('[data-macro-beat]');
      const i=beat?beats.indexOf(beat):-1;
      if(i<0||centers[i]===undefined)return;
-     const focusY=viewportHeight*(beat?.classList.contains('gj-macro-press-beat') ? .40 : .50);
-     const progress=clamp((centers[i]+viewportHeight*.5-focusY)/totalTravel);
+     const focusY=viewportHeight*.5;
+     const progress=i===pressIndex||i===actionIndex?1:clamp((centers[i]+viewportHeight*.5-focusY)/totalTravel);
      window.scrollTo({top:start+distance*progress,behavior:'instant'});
      updateBeats(progress);
    }
@@ -211,6 +179,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        return;
      }
      const localScroll=Math.max(0,window.scrollY-start);
+     const titleLabel=clamp(localScroll/Math.max(1,headerHeight));
+     track!.style.setProperty('--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
+     track!.style.setProperty('--gj-eyebrow-opacity',String(1-titleLabel));
      const root=document.documentElement;
      if(window.scrollY<=start+distance){
        root.dataset.gjBambooHeader='true';
@@ -221,15 +192,9 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      if(!visible)return;
      const progress=clamp(localScroll/distance);
-     const frame=progress*203;
      track!.style.setProperty("--gj-macro-progress",String(progress));
      desiredProgress=progress;progressRef.current=progress;
 
-     // A real release: once fully aligned, sound when the collar clears
-     // on the reverse scroll; never chatter at the same boundary.
-     if(progress>=.79)armRef.current=true;
-     if(armRef.current&&lastFrame>131&&frame<=131&&frame<lastFrame){armRef.current=false;pop();}
-     lastFrame=frame;
      if(paintedProgress!==desiredProgress)schedule();
    }
    const observer=new IntersectionObserver(entries=>{
@@ -240,7 +205,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    observer.observe(track);
    const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);
    track.addEventListener('focusin',onFocus);
-   const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');armRef.current=false;}else{measure();schedule();}};
+   const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');}else{measure();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
    window.addEventListener('resize',measure,{passive:true});
    window.addEventListener('orientationchange',measure);
@@ -252,8 +217,6 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
      track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
-     if(audioRef.current){void audioRef.current.close().catch(()=>{});audioRef.current=null;}
-     enabledRef.current=false;armRef.current=false;
    };
  // The stable refs are intentionally scoped to this component's mount.
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -267,7 +230,6 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          <img className="gj-macro-whole" src={ROOT+'/whole.webp'} alt={alt} width={W} height={H} draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onFailure={()=>setFailed(true)}/>}
        </div>
-       <button type="button" className="gj-macro-sound" aria-pressed={sound} onClick={toggleSound} aria-label={sound?'Mute bamboo release sound':'Enable bamboo release sound'}>sound {sound?'on':'off'}</button>
      </div>
      <div className="gj-macro-copy">{children}</div>
    </div>

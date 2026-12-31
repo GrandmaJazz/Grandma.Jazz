@@ -9,6 +9,7 @@ import { homeCopy } from '../../shared/site/homeLocale';
 import { MarkedCopy } from '../../shared/site/MarkedCopy';
 import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { visitPath } from '../../shared/site/visitLocale';
+import type { SiteLanguage } from '../../shared/site/siteLocale';
 
 
 // Preserve the exact localized copy and accent while letting each visible
@@ -28,24 +29,50 @@ function MotionCopy({text,accent=false}:{text:string;accent?:boolean}) {
   })}</>;
 }
 
+// Three thoughts correspond to the roof, the individually fitted joint,
+// and the closed, reusable signature holder. Keep the existing site title.
+const bambooStory:Record<SiteLanguage,readonly string[]>={
+ en:[
+  'One shoot of bamboo, a little piece of Thailand.',
+  'Nature made the shape. We made the fit.',
+  'Our signature holder replaces disposable plastic tubes with something [made to keep].'
+ ],
+ th:[
+  'จากไผ่เพียงลำเดียว สู่ชิ้นเล็ก ๆ ของเมืองไทย',
+  'ธรรมชาติสร้างรูปทรง เราทำให้ประกบกันพอดี',
+  'กระบอกไม้ไผ่ซิกเนเจอร์ของเราใช้แทนหลอดพลาสติกแบบใช้แล้วทิ้ง [ทำมาให้ใช้ซ้ำ]'
+ ],
+ ru:[
+  'Один стебель бамбука — маленькая частичка Таиланда.',
+  'Природа создала форму. Мы подогнали детали.',
+  'Наш фирменный футляр заменяет одноразовые пластиковые трубки. Он [создан надолго].'
+ ],
+ 'zh-Hans':[
+  '一根竹子，承载一份泰国风情。',
+  '形状由大自然赋予，契合由我们打磨。',
+  '我们的标志性竹筒替代一次性塑料管，[为长久使用而制]。'
+ ],
+ es:[
+  'Un tallo de bambú, un pequeño pedazo de Tailandia.',
+  'La naturaleza le dio la forma. Nosotros, el ajuste.',
+  'Nuestro estuche distintivo sustituye los tubos de plástico desechables por algo [hecho para durar].'
+ ]
+};
+
 export default function LandingIntro() {
   const { language } = useSiteLanguage();
   const strings = homeCopy(language).intro;
-  const textBeats = language === 'th'
-    ? strings.copy.split(/(?= เราไม่ใช้| คาเฟ่เล็ก ๆ)/).map(s => s.trim()).filter(Boolean)
-    : (strings.copy.match(/[^.!?。]+[.!?。]*/g) || [strings.copy]).map(s => s.trim()).filter(Boolean);
+  const textBeats=bambooStory[language];
   const { group: pressRef, phase: pressPhase } = useLogoPulse(3);
   return (
     <section className="relative bg-[#181818] w-full">
       <BambooMacroStage alt={strings.bambooAlt}>
 
       <div className="gj-macro-copy-inner">
+        <p className="gj-macro-eyebrow font-label-mono uppercase tracking-[0.2em]">{strings.eyebrow}</p>
         <div className="gj-macro-ribbon">
         <div className="gj-macro-beat gj-macro-title-beat" data-macro-beat="0">
-          <p className="font-label-mono text-[#F5F1E6]/45 text-[10px] sm:text-[11px] uppercase tracking-[0.2em]">
-            <MotionCopy text={strings.eyebrow}/>
-          </p>
-          <h2 className="gj-display-title mt-4 sm:mt-6">
+          <h2 className="gj-display-title">
             <MotionCopy text={strings.heading} accent />
           </h2>
         </div>

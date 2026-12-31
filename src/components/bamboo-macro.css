@@ -294,3 +294,38 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
 
 /* The matching first-frame still is already feathered in the actual render. */
 .gj-hybrid-track .gj-hybrid-loading{mask-image:none}
+
+/* Text-only refinement: independent location label, balanced editorial type,
+   natural rows fly in as a unit and separate vertically at the edges. */
+.gj-macro-eyebrow{color:#e3dcd49c;font-size:clamp(10px,.9vw,12px);line-height:1.65;letter-spacing:.13em;max-width:100%;margin:0}
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-eyebrow{position:absolute;inset-inline:0;top:clamp(104px,13svh,128px);z-index:3;transform:translate3d(0,var(--gj-eyebrow-y,0px),0);opacity:var(--gj-eyebrow-opacity,1);pointer-events:none}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-title-beat{top:50%!important}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-beat[data-active=true]{pointer-events:auto}
+}
+:root .gj-hybrid-track .gj-macro-title-beat .gj-display-title.gj-display-title{
+ line-height:1.16;letter-spacing:-.025em;margin:0;max-width:100%;
+}
+:root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{
+ font-family:'Roboto','Grandma Jazz Roboto',Arial,sans-serif;font-size:clamp(1.35rem,2.05vw,1.9rem);
+ font-weight:300;letter-spacing:.022em;line-height:1.70;color:#e3dcd4;
+ text-wrap:balance;text-align:left;
+}
+:root .gj-hybrid-track .gj-macro-text-beat .gj-copy-highlight.gj-copy-highlight{
+ color:#c9ae81;font-weight:400;letter-spacing:inherit;font-family:inherit
+}
+.gj-hybrid-track .gj-macro-action-beat .gj-macro-actions{gap:clamp(12px,2svh,20px)}
+@media(max-width:768px){
+ .gj-macro-eyebrow{font-size:9px;letter-spacing:.095em;line-height:1.7}
+ @media(prefers-reduced-motion:no-preference){.gj-hybrid-track:not([data-fallback=true]) .gj-macro-eyebrow{top:clamp(87px,12svh,108px)}}
+ :root .gj-hybrid-track .gj-macro-title-beat .gj-display-title.gj-display-title{font-size:clamp(1.38rem,6.5vw,2.06rem);line-height:1.24;max-width:100%;letter-spacing:-.025em}
+ :root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:clamp(.95rem,4.2vw,1.16rem);line-height:1.7;letter-spacing:.012em}
+}
+@media(max-width:360px){
+ :root .gj-hybrid-track .gj-macro-title-beat .gj-display-title.gj-display-title{font-size:clamp(1.24rem,6.4vw,1.5rem)}
+ :root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:.93rem;line-height:1.65}
+}
+@media(prefers-reduced-motion:reduce){.gj-macro-eyebrow{position:relative;transform:none;opacity:1;padding-top:80px}}
+.gj-macro-track[data-fallback=true] .gj-macro-eyebrow{position:relative;transform:none;opacity:1;padding-top:88px}
+
+.gj-hybrid-actions button.gj-hybrid-explore{text-transform:none}

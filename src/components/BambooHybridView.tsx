@@ -304,7 +304,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
     <div className="gj-hybrid-host" data-ready={ready?'true':undefined} data-exploring={exploring?'true':'false'} data-dragging={dragging?'true':'false'} ref={mount}/>
     {ready&&!unsupported&&canExplore&&<div className="gj-hybrid-actions">
       {exploring&&<><span className="gj-hybrid-hint">turn · pinch · pull</span><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.toggle()}>{isOpen?'close':'open'}</button><button type="button" className="gj-hybrid-small" onClick={()=>controlsRef.current?.reset()}>reset</button></>}
-      <button type="button" className="gj-hybrid-explore" aria-pressed={exploring} onClick={()=>controlsRef.current?.explore()}>{exploring?'back to scroll':'explore in 3d'}</button>
+      <button type="button" className="gj-hybrid-explore" aria-pressed={exploring} onClick={()=>controlsRef.current?.explore()}>{exploring?'back to scroll':'Play with the Bamboo'}</button>
     </div>}
   </>;
 }
