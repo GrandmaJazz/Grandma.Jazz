@@ -226,6 +226,11 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      if(!visible)return;
      const progress=clamp(localScroll/distance);
      track!.style.setProperty("--gj-macro-progress",String(progress));
+     // Only the macro can bleed through the editorial copy. Restore the
+     // original isolated left viewport before the whole-object reveal.
+     track!.dataset.macroWide=String(progress<.30);
+     const glass=1-clamp((progress-.12)/.16);
+     track!.style.setProperty("--gj-macro-glass",String(glass*glass*(3-2*glass)));
      desiredProgress=progress;progressRef.current=progress;
 
      if(paintedProgress!==desiredProgress||(!exploring&&copyPainted!==desiredProgress))schedule();
@@ -256,15 +261,15 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  },[]);
 
  return (
-   <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-fallback={failed?'true':undefined}>
+   <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-macro-wide="true" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-black.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-black.webp" alt={alt} width={840} height={852} loading="lazy" fetchPriority="low" draggable={false}/></picture>
+         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-wide.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-wide.webp" alt={alt} width={1416} height={852} loading="lazy" fetchPriority="low" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole-black.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
      </div>
-     <div className="gj-macro-copy">{children}</div>
+     <div className="gj-macro-copy"><div className="gj-macro-glass" aria-hidden="true"/>{children}</div>
    </div>
  );
 }

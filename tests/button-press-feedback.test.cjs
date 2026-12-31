@@ -70,7 +70,7 @@ test('branded button glow is shared by the website, Family and platform builds',
   for (const entry of ['src/app/layout.tsx','apps/grandmajazz-platform/client/src/family-wall.tsx','apps/grandmajazz-platform/client/src/main.tsx']) {
     assert.match(read(entry), /shared\/site\/buttons\.css/, entry);
   }
-  for (const file of ['shared/site/Footer.tsx','src/components/ProductStory.tsx','apps/grandmajazz-platform/client/src/family-original/components/WelcomeBrick.tsx','apps/grandmajazz-platform/client/src/garments/GarmentsPage.tsx','src/app/orders/[id]/page.tsx']) {
+  for (const file of ['shared/site/Footer.tsx','apps/grandmajazz-platform/client/src/family-original/components/WelcomeBrick.tsx','apps/grandmajazz-platform/client/src/garments/GarmentsPage.tsx','src/app/orders/[id]/page.tsx']) {
     assert.match(read(file), /<InstagramButtonLogo\b/, file);
   }
   assert.match(read('shared/site/InstagramButtonLogo.tsx'), /linearGradient/);

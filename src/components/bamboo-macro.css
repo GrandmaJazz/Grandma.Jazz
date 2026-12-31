@@ -395,3 +395,27 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
    3D silhouette remains visible. The cinematic viewport is unchanged. */
 @media(max-width:360px){.gj-hybrid-host[data-exploring=true]{bottom:90px}}
 @media(max-height:560px){.gj-hybrid-host[data-exploring=true]{bottom:62px}}
+
+ .gj-macro-glass{display:none}
+/* Cinema: the initial end-grain is one continuous surface. The real
+   model continues behind the black frosted editorial pane, then the pane
+   dissolves before the original left-hand silhouette and Play take over. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track{--gj-macro-glass:1}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-copy{z-index:3}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-pin,
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-art{overflow:visible}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host:not([data-exploring=true]),
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{width:calc(100vw - 24px);right:auto}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host canvas{mask-image:linear-gradient(0deg,transparent,black 1%,black 99%,transparent);-webkit-mask-image:linear-gradient(0deg,transparent,black 1%,black 99%,transparent)}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-glass{display:block;position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.52),rgba(0,0,0,.79) 32%,rgba(0,0,0,.88));-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;mask-image:linear-gradient(90deg,transparent,black 12%);-webkit-mask-image:linear-gradient(90deg,transparent,black 12%);opacity:var(--gj-macro-glass)}
+ @media(max-width:768px){
+  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host:not([data-exploring=true]),
+  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{width:calc(100vw - 10px)}
+ }
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=false] .gj-macro-art:not(:has(.gj-hybrid-host[data-ready=true])) .gj-hybrid-loading{display:none}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=false] .gj-macro-art:not(:has(.gj-hybrid-host[data-ready=true])) .gj-macro-whole{display:block}
+}

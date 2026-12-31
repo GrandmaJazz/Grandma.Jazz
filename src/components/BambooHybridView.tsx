@@ -167,7 +167,15 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       if(!model||manual)return;
       // Pull back from genuinely microscopic surface detail; then keep
       // the whole object comfortably framed while its seam comes together.
-      const aspect=Math.max(.1,camera.aspect);
+      const leftWidth=host!.parentElement?.clientWidth??host!.clientWidth;
+      const aspect=Math.max(.1,leftWidth/host!.clientHeight);
+      const wide=host!.clientWidth;
+      if(wide>leftWidth+1){
+        // On wider displays let the circular rim reach into the text pane,
+        // then drift back into the original framing as the camera rises.
+        const drift=wide>=768?(wide-leftWidth)*.28*(1-smooth(progress/.23)):0;
+        camera.setViewOffset(wide,host!.clientHeight,(wide-leftWidth)/2-drift,0,wide,host!.clientHeight);
+      }
       const fit=Math.max(1,.28/aspect);
       const d=curve(progress,1)* (1+(fit-1)*smooth(progress/.39));
       const y=curve(progress,2),e=curve(progress,3);
@@ -275,7 +283,12 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
     const resize=()=>{
       const width=Math.max(1,host!.clientWidth),height=Math.max(1,host!.clientHeight);
       renderer.setSize(width,height,false);
-      camera.aspect=width/height;camera.updateProjectionMatrix();if(!manual)applyStory();invalidate();
+      const leftWidth=Math.min(width,host!.parentElement?.clientWidth??width);
+      // Off-axis projection preserves the original left-hand crop pixel for
+      // pixel while rendering the actual continuation behind the copy.
+      if(width>leftWidth+1)camera.setViewOffset(width,height,(width-leftWidth)/2,0,width,height);
+      else {camera.clearViewOffset();camera.aspect=width/height;camera.updateProjectionMatrix();}
+      if(!manual)applyStory();invalidate();
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
     const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
