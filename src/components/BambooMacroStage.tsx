@@ -12,6 +12,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  const trackRef=useRef<HTMLDivElement>(null), pinRef=useRef<HTMLDivElement>(null);
  const viewRef=useRef<HybridApi|null>(null);
  const progressRef=useRef(0);
+ const exploreChangeRef=useRef<((active:boolean)=>void)|null>(null);
  const [mountModel,setMountModel]=useState(false);
  const [failed,setFailed]=useState(false);
 
@@ -30,6 +31,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,visible=false,raf=0,start=0,distance=1;
    let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
+   let exploring=false,copyPainted=-1,playFrom=0,playStart=0;
+   const playDuration=380;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    // Every visible line owns a single translation. Words in that line stay typeset as a unit.
@@ -89,7 +92,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        previousTop=top;
      }
      totalTravel=Math.max(1,pressIndex>=0&&actionIndex>=0?centers[pressIndex]+viewportHeight*.22:cursor);
-     paintedProgress=-1;
+     paintedProgress=-1;copyPainted=-1;
    }
    function updateBeats(progress:number) {
      if(!ribbon||!centers.length)return;
@@ -153,12 +156,28 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      raf=0;
      if(disposed||motion.matches||!visible)return;
      if(paintedProgress!==desiredProgress){
-       updateBeats(desiredProgress);
        viewRef.current?.setProgress(desiredProgress);
        paintedProgress=desiredProgress;
      }
+     // Play explicitly completes the right-hand composition. Use a short
+     // editorial continuation even if the user interrupts the native scroll.
+     const t=clamp((performance.now()-playStart)/playDuration);
+     const copyProgress=exploring?playFrom+(1-playFrom)*(1-(1-t)**3):desiredProgress;
+     if(copyPainted!==copyProgress){updateBeats(copyProgress);copyPainted=copyProgress;}
+     if(exploring&&t<1)schedule();
    }
    function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
+   exploreChangeRef.current=(active)=>{
+     exploring=active;
+     if(active){
+       playFrom=clamp(copyPainted<0?desiredProgress:copyPainted);
+       playStart=performance.now();
+       // The selected action advances just to the last native-scroll frame,
+       // not past the sticky section. Return to scroll stays on that frame.
+       window.scrollTo({top:Math.ceil(start+distance),behavior:'smooth'});
+     }
+     copyPainted=-1;schedule();
+   };
    function measure(){
      if(disposed||!track||!pin)return;
      // Stable svh measurement, no layout reads on scroll. Re-measure only
@@ -195,7 +214,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      track!.style.setProperty("--gj-macro-progress",String(progress));
      desiredProgress=progress;progressRef.current=progress;
 
-     if(paintedProgress!==desiredProgress)schedule();
+     if(paintedProgress!==desiredProgress||(!exploring&&copyPainted!==desiredProgress))schedule();
    }
    const observer=new IntersectionObserver(entries=>{
      visible=entries.some(e=>e.isIntersecting);
@@ -213,7 +232,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    document.fonts?.ready.then(measure).catch(()=>{});
    measure();
    return()=>{
-     disposed=true;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
+     disposed=true;exploreChangeRef.current=null;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
      track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
@@ -228,7 +247,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        <div className="gj-macro-art">
          <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop.webp" alt={alt} width={840} height={852} fetchPriority="high" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole.webp'} alt={alt} width={W} height={H} draggable={false}/>
-         {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onFailure={()=>setFailed(true)}/>}
+         {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
      </div>
      <div className="gj-macro-copy">{children}</div>

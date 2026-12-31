@@ -58,7 +58,7 @@ function coastPlan(angle:number,velocity:number,front:number){
  return {end,duration:duration*1000,turns:arc/TAU};
 }
 export type HybridApi={setProgress:(p:number)=>void;setVisible:(visible:boolean)=>void};
-export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:MutableRefObject<HybridApi|null>;progressRef:MutableRefObject<number>;onFailure:()=>void}){
+export default function BambooHybridView({apiRef,progressRef,onExploreChange,onFailure}:{apiRef:MutableRefObject<HybridApi|null>;progressRef:MutableRefObject<number>;onExploreChange:MutableRefObject<((active:boolean)=>void)|null>;onFailure:()=>void}){
 
   const mount=useRef<HTMLDivElement>(null);
   const controlsRef=useRef<{toggle:()=>void;reset:()=>void;explore:()=>void}|null>(null);
@@ -145,11 +145,16 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
     let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
     let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-    function applyOpen(){
+    function applyOpen(storyTurn?:number){
       if(!lid)return;
       lid.position.y=closedY+open*2.16;
       // Twist only after the photographed collar has physically cleared its sleeve.
-      lid.rotation.y=closedTurn+Math.max(0,(open-.37)/.63)*.10;
+      // Free play keeps the familiar physical pull. The cinematic lid
+      // travels through an independent turn and is fully aligned before
+      // the collar enters the sleeve.
+      const turn=storyTurn??Math.max(0,(open-.37)/.63)*.10;
+      lid.rotation.y=closedTurn+turn;
+      host!.dataset.lidTurn=turn.toFixed(5);
     }
     function setOpen(value:number,immediate=false){
       target=clamp(value);
@@ -173,7 +178,11 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       const travel=clamp((progress-.39)/.40);
       const seated=travel<.10?travel*travel/(.20*.95):(travel-.05)/.95;
       open=target=1-clamp(seated);
-      applyOpen();
+      // A full extra revolution is visually identical at frame zero, so the
+      // photographic roof poster still matches. The cap turns from the first
+      // scroll pixel, decelerating naturally to a precise engraved alignment.
+      const capPhase=clamp(progress/.64);
+      applyOpen((TAU+.10)*(1-capPhase)**1.22);
       host!.dataset.progress=progress.toFixed(4);
       host!.dataset.lid=open.toFixed(4);
       // Feather only the deliberate extreme macro edges, not the silhouette.
@@ -225,6 +234,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       canvas.tabIndex=value?0:-1;
       host!.dataset.exploring=String(value);
       setExploring(value);setDragging(false);
+      onExploreChange.current?.(value);
       if(value){controls.update();setIsOpen(open>.07);startCoast(0);}
       else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();applyStory();}
       invalidate();
