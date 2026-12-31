@@ -43,8 +43,8 @@
 .journal .masthead h1 span{display:inline;margin:0;color:inherit}
 .journal .masthead h1 .gj-journal-title-line{display:block}
 .journal .masthead h1 span.gj-title-accent{color:var(--gold)}
-.journal .hill-line{opacity:.13;top:5%;height:95%}
-.journal .hill-line path{stroke:var(--gold);stroke-width:1.25}
+.journal .hill-line{opacity:.32;top:5%;height:95%}
+.journal .hill-line path{stroke:var(--ink);stroke-width:3}
 .journal .intro{padding:0}
 .journal .intro p.gj-section-copy{font-size:16px;font-weight:300;line-height:1.65;letter-spacing:.018em;max-width:none}
 .journal .intro .note{font-size:10px;margin-top:14px}
@@ -101,7 +101,8 @@
  .journal .masthead{display:block;padding:18px 0 20px;gap:0}
  .journal .masthead h1.gj-display-title{font-size:clamp(36px,10vw,46px);margin:12px 0 16px}
  .journal .intro p.gj-section-copy{font-size:15px;line-height:1.65}
- .journal .hill-line{top:8%;right:0;opacity:.10;height:85%}
+ .journal .hill-line{top:8%;right:0;opacity:.30;height:85%}
+ .journal .hill-line path{stroke-width:2.75}
  .journal .gj-journal-listening{gap:10px;padding:12px;flex-wrap:wrap;margin:0 0 20px}
  .journal .gj-journal-record{width:35px;height:35px;flex:0 0 35px}
  .journal .gj-listening-title{font-size:22px}
