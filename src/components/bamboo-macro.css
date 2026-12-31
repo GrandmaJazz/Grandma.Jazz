@@ -522,3 +522,12 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
   }
  }
 }
+
+/* The responsive first-frame poster occupies the exact same virtual camera
+   as the WebGL canvas. Reset the global img max-width, which otherwise crops
+   the poster to the left grid column on a slow cold load. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{
+  max-width:none!important;max-height:none!important;object-fit:fill;
+ }
+}

@@ -19,8 +19,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  const [failed,setFailed]=useState(false);
 
  useEffect(()=>{
-   // Load the renderer only near the bamboo after the music intro has
-   // finished. The actual café photograph owns the first screen.
+   // Warm the renderer before the visitor reaches the bamboo, once the
+   // music intro ends. The lightweight poster remains visible until frame one.
    const track=trackRef.current;
    if(!track)return;
    const home=track.closest('#gj-home-content');
@@ -28,11 +28,11 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    let near=false,loaded=false;
    const check=()=>{
      if(motion.matches){setFailed(true);return;}
-     if(!loaded&&near&&home?.getAttribute('data-intro-active')!=='true'&&(window.scrollY>4||track.getBoundingClientRect().top<window.innerHeight*.68)){
+     if(!loaded&&near&&home?.getAttribute('data-intro-active')!=='true'){
        loaded=true;setMountModel(true);proximity.disconnect();intro.disconnect();window.removeEventListener('scroll',check);
      }
    };
-   const proximity=new IntersectionObserver(entries=>{near=entries.some(e=>e.isIntersecting);check();},{rootMargin:'0px 0px 20% 0px'});
+   const proximity=new IntersectionObserver(entries=>{near=entries.some(e=>e.isIntersecting);check();},{rootMargin:'0px 0px 180% 0px'});
    proximity.observe(track);
    const intro=new MutationObserver(check);if(home)intro.observe(home,{attributes:true,attributeFilter:['data-intro-active']});
    motion.addEventListener('change',check);window.addEventListener('scroll',check,{passive:true});check();
@@ -274,7 +274,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-macro-wide="true" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-arc-soft.webp"/><source media="(max-width:1100px)" srcSet="/images/bamboo-roof/first-tablet-arc-soft.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-arc-soft.webp" alt={alt} width={1440} height={1068} loading="lazy" fetchPriority="low" draggable={false}/></picture>
+         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-arc-soft.webp"/><source media="(max-width:1100px)" srcSet="/images/bamboo-roof/first-tablet-arc-soft.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-arc-soft.webp" alt={alt} width={1440} height={1068} loading="eager" fetchPriority="low" decoding="async" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole-black.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
