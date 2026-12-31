@@ -10,15 +10,20 @@ const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 // The original photographic scene, from texture discovery to the real joint.
 // Each key is a fraction of native scroll, not elapsed playback time.
 const KEYS=[
- [0,1.62,-1.32,.08,1.58],
- [.12,2.55,-.96,.12,1.10],
- [.27,5.10,-.02,.65,.52],
- [.43,9.78,.55,1.85,.16],
- [.57,9.78,.55,2.55,.075],
- [.76,9.42,.34,1.80,.005],
- [1,9.12,.12,1.25,-.12]
+ // horizontal distance, target height, camera elevation, rotation, target X/Z
+ // Discover the photographed end grain on the lid from above, then descend
+ // around the rim, past the brand and into the same original join.
+ [0,.90,3.04,1.00,1.24,.07,.24],
+ [.075,1.36,3.00,1.44,1.02,.04,.14],
+ [.15,2.45,2.54,2.04,.79,.015,.06],
+ [.23,4.05,1.30,2.15,.60,0,.02],
+ [.33,9.30,.55,2.10,.34,0,0],
+ [.43,9.78,.55,1.85,.16,0,0],
+ [.57,9.78,.55,2.55,.075,0,0],
+ [.76,9.42,.34,1.80,.005,0,0],
+ [1,9.12,.12,1.25,-.12,0,0]
 ] as const;
-function curve(p:number,j:1|2|3|4){
+function curve(p:number,j:1|2|3|4|5|6){
  for(let i=0;i<KEYS.length-1;i++){
   const a=KEYS[i],b=KEYS[i+1];if(p>b[0])continue;
   const h=b[0]-a[0],u=clamp((p-a[0])/h);
@@ -96,7 +101,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
     }
     // Actual baked photographic Blender geometry, oiled inside/out, and
     // independent lid/base meshes with their original engraving children.
-    new GLTFLoader().load('/models/bamboo-photographic-detail.glb',gltf=>{
+    new GLTFLoader().load('/models/bamboo-photographic-roof.glb',gltf=>{
       if(disposed){disposeModel(gltf.scene);return;}
       model=gltf.scene;model.scale.setScalar(.5);
       base=model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Bamboo Body'))??null;
@@ -139,7 +144,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       const d=curve(progress,1)* (1+(fit-1)*smooth(progress/.39));
       const y=curve(progress,2),e=curve(progress,3);
       camera.position.set(.075*d,y+e,.997*d);
-      controls.target.set(0,y,0);
+      controls.target.set(curve(progress,5),y,curve(progress,6));
       camera.lookAt(controls.target);
       model.rotation.y=curve(progress,4);
       // Match motion to finger travel precisely. The lid is fully clear
@@ -151,7 +156,7 @@ export default function BambooHybridView({apiRef,progressRef,onFailure}:{apiRef:
       host!.dataset.progress=progress.toFixed(4);
       host!.dataset.lid=open.toFixed(4);
       // Feather only the deliberate extreme macro edges, not the silhouette.
-      host!.style.setProperty('--gj-macro-feather',(4*(1-smooth(progress/.29))).toFixed(2)+'%');
+      host!.style.setProperty('--gj-macro-feather',(4*(1-smooth(progress/.36))).toFixed(2)+'%');
       invalidate();
     }
     function setMode(value:boolean){

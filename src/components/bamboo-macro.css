@@ -291,3 +291,6 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
 @media(max-width:768px){.gj-hybrid-actions{gap:5px;bottom:6px}.gj-hybrid-actions button{font-size:9px;padding:9px 8px}}
 
 .gj-hybrid-host canvas{mask-image:linear-gradient(90deg,transparent,black var(--gj-macro-feather),black calc(100% - var(--gj-macro-feather)),transparent),linear-gradient(0deg,transparent,black var(--gj-macro-feather),black calc(100% - var(--gj-macro-feather)),transparent);mask-composite:intersect;-webkit-mask-composite:source-in}
+
+/* The matching first-frame still is already feathered in the actual render. */
+.gj-hybrid-track .gj-hybrid-loading{mask-image:none}

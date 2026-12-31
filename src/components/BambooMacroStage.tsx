@@ -263,7 +263,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <img className="gj-macro-first gj-hybrid-loading" src={'/images/bamboo-v22/first.webp'} alt={alt} width={W} height={H} fetchPriority="high" draggable={false}/>
+         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop.webp" alt={alt} width={840} height={852} fetchPriority="high" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole.webp'} alt={alt} width={W} height={H} draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onFailure={()=>setFailed(true)}/>}
        </div>
