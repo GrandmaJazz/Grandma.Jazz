@@ -152,6 +152,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     let progress=progressRef.current,rotationProgress=rotationProgressRef.current,manual=false,visible=true,available=false;
     // Only resize/entry changes these layout dimensions, not each scroll frame.
     let storyViewport={leftWidth:1,leftHeight:1,wide:1,high:1};
+    let storyProjectionKey='',storyPoseKey='',bufferWidth=0,bufferHeight=0;
     let spinGrab:{id:number;x:number;y:number;time:number;velocity:number;moved:boolean}|null=null;
     let coast:{angle:number;end:number;start:number;duration:number;front:number}|null=null;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -176,29 +177,38 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       // the whole object comfortably framed while its seam comes together.
       const {leftWidth,leftHeight,wide,high}=storyViewport;
       const aspect=Math.max(.1,leftWidth/leftHeight);
-      // A fixed-size cinematic framebuffer removes the one-frame flash
-      // from resizing at the macro-to-silhouette boundary. Projection
-      // smoothly restores the original left-hand frame instead.
-      if(wide>leftWidth+1){
-        // Preserve the left panel’s scale and vertical center throughout,
-        // while the extended transparent camera reveals the real upper arc.
-        const drift=wide>=768?(wide-leftWidth)*.46*(1-smooth(progress/.23)):0;
-        const upper=Math.max(0,high-leftHeight);
-        camera.zoom=leftHeight/high;
-        // Lower the opening rim so the hint begins at the café buttons,
-        // never underneath the café description. No change after the reveal.
-        const lift=(wide<768?18:0)*(1-smooth(progress/.23));
-        camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
-      }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
-      const fit=Math.max(1,.28/aspect);
-      const d=curve(progress,1)* (1+(fit-1)*smooth(progress/.39));
-      const y=curve(progress,2),e=curve(progress,3);
-      camera.position.set(.075*d,y+e,.997*d);
-      controls.target.set(curve(progress,5),y,curve(progress,6));
-      camera.lookAt(controls.target);
+      // The cover already turns during the approach, but the camera and
+      // collar stay exactly on their first native-scroll key. Don't calculate
+      // that static pose afresh on every micro step of the early body spin.
+      const poseKey=[progress,leftWidth,leftHeight,wide,high].join(':');
+      const poseChanged=storyPoseKey!==poseKey;
+      if(poseChanged){
+        storyPoseKey=poseKey;
+        const phase=smooth(progress/.23);
+        const projectKey=[leftWidth,leftHeight,wide,high,phase].join(':');
+        // Projection changes only during the macro framing transition;
+        // after .23 the matrix is constant, even though camera pose moves.
+        if(storyProjectionKey!==projectKey){
+          storyProjectionKey=projectKey;
+          if(wide>leftWidth+1){
+            const drift=wide>=768?(wide-leftWidth)*.46*(1-phase):0;
+            const upper=Math.max(0,high-leftHeight);
+            camera.zoom=leftHeight/high;
+            const lift=(wide<768?18:0)*(1-phase);
+            camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
+          }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
+        }
+        const fit=Math.max(1,.28/aspect);
+        const d=curve(progress,1)*(1+(fit-1)*smooth(progress/.39));
+        const y=curve(progress,2),e=curve(progress,3);
+        camera.position.set(.075*d,y+e,.997*d);
+        controls.target.set(curve(progress,5),y,curve(progress,6));
+        camera.lookAt(controls.target);
+      }
       model.rotation.y=curve(rotationProgress,4);
       host!.dataset.storyTurn=model.rotation.y.toFixed(5);
       host!.dataset.rotationProgress=rotationProgress.toFixed(5);
+      if(!poseChanged)return;
       // Match motion to finger travel precisely. The lid is fully clear
       // at first and moves directly with scroll through the fit interval.
       const travel=clamp((progress-.39)/.40);
@@ -261,7 +271,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       host!.dataset.exploring=String(value);
       setExploring(value);setDragging(false);
       onExploreChange.current?.(value);
-      if(value){resize();controls.update();setIsOpen(open>.07);startCoast(0);}
+      if(value){storyPoseKey='';storyProjectionKey='';resize();controls.update();setIsOpen(open>.07);startCoast(0);}
       else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();resize();applyStory();}
       invalidate();
     }
@@ -327,7 +337,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         host!.style.setProperty('--gj-play-left-width',art.clientWidth+'px');
       }
       const width=Math.max(1,host!.clientWidth),height=Math.max(1,host!.clientHeight);
-      renderer.setSize(width,height,false);
+      if(width!==bufferWidth||height!==bufferHeight){renderer.setSize(width,height,false);bufferWidth=width;bufferHeight=height;}
       const leftWidth=Math.min(width,art.clientWidth);
       storyViewport={leftWidth,leftHeight:Math.max(1,art.clientHeight),wide:width,high:height};
       if(manual){
@@ -339,8 +349,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         const projection=bambooPlayProjection(width,height,leftWidth,leftHeight,offsetX,offsetY);
         camera.zoom=projection.zoom;
         camera.setViewOffset(width,height,projection.x,projection.y,width,height);
-      }else if(width>leftWidth+1)camera.setViewOffset(width,height,(width-leftWidth)/2,0,width,height);
-      else {camera.zoom=1;camera.clearViewOffset();camera.aspect=width/height;camera.updateProjectionMatrix();}
+      }
       if(!manual)applyStory();invalidate();
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();

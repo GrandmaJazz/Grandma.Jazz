@@ -18,3 +18,10 @@ test('scroll styles compare exact prior values before invalidating WebKit style 
  assert.match(stage,/write\(track!,"--gj-macro-glass"/);
  assert.match(stage,/write\(el,'--gj-word-y'/);
 });
+test('stable viewport geometry does not cause redundant buffer or text-layout invalidation',()=>{
+ assert.match(view,/if\(width!==bufferWidth\|\|height!==bufferHeight\)\{renderer\.setSize/);
+ assert.match(view,/if\(storyProjectionKey!==projectKey\)/);
+ assert.match(stage,/if\(force\|\|nextKey!==measurementKey\)\{measurementKey=nextKey;measureWords\(\);/);
+ assert.match(stage,/const outside=halfHeights\[i\]\*2\+lineFlight\+24/);
+ assert.match(stage,/const center=clamp\(rawCenter,-outside,viewportHeight\+outside\)/);
+});
