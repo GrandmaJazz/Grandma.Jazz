@@ -23,6 +23,9 @@ export function installBambooScrollCheck(){
   recording=false;if(frame){cancelAnimationFrame(frame);frame=0;}
   const gap=(xs:number[])=>`${fmt(percentile(xs,.5))}/${fmt(percentile(xs,.95))}`;
   const n=(xs:number[])=>xs.length;
+  // Read the computed optical mode only after scrolling has stopped.
+  const glass=document.querySelector('.gj-hybrid-track[data-macro-wide=true] .gj-macro-unified-glass');
+  const macroBackdrop=glass?getComputedStyle(glass).getPropertyValue('backdrop-filter')||getComputedStyle(glass).getPropertyValue('-webkit-backdrop-filter'):'outside macro';
   panel.textContent=[
    'SCROLL CHECK · only on this device',
    `sample ${fmt((lastScroll-started)/1000)}s · frames ${n(rafGaps)} · scroll ${n(eventGaps)+1}`,
@@ -33,7 +36,8 @@ export function installBambooScrollCheck(){
    `GPU submit p95 ${fmt(percentile(submit,.95))}ms (CPU only)`,
    `moving samples ${moving} · repeat model/text ${repeatedModel}/${repeatedText}`,
    `viewport height ${range(vvHeight)} · resize/scroll ${vertResize}/${vertScroll}`,
-   `viewport offset ${range(vvDelta)}px · screenshot this`,
+   `viewport offset ${range(vvDelta)}px`,
+   `macro backdrop ${macroBackdrop} · screenshot this`,
   ].join('\n');
  };
  const tick=(now:number)=>{frame=0;if(!recording)return;if(lastRaf)rafGaps.push(now-lastRaf);lastRaf=now;const y=scrollY;if(y!==lastY){moving++;steps.push(Math.abs(y-lastY));if(modelProgress===previousModel)repeatedModel++;if(textProgress===previousText)repeatedText++;}lastY=y;previousModel=modelProgress;previousText=textProgress;viewport();if(now-started<20000)frame=requestAnimationFrame(tick);else report();};

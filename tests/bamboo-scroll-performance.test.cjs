@@ -64,3 +64,12 @@ test('compact mobile story framebuffer crops only transparent space at full pixe
  assert.match(view,/camera.setViewOffset\(wide,high,\(wide-leftWidth\)\/2-drift,-upper\*\.5\+lift\+frame.viewTop,frame.viewWidth,frame.viewHeight\)/);
  assert.match(view,/croppedStory=false;useDrawFrame\(fullFrame\)/);
 });
+
+test('touch-sized macro removes live backdrop blur only while retaining the original continuous mask',()=>{
+ const css=readFileSync('src/components/bamboo-macro.css','utf8');
+ const override=css.slice(css.lastIndexOf('/* Mobile cinematic frost'));
+ assert.match(override,/@media\(max-width:768px\) and \(hover:none\) and \(pointer:coarse\)/);
+ assert.match(override,/\.gj-macro-unified-glass\{\s*-webkit-backdrop-filter:none!important;\s*backdrop-filter:none!important/);
+ assert.doesNotMatch(override,/gj-hybrid-play-glass|mask-image|opacity:|background:/);
+ assert.match(css,/backdrop-filter:blur\(15px\)!important/);
+});

@@ -602,3 +602,14 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
   }
  }
 }
+
+/* Mobile cinematic frost keeps the original photographed pixels and the
+   same continuous dark mask, but drops the expensive live backdrop blur.
+   Native Safari recordings show its page content freezing while the scroll
+   indicator moves during this macro. Desktop and manual Play are unchanged. */
+@media(max-width:768px) and (hover:none) and (pointer:coarse) and (prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-unified-glass{
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+ }
+}
