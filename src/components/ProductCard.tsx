@@ -5,6 +5,7 @@ import type { SiteLanguage } from '../../shared/site/siteLocale';
 import { fillCopy } from '../../shared/site/homeLocale';
 import { homeUiCopy } from '@/lib/homeUiLocale';
 import Image from '@/components/ResponsiveImage';
+import { CounterProductPhoto } from '@/components/CounterProductPhoto';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
@@ -37,6 +38,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const primarySource = images[0] || '/images/placeholder-product.jpg';
   const { addItem } = useCart();
+  const Photo = counter ? CounterProductPhoto : Image;
   const requiresColourSelection = _id === SHIRT_ID || !!productColours[_id];
   const requiresSizeSelection = getProductFacts(_id)?.requiresSizeSelection === true;
   
@@ -93,7 +95,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
         <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} aria-label={fillCopy(strings.view, { name })} className="absolute inset-0 z-10 rounded-box focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B49B73]" />
 
           {/* First Image (Always visible, fades out on hover if second image exists) */}
-          {failedSource === primarySource ? <div role="img" aria-label={fillCopy(strings.missing, { name })} className="absolute inset-0 flex items-center justify-center px-5 text-center text-sm text-[#F5F1E6]/60">{strings.image}</div> : <Image
+          {failedSource === primarySource ? <div role="img" aria-label={fillCopy(strings.missing, { name })} className="absolute inset-0 flex items-center justify-center px-5 text-center text-sm text-[#F5F1E6]/60">{strings.image}</div> : <Photo
             key={primarySource}
             src={primarySource}
             alt={name}
@@ -109,7 +111,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
           
           {/* Second Image (Only visible on hover if it exists) */}
           {hasSecondImage && previewRequested && (
-            <Image
+            <Photo
               src={images[1]}
               alt={fillCopy(strings.alternate, { name })}
               fill

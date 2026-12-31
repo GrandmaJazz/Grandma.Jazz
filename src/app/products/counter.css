@@ -77,7 +77,20 @@
   border-width: 1px;
 }
 .gj-counter .gj-counter-card-frame:is(:hover,:focus-within) { border-color: rgb(180 155 115 / .72); }
-.gj-counter-image { background: #000; }
+.gj-counter .gj-counter-image {
+  aspect-ratio: 24 / 23;
+  background: #0a0a0a;
+}
+.gj-counter-photo-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0a0a0a;
+}
+.gj-counter-photo-window {
+  position: absolute;
+  overflow: hidden;
+}
 .gj-counter-image a:focus-visible { outline-offset: -3px; }
 .gj-counter-info { display: block; min-width: 0; padding: 10px 9px 8px; flex: 1; }
 .gj-counter-product-name {
