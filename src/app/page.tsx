@@ -334,6 +334,10 @@ export default function Home() {
   useEffect(() => {
     if (!showHeroSection || !carouselReady || cardSelected || prepareFlight) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Do not subdivide geometry/compile a hidden WebGL player while a touch
+    // visitor is choosing an album. Start preparation in handleSelectionStart
+    // after their tap has been accepted, while the chosen sleeve lifts.
+    if (window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) return;
     // Give the opening covers a chance to paint before downloading the scene.
     // Selection starts preparation immediately if it happens first.
     const timer = window.setTimeout(() => setPrepareFlight(true), 500);
