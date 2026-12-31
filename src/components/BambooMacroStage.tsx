@@ -2,30 +2,30 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './bamboo-macro.css';
+import BambooHybridView, {type HybridApi} from './BambooHybridView';
 
 const ROOT = '/images/bamboo-v23';
-const W = 300, H = 960, COUNT = 204, PER_SHEET = 12, SHEETS = 17;
-const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
-
-// Give the physical join its own generous part of the scroll distance,
-// rather than spending that distance on dollying back to the full product.
-const MARKS = [[0,0],[.33,70],[.49,99],[.83,155],[1,203]] as const;
-function frameAt(progress: number) {
-  for (let i=1; i<MARKS.length; i++) {
-    const [x1,y1] = MARKS[i-1], [x2,y2] = MARKS[i];
-    if (progress<=x2) return Math.round(y1+(y2-y1)*clamp((progress-x1)/(x2-x1)));
-  }
-  return COUNT-1;
-}
-type Decoded = HTMLImageElement | ImageBitmap;
+const W=300,H=960;
+const clamp=(v:number,min=0,max=1)=>Math.min(max,Math.max(min,v));
 
 export default function BambooMacroStage({ alt, children }: { alt: string, children: ReactNode }) {
  const trackRef=useRef<HTMLDivElement>(null), pinRef=useRef<HTMLDivElement>(null);
- const canvasRef=useRef<HTMLCanvasElement>(null);
+ const viewRef=useRef<HybridApi|null>(null);
+ const progressRef=useRef(0);
+ const [mountModel,setMountModel]=useState(false);
  const audioRef=useRef<AudioContext|null>(null);
  const enabledRef=useRef(false), armRef=useRef(false);
  const [sound,setSound]=useState(false);
  const [failed,setFailed]=useState(false);
+
+ useEffect(()=>{
+   // Let the record-player intro finish before allocating a second WebGL context.
+   const home=trackRef.current?.closest('#gj-home-content');
+   if(!home){setMountModel(true);return;}
+   const check=()=>{if(home.getAttribute('data-intro-active')!=='true')setMountModel(true);};
+   const observer=new MutationObserver(check);observer.observe(home,{attributes:true,attributeFilter:['data-intro-active']});check();
+   return()=>observer.disconnect();
+ },[]);
 
  async function toggleSound() {
    if (enabledRef.current) { enabledRef.current=false;setSound(false);return; }
@@ -57,14 +57,11 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  }
 
  useEffect(()=>{
-   const track=trackRef.current,pin=pinRef.current,canvas=canvasRef.current;
-   if (!track||!pin||!canvas) return;
-   const ctx=canvas.getContext('2d',{alpha:true});
-   if(!ctx){setFailed(true);return;}
+   const track=trackRef.current,pin=pinRef.current;
+   if (!track||!pin) return;
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-   let disposed=false,started=false,visible=false,raf=0,start=0,distance=1,desired=0,drawn=-1,lastFrame=0,init=false;
-   let assetsReady=false,headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
-   let artWidth=1,artHeight=1,framingScroll=0;
+   let disposed=false,visible=false,raf=0,start=0,distance=1,lastFrame=0;
+   let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    let words:Array<{el:HTMLElement;beatIndex:number;shiftX:number;relativeY:number;edgeBias:number}>=[];
@@ -184,68 +181,14 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      window.scrollTo({top:start+distance*progress,behavior:'instant'});
      updateBeats(progress);
    }
-   // Union of non-transparent bounds across all 204 original V23 frames:
-   // x 39..263, y 51..902 on a 300x960 transparent canvas. Fit that union
-   // once to the available column, rather than cropping or pumping each
-   // frame independently. As the header rises, the bamboo rises with it.
-   function updateFraming(){
-     const base=Math.min(artWidth/W,artHeight/H);
-     if(base<=0)return;
-     const headerSpace=clamp(headerHeight-framingScroll-10,0,Math.max(0,artHeight-60));
-     const scale=Math.max(.01,Math.min((artWidth-8)/(224*base),(artHeight-headerSpace-6)/(851*base)));
-     const shiftX=-1*base*scale;
-     const shiftY=headerSpace*.5+3.5*base*scale;
-     pin!.style.setProperty('--gj-macro-art-scale',String(scale));
-     pin!.style.setProperty('--gj-art-shift-x',String(shiftX)+'px');
-     pin!.style.setProperty('--gj-art-shift-y',String(shiftY)+'px');
-   }
-   const decoded=new Map<number,Decoded>(), loading=new Map<number,Promise<Decoded>>(), blobs=new Map<number,Promise<Blob>>();
-   const controller=new AbortController();
-   function blob(i:number){
-     let p=blobs.get(i);
-     if(!p){p=fetch(ROOT+'/sheet-'+String(i).padStart(2,'0')+'.webp',{signal:controller.signal,cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('bamboo sheet');return r.blob();});blobs.set(i,p);}
-     return p;
-   }
-   function decode(i:number):Promise<Decoded>{
-     const cached=decoded.get(i);if(cached)return Promise.resolve(cached);
-     const inflight=loading.get(i);if(inflight)return inflight;
-     const task=blob(i).then(async b=>{
-       let im:Decoded|undefined;
-       if(typeof createImageBitmap==='function') try{im=await createImageBitmap(b);}catch{}
-       if(!im){const url=URL.createObjectURL(b);try{const image=new Image();image.src=url;await image.decode();im=image;}finally{URL.revokeObjectURL(url);}}
-       if(disposed){if('close'in im)im.close();throw Error('disposed');}
-       decoded.set(i,im);return im;
-     }).finally(()=>loading.delete(i));
-     loading.set(i,task);return task;
-   }
-   function trim() {
-     const sheet=Math.floor(desired/PER_SHEET);
-     for(const [i,img] of decoded) if(Math.abs(i-sheet)>1){if('close'in img)img.close();decoded.delete(i);}
-   }
-   function warm(sheet:number){
-     for(const i of [sheet-1,sheet+1]) if(i>=0&&i<SHEETS) void decode(i).then(trim).catch(()=>{});
-   }
-   function draw(frame:number){
-     const sheet=Math.floor(frame/PER_SHEET),within=frame%PER_SHEET;
-     const img=decoded.get(sheet);
-     if(!img) return false;
-     ctx!.clearRect(0,0,W,H);
-     ctx!.drawImage(img,(within%4)*W,Math.floor(within/4)*H,W,H,0,0,W,H);
-     drawn=frame;
-     canvas!.dataset.frame=String(frame);
-     if(!init){init=true;canvas!.dataset.ready='true';if(canvas!.parentElement)canvas!.parentElement.dataset.ready='true';}
-     return true;
-   }
    function paint(){
      raf=0;
      if(disposed||motion.matches||!visible)return;
-     if(paintedProgress!==desiredProgress){updateFraming();updateBeats(desiredProgress);paintedProgress=desiredProgress;}
-     const frame=desired;
-     if(frame===drawn)return;
-     const sheet=Math.floor(frame/PER_SHEET);
-     if(draw(frame)){warm(sheet);trim();return;}
-     // Don't allow a late decode to draw an out-of-date frame after reversal.
-     void decode(sheet).then(()=>{if(disposed)return;if(Math.floor(desired/PER_SHEET)===sheet){draw(desired);warm(sheet);}trim();}).catch(()=>{if(!disposed&&!controller.signal.aborted&&!init)setFailed(true);});
+     if(paintedProgress!==desiredProgress){
+       updateBeats(desiredProgress);
+       viewRef.current?.setProgress(desiredProgress);
+       paintedProgress=desiredProgress;
+     }
    }
    function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
    function measure(){
@@ -255,14 +198,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      start=0;
      for(let el:HTMLElement|null=track;el;el=el.offsetParent as HTMLElement|null) start+=el.offsetTop;
      distance=Math.max(1,track.offsetHeight-pin.offsetHeight);
-     const art=canvas!.parentElement;
-     if(art&&art.clientWidth&&art.clientHeight){artWidth=art.clientWidth;artHeight=art.clientHeight;}
 
      const header=document.querySelector<HTMLElement>('.gj-header-bar');
      if(header&&header.offsetHeight)headerHeight=header.offsetHeight+12;
      measureWords();
-     framingScroll=Math.max(0,window.scrollY-start);
-     updateFraming();
      onScroll();
    }
    function onScroll(){
@@ -282,35 +221,26 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      if(!visible)return;
      const progress=clamp(localScroll/distance);
-     framingScroll=localScroll;
-     const frame=frameAt(progress);
+     const frame=progress*203;
      track!.style.setProperty("--gj-macro-progress",String(progress));
-     desiredProgress=progress;
-     desired=frame;
+     desiredProgress=progress;progressRef.current=progress;
+
      // A real release: once fully aligned, sound when the collar clears
      // on the reverse scroll; never chatter at the same boundary.
-     if(frame>=154)armRef.current=true;
-     if(armRef.current&&lastFrame>126&&frame<=126&&frame<lastFrame){armRef.current=false;pop();}
+     if(progress>=.79)armRef.current=true;
+     if(armRef.current&&lastFrame>131&&frame<=131&&frame<lastFrame){armRef.current=false;pop();}
      lastFrame=frame;
-     if(frame!==drawn||paintedProgress!==desiredProgress)schedule();
-   }
-   async function preload(){
-     // One short first asset, then compressed sprites in bounded batches.
-     // Decoded memory stays at <= three adjacent sheets (about 56 MB).
-     if(started||motion.matches)return;
-     started=true;
-     try{await decode(Math.floor(desired/PER_SHEET));if(!disposed){assetsReady=true;draw(desired);warm(Math.floor(desired/PER_SHEET));schedule();}}
-     catch{if(!disposed)setFailed(true);return;}
-     for(let i=0;i<SHEETS&&!disposed;i+=3) await Promise.allSettled(Array.from({length:Math.min(3,SHEETS-i)},(_,j)=>blob(i+j)));
+     if(paintedProgress!==desiredProgress)schedule();
    }
    const observer=new IntersectionObserver(entries=>{
      visible=entries.some(e=>e.isIntersecting);
-     if(visible){measure();void preload();if(assetsReady)schedule();}
-   },{rootMargin:'120% 0px 120% 0px'});
+     viewRef.current?.setVisible(visible);
+     if(visible){paintedProgress=-1;measure();schedule();}
+   },{rootMargin:'100% 0px 100% 0px'});
    observer.observe(track);
    const resize=new ResizeObserver(measure);resize.observe(track);resize.observe(pin);if(ribbon)resize.observe(ribbon);
    track.addEventListener('focusin',onFocus);
-   const motionChanged=()=>{if(motion.matches){delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');canvas.removeAttribute('data-ready');canvas.parentElement?.removeAttribute('data-ready');armRef.current=false;}else{init=false;drawn=-1;measure();void preload();schedule();}};
+   const motionChanged=()=>{if(motion.matches){setFailed(true);delete document.documentElement.dataset.gjBambooHeader;document.documentElement.style.removeProperty('--gj-bamboo-header-y');armRef.current=false;}else{measure();schedule();}};
    window.addEventListener('scroll',onScroll,{passive:true});
    window.addEventListener('resize',measure,{passive:true});
    window.addEventListener('orientationchange',measure);
@@ -318,12 +248,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    document.fonts?.ready.then(measure).catch(()=>{});
    measure();
    return()=>{
-     disposed=true;controller.abort();observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
+     disposed=true;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
      track.removeEventListener('focusin',onFocus);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',measure);window.removeEventListener('orientationchange',measure);motion.removeEventListener('change',motionChanged);
-     for(const im of decoded.values())if('close'in im)im.close();
-     decoded.clear();blobs.clear();loading.clear();
      if(audioRef.current){void audioRef.current.close().catch(()=>{});audioRef.current=null;}
      enabledRef.current=false;armRef.current=false;
    };
@@ -332,12 +260,12 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  },[]);
 
  return (
-   <div ref={trackRef} className="gj-macro-track" data-fallback={failed?'true':undefined}>
+   <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <img className="gj-macro-first" src={ROOT+'/first.webp'} alt={alt} width={W} height={H} fetchPriority="high" draggable={false}/>
+         <img className="gj-macro-first gj-hybrid-loading" src={'/images/bamboo-v22/first.webp'} alt={alt} width={W} height={H} fetchPriority="high" draggable={false}/>
          <img className="gj-macro-whole" src={ROOT+'/whole.webp'} alt={alt} width={W} height={H} draggable={false}/>
-         <canvas ref={canvasRef} width={W} height={H} className="gj-macro-canvas" aria-hidden="true"/>
+         {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onFailure={()=>setFailed(true)}/>}
        </div>
        <button type="button" className="gj-macro-sound" aria-pressed={sound} onClick={toggleSound} aria-label={sound?'Mute bamboo release sound':'Enable bamboo release sound'}>sound {sound?'on':'off'}</button>
      </div>

@@ -270,3 +270,24 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
  .gj-macro-track:not([data-fallback=true]) .gj-macro-sound{bottom:8px}
  @media(max-width:768px){.gj-macro-track:not([data-fallback=true]){height:240svh}}
 }
+
+/* A single real 3D model drives the cinematic journey and optional free play. */
+.gj-hybrid-track .gj-macro-art{isolation:isolate;overflow:hidden}
+.gj-hybrid-track .gj-hybrid-loading{object-fit:cover;transform:none!important;mask-image:linear-gradient(90deg,transparent,black 4%,black 96%,transparent)}
+.gj-hybrid-track .gj-macro-art:has(.gj-hybrid-host[data-ready=true]) .gj-hybrid-loading{visibility:hidden}
+.gj-hybrid-host{position:absolute;inset:0;pointer-events:none;touch-action:pan-y;opacity:0;--gj-macro-feather:4%}
+.gj-hybrid-host[data-ready=true]{opacity:1}
+.gj-hybrid-host canvas{width:100%;height:100%;display:block;touch-action:pan-y;mask-image:linear-gradient(90deg,transparent,black var(--gj-macro-feather),black calc(100% - var(--gj-macro-feather)),transparent);outline:none}
+.gj-hybrid-host[data-exploring=true]{pointer-events:auto;touch-action:none;cursor:grab;--gj-macro-feather:0%}
+.gj-hybrid-host[data-exploring=true] canvas{touch-action:none}
+.gj-hybrid-host[data-dragging=true]{cursor:grabbing}
+.gj-hybrid-actions{position:absolute;z-index:5;bottom:8px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;pointer-events:none;padding:0 6px}
+.gj-hybrid-actions button{pointer-events:auto;font-family:inherit;letter-spacing:.08em;font-size:10px;line-height:1.3;border:1px solid #b49b7388;background:#181818e8;color:#d8c8ae;border-radius:6px;padding:9px 11px;min-height:34px;text-transform:lowercase}
+.gj-hybrid-actions button:hover,.gj-hybrid-actions button:focus-visible{color:#181818;background:#b49b73;outline:none}
+.gj-hybrid-hint{width:100%;color:#b49b73;font-size:9px;letter-spacing:.05em;text-align:center}
+.gj-hybrid-actions .gj-hybrid-small{padding:5px 8px;font-size:9px;min-height:28px}
+.gj-hybrid-track[data-fallback=true] .gj-hybrid-host,.gj-hybrid-track[data-fallback=true] .gj-hybrid-actions{display:none}
+@media(prefers-reduced-motion:reduce){.gj-hybrid-host,.gj-hybrid-actions{display:none}}
+@media(max-width:768px){.gj-hybrid-actions{gap:5px;bottom:6px}.gj-hybrid-actions button{font-size:9px;padding:9px 8px}}
+
+.gj-hybrid-host canvas{mask-image:linear-gradient(90deg,transparent,black var(--gj-macro-feather),black calc(100% - var(--gj-macro-feather)),transparent),linear-gradient(0deg,transparent,black var(--gj-macro-feather),black calc(100% - var(--gj-macro-feather)),transparent);mask-composite:intersect;-webkit-mask-composite:source-in}
