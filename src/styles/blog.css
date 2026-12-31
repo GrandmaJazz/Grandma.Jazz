@@ -153,11 +153,11 @@
 .journal .cover.lead,.journal .cover.side{--gj-cover-photo-height:clamp(250px,25vw,340px)}
 .journal .related .cover{--gj-cover-photo-height:clamp(190px,16vw,235px)}
 .journal .cover img,.journal .cover.side img,.journal .cover:nth-child(5n) img{
- width:100%;height:var(--gj-cover-photo-height);top:0;bottom:auto;object-fit:cover;object-position:50% 42%;
+ width:100%;height:var(--gj-cover-photo-height);top:0;bottom:auto;object-fit:var(--gj-cover-fit,cover);object-position:var(--gj-cover-focal,50% 50%);
 }
 .journal .cover:after,.journal .cover.side:after,.journal .cover:nth-child(5n):after{
  inset:0 0 auto;height:var(--gj-cover-photo-height);
- background:linear-gradient(180deg,rgba(0,0,0,.48) 0%,rgba(0,0,0,.08) 18%,rgba(10,10,10,.32) 42%,rgba(10,10,10,.76) 65%,rgba(10,10,10,.98) 88%,#0a0a0a 100%);
+ background:linear-gradient(180deg,rgba(0,0,0,.48) 0%,rgba(0,0,0,.08) 18%,rgba(10,10,10,.15) 42%,rgba(10,10,10,.42) 62%,rgba(10,10,10,.90) 88%,#0a0a0a 100%);
 }
 .journal .cover .topline,.journal .cover:nth-child(5n) .topline{position:absolute;inset:0 0 auto;z-index:1;padding:19px 24px}
 .journal .cover .covertext,.journal .cover.side .covertext,.journal .cover:nth-child(5n) .covertext,.journal .cover:nth-child(3n) .covertext{
@@ -208,3 +208,8 @@
 .journal .journal-autoscroll-control[data-running="true"] > .gj-cta{position:static;inset:auto;box-shadow:none}
 .journal .gj-journal-pause-float{position:fixed;z-index:40;bottom:max(12px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right));width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.72);border:1px solid #b49b7366;color:#b49b73;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .journal .gj-journal-pause-float:focus-visible{outline:2px solid #b49b73;outline-offset:3px}
+
+/* Keep the selected subject in view on narrow cards, not a generic centre crop. */
+@media(max-width:650px){
+ .journal .cover img,.journal .cover.side img,.journal .cover:nth-child(5n) img{object-position:var(--gj-cover-focal-narrow,var(--gj-cover-focal,50% 50%))}
+}

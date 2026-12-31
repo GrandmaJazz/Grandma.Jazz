@@ -1,7 +1,8 @@
 "use client";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { BrandText } from "./BrandText";
+import { journalCoverFocal } from "@/lib/journalCoverFocal";
 import { journalDesign, journalCategory, journalTitleAccent, type CoverPart } from "@/lib/journalDesign";
 export interface JournalCardPost {
   _id: string;
@@ -63,7 +64,13 @@ export function JournalCard({
     { text: post.title.slice(at, at + accent.length), accent: true },
     { text: post.title.slice(at + accent.length) },
   ] : [{text:post.title}];
-  const parts = journalDesign[post.slug]?.parts || fallback;
+  const curatedParts = journalDesign[post.slug]?.parts;
+  const parts = curatedParts ? curatedParts.map((part, i) => ({
+    ...part,
+    text: i > 0 && !/\s$/.test(curatedParts[i - 1].text) && !/^\s/.test(part.text)
+      ? ` ${part.text}` : part.text,
+  })) : fallback;
+  const focal = journalCoverFocal[post.slug];
   const accentIndex = parts.findIndex(part => part.accent);
   return (
     <Link
@@ -75,6 +82,11 @@ export function JournalCard({
       {post.images[0] && (
         <img
           className="cover-photo"
+          style={focal ? ({
+            "--gj-cover-focal": focal.desktop,
+            "--gj-cover-focal-narrow": focal.mobile,
+            "--gj-cover-fit": focal.fit || "cover",
+          } as CSSProperties) : undefined}
           src={post.images[0].path}
           alt={post.images[0].caption || post.title}
           loading={index < 2 ? "eager" : "lazy"}
