@@ -1,7 +1,6 @@
 // src/app/blogs/[slug]/page.tsx
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MusicProtectedRoute } from "@/components/MusicProtectedRoute";
 import { getFileUrl } from "@/utils/fileHelper";
 import { BlogViews } from "@/components/BlogViews";
 import BlogArticle, { ResolvedImage } from "@/components/blog/BlogArticle";
@@ -16,6 +15,8 @@ import {
 import { articleLayout } from "@/lib/blogContent";
 import { journalCategory, readingMinutes } from "@/lib/journalDesign";
 import { JournalTitle } from "@/components/blog/JournalTitle";
+import JournalListening from "@/components/blog/JournalListening";
+import JournalAutoScroll from "@/components/blog/JournalAutoScroll";
 import { JournalReturn } from "@/components/blog/JournalReturn";
 import { JournalCard } from "@/components/blog/JournalCard";
 import { BrandText } from "@/components/blog/BrandText";
@@ -151,7 +152,7 @@ export default async function BlogPostPage({
     .slice(0, 2);
 
   return (
-    <MusicProtectedRoute>
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -185,10 +186,12 @@ export default async function BlogPostPage({
                 <time dateTime={blog.publishedAt}>{publishedDate}</time>
                 <span>{readingMinutes(blog.content)} min read</span>
                 <span>By AC, Joy & Grandma</span>
-                <BlogViews slug={blog.slug} initialViews={blog.views} />
+                <BlogViews slug={blog.slug} initialViews={blog.views} trackView={process.env.VERCEL_ENV !== "preview"} />
+                <JournalAutoScroll />
               </div>
             </div>
           </header>
+          <JournalListening />
           {layout.hero && articleImages[0] && (
             <figure className="articlehero" style={isPlaylistCollection ? { maxWidth: 840, marginInline: "auto" } : undefined}>
               <img
@@ -252,6 +255,6 @@ export default async function BlogPostPage({
           )}
         </article>
       </div>
-    </MusicProtectedRoute>
+    </>
   );
 }

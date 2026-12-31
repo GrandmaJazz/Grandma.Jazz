@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { JournalCard, type JournalCardPost } from "./JournalCard";
+import JournalListening from "./JournalListening";
+import JournalAutoScroll from "./JournalAutoScroll";
 import { journalCategory, journalTopics } from "@/lib/journalDesign";
 const KEY = "gj-journal-browse-v1";
 export default function JournalIndex({ posts }: { posts: JournalCardPost[] }) {
@@ -54,7 +56,7 @@ export default function JournalIndex({ posts }: { posts: JournalCardPost[] }) {
         <div>
           <div className="eyebrow">The Grandma Jazz Journal</div>
           <h1 className="gj-display-title">
-            From up<span>the <span className="gj-title-accent">hill</span>.</span>
+            From up <span className="gj-journal-title-line">the <span className="gj-title-accent">hill</span>.</span>
           </h1>
         </div>
         <div className="intro">
@@ -69,6 +71,7 @@ export default function JournalIndex({ posts }: { posts: JournalCardPost[] }) {
           </div>
         </div>
       </section>
+      <JournalListening />
       <section aria-label="Browse stories">
         <div className="tools">
           <div className="filters">
@@ -83,6 +86,7 @@ export default function JournalIndex({ posts }: { posts: JournalCardPost[] }) {
               </button>
             ))}
           </div>
+          <div className="journal-search-tools">
           <input
             className="search"
             type="search"
@@ -91,6 +95,8 @@ export default function JournalIndex({ posts }: { posts: JournalCardPost[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <JournalAutoScroll />
+          </div>
         </div>
         <div className="result" aria-live="polite">
           {visible.length} {visible.length === 1 ? "story" : "stories"} · Newest

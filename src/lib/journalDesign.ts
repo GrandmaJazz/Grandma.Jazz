@@ -306,3 +306,12 @@ export const readingMinutes = (content: string) =>
     1,
     Math.ceil(content.replace(/\[[^\]]*\]/g, "").split(/\s+/).length / 220),
   );
+
+/** One meaningful title accent. Keep authored accents when present in the
+ * title; otherwise pick a genuinely informative topic word, not a suffix. */
+export function journalTitleAccent(title: string, slug?: string): string {
+  const curated = slug ? journalDesign[slug]?.accent : undefined;
+  if (curated && title.toLowerCase().includes(curated.toLowerCase())) return curated;
+  const match = /\b(collaborations|quiz|people|sessions|fundraiser|bamboo|plastic-free|sustainability|coffee|family|community|music|playlist|stories|Phuket|Kamala|local|wellness|festival|craft|journey|love|nature|visit)\b/i.exec(title);
+  return match?.[0] ?? "";
+}
