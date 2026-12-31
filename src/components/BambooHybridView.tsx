@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { useSiteLanguage } from '../../shared/site/useSiteLanguage';
 import { bambooControlCopy } from '../../shared/site/homeLocale';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {bambooPlayProjection,bambooPlayFrost} from '../lib/bambooPlayProjection';
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 
@@ -81,14 +82,17 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.12;
     const canvas=renderer.domElement;
-    canvas.tabIndex=-1;canvas.style.touchAction='pan-y';
-    canvas.setAttribute('aria-label',controlCopy.aria);
+    canvas.tabIndex=-1;canvas.setAttribute('aria-hidden','true');canvas.style.touchAction='pan-y';
     host.appendChild(canvas);
+    // Rendering and hit testing are separate: the real model may fill the
+    // entire viewport, while only the original left column claims gestures.
+    const playGlass=document.createElement('div');playGlass.className='gj-hybrid-play-glass';playGlass.setAttribute('aria-hidden','true');host.appendChild(playGlass);
+    const surface=document.createElement('div');surface.className='gj-hybrid-input';surface.tabIndex=-1;surface.setAttribute('aria-label',controlCopy.aria);surface.setAttribute('role','application');host.appendChild(surface);
     const scene=new THREE.Scene();
     scene.background=null;
     const camera=new THREE.PerspectiveCamera(35,1,.1,40);
-    const controls=new OrbitControls(camera,canvas);
-    controls.enabled=false;canvas.style.touchAction='pan-y';
+    const controls=new OrbitControls(camera,surface);
+    controls.enabled=false;surface.style.touchAction='pan-y';
     controls.enablePan=false;
     controls.enableDamping=true;
     controls.dampingFactor=.085;
@@ -96,7 +100,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     controls.zoomSpeed=.65;
     controls.minPolarAngle=.05;
     controls.maxPolarAngle=Math.PI-.05;
-    controls.minDistance=4.8;controls.maxDistance=14;
+    controls.minDistance=3.4;controls.maxDistance=14;
     controls.target.set(0,.49,0);
     const resetPosition=(distance=9.65)=>{
       camera.position.set(.11*distance,2.65,.994*distance);
@@ -235,7 +239,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       if(!spinGrab||!model)return;
       const dx=e.clientX-spinGrab.x,dy=e.clientY-spinGrab.y;
       const elapsed=clamp((e.timeStamp-spinGrab.time)/1000,.008,.1);
-      const delta=dx*TAU/Math.max(180,Math.min(host!.clientWidth,380));
+      const delta=dx*TAU/Math.max(180,Math.min(surface.clientWidth,380));
       spinGrab.velocity=.42*spinGrab.velocity+.58*delta/elapsed;
       spinGrab.moved=spinGrab.moved||Math.abs(dx)+Math.abs(dy)>1.5;
       spinGrab.x=e.clientX;spinGrab.y=e.clientY;spinGrab.time=e.timeStamp;
@@ -244,7 +248,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       model.rotation.y+=delta;
       if(Math.abs(dy)>0){
         const pos=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-        pos.phi=clamp(pos.phi-dy*Math.PI/Math.max(280,host!.clientHeight),.05,Math.PI-.05);
+        pos.phi=clamp(pos.phi-dy*Math.PI/Math.max(280,surface.clientHeight),.05,Math.PI-.05);
         camera.position.copy(new THREE.Vector3().setFromSpherical(pos).add(controls.target));
         camera.lookAt(controls.target);
       }
@@ -252,13 +256,13 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     }
     function setMode(value:boolean){
       manual=value;controls.enabled=value;
-      canvas.style.touchAction=value?'none':'pan-y';
-      canvas.tabIndex=value?0:-1;
+      surface.style.touchAction=value?'none':'pan-y';
+      surface.tabIndex=value?0:-1;
       host!.dataset.exploring=String(value);
       setExploring(value);setDragging(false);
       onExploreChange.current?.(value);
-      if(value){controls.update();setIsOpen(open>.07);startCoast(0);}
-      else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();applyStory();}
+      if(value){resize();controls.update();setIsOpen(open>.07);startCoast(0);}
+      else{grab=null;spinGrab=null;stopCoast();customPinch=null;touches.clear();resize();applyStory();}
       invalidate();
     }
     function setProgress(p:number,bodyProgress=p){
@@ -279,7 +283,15 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         if(t>=1){model.rotation.y=coast.front;stopCoast();}
         updateSpinDebug();
       }
-      if(manual)controls.update();
+      if(manual){
+        controls.update();
+        const radius=camera.position.distanceTo(controls.target);
+        // Frost is quiet at the original framing, stronger on close inspection.
+        const strength=bambooPlayFrost(radius);
+        host!.style.setProperty('--gj-play-frost',strength.toFixed(3));
+        host!.dataset.playRadius=radius.toFixed(4);
+        host!.dataset.playLid=open.toFixed(4);
+      }
       // The soft key always remains screen-left, including free orbit.
       const q=camera.quaternion;
       key.position.copy(new THREE.Vector3(-4.5,5,5).applyQuaternion(q));
@@ -293,12 +305,30 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     apiRef.current={setProgress,setVisible:value=>{visible=value;if(value)invalidate();}};
     controls.addEventListener('change',invalidate);
     const resize=()=>{
+      const art=host!.parentElement!,pin=art.parentElement!;
+      // Derive the full visual viewport from the real layout. Preserve the
+      // narrow interactive framing with an off-axis camera, not a CSS crop.
+      if(manual){
+        const artRect=art.getBoundingClientRect(),pinRect=pin.getBoundingClientRect();
+        const top=Math.max(0,artRect.top-pinRect.top);
+        const bottom=Math.max(0,pinRect.bottom-artRect.bottom);
+        host!.style.setProperty('--gj-play-top',top+'px');
+        host!.style.setProperty('--gj-play-bottom',bottom+'px');
+        host!.style.setProperty('--gj-play-left-width',art.clientWidth+'px');
+      }
       const width=Math.max(1,host!.clientWidth),height=Math.max(1,host!.clientHeight);
       renderer.setSize(width,height,false);
-      const leftWidth=Math.min(width,host!.parentElement?.clientWidth??width);
-      // Off-axis projection preserves the original left-hand crop pixel for
-      // pixel while rendering the actual continuation behind the copy.
-      if(width>leftWidth+1)camera.setViewOffset(width,height,(width-leftWidth)/2,0,width,height);
+      const leftWidth=Math.min(width,art.clientWidth);
+      if(manual){
+        const artRect=art.getBoundingClientRect(),hostRect=host!.getBoundingClientRect();
+        const reserve=parseFloat(getComputedStyle(host!).getPropertyValue('--gj-play-control-reserve'))||0;
+        const leftHeight=Math.max(1,art.clientHeight-reserve);
+        const offsetX=artRect.left-hostRect.left,offsetY=artRect.top-hostRect.top;
+        host!.style.setProperty('--gj-play-view-height',leftHeight+'px');
+        const projection=bambooPlayProjection(width,height,leftWidth,leftHeight,offsetX,offsetY);
+        camera.zoom=projection.zoom;
+        camera.setViewOffset(width,height,projection.x,projection.y,width,height);
+      }else if(width>leftWidth+1)camera.setViewOffset(width,height,(width-leftWidth)/2,0,width,height);
       else {camera.zoom=1;camera.clearViewOffset();camera.aspect=width/height;camera.updateProjectionMatrix();}
       if(!manual)applyStory();invalidate();
     };
@@ -315,7 +345,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
           const pts=[...touches.values()];
           customPinch={distance:Math.max(1,pts[0].distanceTo(pts[1])),radius:camera.position.distanceTo(controls.target)};
           grab=null;spinGrab=null;stopCoast();setDragging(false);controls.enabled=false;
-          canvas.setPointerCapture(e.pointerId);return;
+          surface.setPointerCapture(e.pointerId);return;
         }
       }
       if(grab||spinGrab||customPinch||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
@@ -331,7 +361,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       controls.enabled=false;
       if(hit===lid)grab={id:e.pointerId,startY:e.clientY,startX:e.clientX,startTime:e.timeStamp,initial:open,moved:false};
       else{spinGrab={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,velocity:0,moved:false};host!.dataset.spinState='dragging';}
-      canvas.setPointerCapture(e.pointerId);
+      surface.setPointerCapture(e.pointerId);
       setDragging(true);
     }
     function onMove(e:PointerEvent){
@@ -353,20 +383,20 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
         grab=null;host!.dataset.spinState='dragging';moveSpin(e);return;
       }
       if(Math.abs(dy)>7||Math.abs(dx)>10)grab.moved=true;
-      if(grab.moved)setOpen(grab.initial+dy/Math.max(112,host!.clientHeight*.26),true);
+      if(grab.moved)setOpen(grab.initial+dy/Math.max(112,surface.clientHeight*.26),true);
     }
     function onEnd(e:PointerEvent){
       if(!manual)return;
       touches.delete(e.pointerId);
       if(customPinch){
-        if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+        if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);
         if(!touches.size){customPinch=null;controls.enabled=true;startCoast(0);invalidate();}
         return;
       }
       if(spinGrab?.id===e.pointerId){
         const v=e.type==='pointercancel'||e.timeStamp-spinGrab.time>115?0:spinGrab.velocity;
         spinGrab=null;controls.enabled=true;setDragging(false);
-        if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+        if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);
         startCoast(v);return;
       }
       if(grab?.id!==e.pointerId)return;
@@ -374,7 +404,7 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       else if(target<.045)setOpen(0);
       else if(target>.955)setOpen(1);
       grab=null;controls.enabled=true;setDragging(false);
-      if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+      if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);
       startCoast(0);invalidate();
     }
     function onKey(e:KeyboardEvent){
@@ -393,12 +423,12 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     }
     function lost(e:Event){e.preventDefault();setUnsupported(true);onFailure();}
     function wheel(e:WheelEvent){if(!e.ctrlKey)e.stopImmediatePropagation();}
-    canvas.addEventListener('wheel',wheel,true);
-    canvas.addEventListener('pointerdown',onDown,true);
-    canvas.addEventListener('pointermove',onMove,true);
-    canvas.addEventListener('pointerup',onEnd,true);
-    canvas.addEventListener('pointercancel',onEnd,true);
-    canvas.addEventListener('keydown',onKey);
+    surface.addEventListener('wheel',wheel,true);
+    surface.addEventListener('pointerdown',onDown,true);
+    surface.addEventListener('pointermove',onMove,true);
+    surface.addEventListener('pointerup',onEnd,true);
+    surface.addEventListener('pointercancel',onEnd,true);
+    surface.addEventListener('keydown',onKey);
     canvas.addEventListener('webglcontextlost',lost);
     controlsRef.current={
       toggle:()=>setOpen(target>.5?0:1),
@@ -410,14 +440,14 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
       disposed=true;if(raf)cancelAnimationFrame(raf);
       observer.disconnect();controlsRef.current=null;apiRef.current=null;
       controls.removeEventListener('change',invalidate);controls.dispose();
-      canvas.removeEventListener('pointerdown',onDown,true);canvas.removeEventListener('pointermove',onMove,true);
-      canvas.removeEventListener('pointerup',onEnd,true);canvas.removeEventListener('pointercancel',onEnd,true);
-      canvas.removeEventListener('keydown',onKey);canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('wheel',wheel,true);
+      surface.removeEventListener('pointerdown',onDown,true);surface.removeEventListener('pointermove',onMove,true);
+      surface.removeEventListener('pointerup',onEnd,true);surface.removeEventListener('pointercancel',onEnd,true);
+      surface.removeEventListener('keydown',onKey);canvas.removeEventListener('webglcontextlost',lost);surface.removeEventListener('wheel',wheel,true);
       if(model)disposeModel(model);renderer.dispose();
-      if(host.contains(canvas))host.removeChild(canvas);
+      if(host.contains(canvas))host.removeChild(canvas);if(host.contains(surface))host.removeChild(surface);if(host.contains(playGlass))host.removeChild(playGlass);
     };
   },[]);
-  useEffect(()=>{mount.current?.querySelector("canvas")?.setAttribute("aria-label",controlCopy.aria);},[controlCopy,ready]);
+  useEffect(()=>{mount.current?.querySelector(".gj-hybrid-input")?.setAttribute("aria-label",controlCopy.aria);},[controlCopy,ready]);
   return <>
     <div className="gj-hybrid-host" data-ready={ready?'true':undefined} data-exploring={exploring?'true':'false'} data-dragging={dragging?'true':'false'} ref={mount}/>
     {ready&&!unsupported&&canExplore&&<div className="gj-hybrid-actions">

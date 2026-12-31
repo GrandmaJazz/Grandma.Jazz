@@ -531,3 +531,74 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
   max-width:none!important;max-height:none!important;object-fit:fill;
  }
 }
+
+/* Play uses the same continuous optical idea as the opening macro. The
+   separate gesture surface is only the left column; the full-frame camera
+   is visual-only beyond that boundary and never intercepts right-hand copy. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-pin:has(.gj-hybrid-host[data-exploring=true]),
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]){overflow:visible}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host[data-exploring=true]{
+  left:calc(-1 * var(--gj-canvas-inline-pad,12px));right:auto;width:100vw;
+  top:calc(-1 * var(--gj-play-top,10px));bottom:calc(-1 * var(--gj-play-bottom,38px));
+  pointer-events:none;touch-action:pan-y;--gj-play-control-reserve:62px;
+ }
+ .gj-hybrid-host[data-exploring=true] canvas{
+  pointer-events:none;touch-action:pan-y;
+  mask-image:linear-gradient(180deg,transparent,black 2%,black 95%,transparent);
+  -webkit-mask-image:linear-gradient(180deg,transparent,black 2%,black 95%,transparent);
+  mask-composite:add;-webkit-mask-composite:source-over;
+ }
+ .gj-hybrid-input,.gj-hybrid-play-glass{display:none}
+ .gj-hybrid-host[data-exploring=true] .gj-hybrid-input{
+  display:block;position:absolute;z-index:2;
+  left:var(--gj-canvas-inline-pad,12px);top:var(--gj-play-top,10px);
+  width:var(--gj-play-left-width,50vw);height:var(--gj-play-view-height,70svh);
+  pointer-events:auto;touch-action:none;cursor:grab;outline:none;
+ }
+ .gj-hybrid-host[data-dragging=true] .gj-hybrid-input{cursor:grabbing}
+ .gj-hybrid-host[data-exploring=true] .gj-hybrid-play-glass{
+  display:block;position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:rgba(0,0,0,.84);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);
+  mask-image:url('/images/bamboo-roof/play-glass-field-desktop.png');
+  -webkit-mask-image:url('/images/bamboo-roof/play-glass-field-desktop.png');
+  mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;
+  opacity:var(--gj-play-frost,.44);
+ }
+ .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]) .gj-hybrid-actions{
+  z-index:5;isolation:isolate;
+ }
+ .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]) .gj-hybrid-actions button{
+  min-height:44px;background:#151515f5;
+ }
+ .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]) .gj-hybrid-hint{
+  color:#ddc9a9;text-shadow:0 1px 5px #000,0 0 10px #000;
+ }
+ @media(max-width:768px){
+  .gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host[data-exploring=true]{--gj-play-control-reserve:75px}
+  .gj-hybrid-host[data-exploring=true] .gj-hybrid-play-glass{mask-image:url('/images/bamboo-roof/play-glass-field-phone.png');-webkit-mask-image:url('/images/bamboo-roof/play-glass-field-phone.png')}
+ }
+ @media(max-width:360px){.gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host[data-exploring=true]{--gj-play-control-reserve:106px}}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]) .gj-hybrid-actions button{
+  min-width:44px;color:#e2d3bc;
+ }
+ .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]) .gj-hybrid-actions button:hover,
+ .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]) .gj-hybrid-actions button:focus-visible{
+  color:#181818;background:#b49b73;
+ }
+}
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-host[data-exploring=true] canvas{
+  mask-image:url('/images/bamboo-roof/play-camera-field-desktop.png');
+  -webkit-mask-image:url('/images/bamboo-roof/play-camera-field-desktop.png');
+  mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;
+ }
+ @media(max-width:768px){
+  .gj-hybrid-host[data-exploring=true] canvas{
+   mask-image:url('/images/bamboo-roof/play-camera-field-phone.png');
+   -webkit-mask-image:url('/images/bamboo-roof/play-camera-field-phone.png');
+  }
+ }
+}
