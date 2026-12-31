@@ -461,3 +461,40 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=false] .gj-hybrid-host:not([data-exploring=true]) canvas{mask-image:none;-webkit-mask-image:none}
  .gj-hybrid-track:not([data-fallback=true]) .gj-macro-art:has(.gj-hybrid-host[data-exploring=true]){overflow:hidden}
 }
+
+/* One real, transparent camera extending above the chapter. The café
+   content and the bamboo copy both sit above one unified frosted gradient;
+   no hard rectangular matte or duplicated horizontal/vertical blur seams. */
+.gj-macro-unified-glass{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track{--gj-macro-overhang:clamp(128px,24svh,250px)}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host:not([data-exploring=true]){top:calc(-1 * var(--gj-macro-overhang))!important}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{top:calc(-1 * var(--gj-macro-overhang))!important;height:calc(100% + var(--gj-macro-overhang))!important}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-host canvas{mask-image:none;-webkit-mask-image:none}
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-unified-glass{
+  display:block;position:absolute;z-index:4;top:calc(-1 * var(--gj-macro-overhang));left:0;width:100vw;bottom:0;pointer-events:none;
+  background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(15px)!important;backdrop-filter:blur(15px)!important;
+  mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 40%,rgba(0,0,0,.18) 48%,rgba(0,0,0,.60) 60%,black 78%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.76) 8%,rgba(0,0,0,.9) 16%,rgba(0,0,0,.45) 23%,transparent 33%);
+  -webkit-mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 40%,rgba(0,0,0,.18) 48%,rgba(0,0,0,.60) 60%,black 78%),linear-gradient(180deg,transparent 0%,rgba(0,0,0,.76) 8%,rgba(0,0,0,.9) 16%,rgba(0,0,0,.45) 23%,transparent 33%);
+  mask-composite:intersect,add;-webkit-mask-composite:source-in,source-over;opacity:var(--gj-macro-glass);
+ }
+ @media(max-width:768px){.gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-unified-glass{
+  mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 33%,rgba(0,0,0,.18) 42%,rgba(0,0,0,.65) 56%,black 72%),linear-gradient(180deg,transparent,rgba(0,0,0,.76) 8%,rgba(0,0,0,.9) 16%,rgba(0,0,0,.45) 23%,transparent 33%);
+  -webkit-mask-image:linear-gradient(180deg,transparent,black 9%,black),linear-gradient(90deg,transparent 33%,rgba(0,0,0,.18) 42%,rgba(0,0,0,.65) 56%,black 72%),linear-gradient(180deg,transparent,rgba(0,0,0,.76) 8%,rgba(0,0,0,.9) 16%,rgba(0,0,0,.45) 23%,transparent 33%);
+ }}
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true]) .gj-macro-pin,.gj-hybrid-track:not([data-fallback=true]) .gj-macro-art{pointer-events:none}
+ .gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host[data-exploring=true],.gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-actions button{pointer-events:auto}
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true]) .gj-hybrid-host:not([data-exploring=true]),
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{left:calc(-1 * var(--gj-canvas-inline-pad,12px));width:100vw!important;right:auto}
+ @media(max-width:768px){.gj-hybrid-track{--gj-canvas-inline-pad:5px}}
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-hybrid-loading{object-position:center top}
+}

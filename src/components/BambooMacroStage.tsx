@@ -274,13 +274,13 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    <div ref={trackRef} className="gj-macro-track gj-hybrid-track" data-macro-wide="true" data-fallback={failed?'true':undefined}>
      <div ref={pinRef} className="gj-macro-pin">
        <div className="gj-macro-art">
-         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-continuous.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-continuous.webp" alt={alt} width={1416} height={888} loading="lazy" fetchPriority="low" draggable={false}/></picture>
+         <picture><source media="(max-width:768px)" srcSet="/images/bamboo-roof/first-phone-arc.webp"/><source media="(max-width:1100px)" srcSet="/images/bamboo-roof/first-tablet-arc.webp"/><img className="gj-macro-first gj-hybrid-loading" src="/images/bamboo-roof/first-desktop-arc.webp" alt={alt} width={1440} height={1068} loading="lazy" fetchPriority="low" draggable={false}/></picture>
          <img className="gj-macro-whole" src={ROOT+'/whole-black.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
-       <div className="gj-macro-top-glass" aria-hidden="true"/>
+       <div className="gj-macro-unified-glass" aria-hidden="true"/>
      </div>
-     <div className="gj-macro-copy"><div className="gj-macro-glass" aria-hidden="true"/>{children}</div>
+     <div className="gj-macro-copy">{children}</div>
    </div>
  );
 }

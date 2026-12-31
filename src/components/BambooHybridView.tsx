@@ -72,10 +72,10 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
     const host=mount.current;
     if(!host||window.matchMedia('(prefers-reduced-motion: reduce)').matches){onFailure();return;}
     let renderer:THREE.WebGLRenderer;
-    try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}
+    try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}
     catch{setUnsupported(true);onFailure();return;}
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
-    renderer.setClearColor(0x000000);
+    renderer.setClearColor(0x000000,0);
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.12;
@@ -84,7 +84,7 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
     canvas.setAttribute('aria-label',controlCopy.aria);
     host.appendChild(canvas);
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color('#000000');
+    scene.background=null;
     const camera=new THREE.PerspectiveCamera(35,1,.1,40);
     const controls=new OrbitControls(camera,canvas);
     controls.enabled=false;canvas.style.touchAction='pan-y';
@@ -175,11 +175,13 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
       // from resizing at the macro-to-silhouette boundary. Projection
       // smoothly restores the original left-hand frame instead.
       if(wide>leftWidth+1){
-        const restore=smooth(progress/.30);
+        // Preserve the left panel’s scale and vertical center throughout,
+        // while the extended transparent camera reveals the real upper arc.
         const drift=wide>=768?(wide-leftWidth)*.46*(1-smooth(progress/.23)):0;
         const upper=Math.max(0,high-leftHeight);
-        camera.zoom=1-(1-leftHeight/high)*restore;
-        camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5*restore,wide,high);
+        camera.zoom=leftHeight/high;
+        const lift=Math.min(54,leftHeight*.065)*(1-smooth(progress/.23));
+        camera.setViewOffset(wide,high,(wide-leftWidth)/2-drift,-upper*.5+lift,wide,high);
       }else{camera.zoom=1;camera.clearViewOffset();camera.aspect=wide/high;camera.updateProjectionMatrix();}
       const fit=Math.max(1,.28/aspect);
       const d=curve(progress,1)* (1+(fit-1)*smooth(progress/.39));
