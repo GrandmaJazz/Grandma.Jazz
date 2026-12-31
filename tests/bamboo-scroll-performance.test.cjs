@@ -45,3 +45,15 @@ test('optional scroll diagnostic is query-gated, local-only and measures model/t
  assert.match(stage,/__gjScrollCheck\?\.mark\('text',copyProgress\)/);
  assert.match(view,/probe\?\.mark\('model',progress,/);
 });
+
+test('native scroll sampling reads freshest offset before the shared frame and idles without redraw',()=>{
+ const paint=stage.slice(stage.indexOf('function paint()'),stage.indexOf('function schedule()'));
+ assert.match(paint,/const nativeY=window\.scrollY;\s*if\(nativeY!==sampledY\)\{syncScroll\(nativeY\)/);
+ assert.ok(paint.indexOf('syncScroll(nativeY)')<paint.indexOf('viewRef.current?.setProgress'));
+ assert.match(paint,/if\(paintedProgress!==desiredProgress\|\|paintedRotationProgress!==desiredRotationProgress\)/);
+ assert.match(paint,/performance\.now\(\)-lastNativeMotion<nativeIdleMs/);
+ assert.match(stage,/const nativeIdleMs=220/);
+ assert.match(stage,/addEventListener\('touchstart',onNativeTouch,\{passive:true\}\)/);
+ assert.match(stage,/removeEventListener\('touchstart',onNativeTouch\)/);
+ assert.doesNotMatch(paint,/getBoundingClientRect|offsetHeight|clientWidth|preventDefault/);
+});
