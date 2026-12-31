@@ -390,3 +390,8 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
    has translated out of sight; the visible header/menu remains clickable. */
 html[data-gj-bamboo-header=true] .gj-site-header-wrap{pointer-events:none}
 html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-events:auto}
+
+/* Leave a dedicated control area in compact Play layouts so the complete
+   3D silhouette remains visible. The cinematic viewport is unchanged. */
+@media(max-width:360px){.gj-hybrid-host[data-exploring=true]{bottom:90px}}
+@media(max-height:560px){.gj-hybrid-host[data-exploring=true]{bottom:62px}}
