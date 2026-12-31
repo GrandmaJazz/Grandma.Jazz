@@ -1,0 +1,60 @@
+/* Local public events presentation. No effect on registration or other routes. */
+.gj-events-page{min-height:100vh;background:#000;color:#e3dcd4;--gj-type-copy-size:.9375rem;--gj-type-copy:rgba(227,220,212,.74);--gj-type-highlight:#f5f1e6}
+.gj-events-page .gj-copy-highlight{font-weight:500}
+.gj-events-wrap{max-width:1160px;margin-inline:auto;padding-inline:24px}
+.gj-events-intro{background:#0a0a0a;padding-block:clamp(112px,15vh,156px) 56px}
+.gj-events-intro-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:clamp(32px,5vw,72px);align-items:center}
+.gj-events-welcome .gj-display-title{margin-block:12px 18px;font-size:clamp(2.5rem,5vw,4.25rem)}
+.gj-events-welcome .gj-section-copy + .gj-section-copy{margin-top:12px}
+.gj-events-feature-wrap{min-width:0}
+.gj-event-label{font-family:var(--font-suisse-intl-mono),monospace;color:#b49b73;font-size:11px;text-transform:uppercase;letter-spacing:.15em;line-height:1.6}
+.gj-event-feature{display:grid;grid-template-columns:minmax(80px,36%) minmax(0,1fr);gap:12px 22px;align-items:start;padding:24px;background:#000;border:1px solid #b49b7340;border-radius:9px}
+.gj-event-feature .gj-event-art{grid-column:1;grid-row:1/span 3;align-self:center}
+.gj-event-feature .gj-event-date,.gj-event-feature .gj-event-details,.gj-event-feature .gj-event-action{grid-column:2}
+.gj-event-feature:not(:has(.gj-event-art)) .gj-event-date,.gj-event-feature:not(:has(.gj-event-art)) .gj-event-details,.gj-event-feature:not(:has(.gj-event-art)) .gj-event-action{grid-column:1/-1}
+.gj-event-feature .gj-event-date{color:#b49b73}
+.gj-event-feature .gj-event-action{justify-content:flex-start}
+.gj-event-feature .gj-event-title{font-size:clamp(1.5rem,2.5vw,2rem)}
+.gj-event-art{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:6px;display:block}
+.gj-event-poster{object-fit:contain}
+.gj-event-date{display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.45;color:#e3dcd4}
+.gj-event-date time,.gj-event-date span,.gj-event-location{display:flex;align-items:center;gap:7px}
+.gj-event-date svg,.gj-event-location svg{flex-shrink:0}
+.gj-event-details{min-width:0}
+.gj-event-title{font-family:"Silver Garden","Grandma Jazz Silver Garden",Georgia,serif;color:#e3dcd4;font-weight:400;line-height:1.15;letter-spacing:-.02em;font-size:1.5rem}
+.gj-event-location{font-size:12px;color:#e3dcd4b8;margin-top:6px}
+.gj-events-page .gj-event-description{font-size:14px;line-height:1.55;margin-top:8px;white-space:pre-line;overflow-wrap:anywhere}
+.gj-event-badge{display:inline-block;font-family:var(--font-suisse-intl-mono),monospace;color:#b49b73;letter-spacing:.05em;font-size:11px;margin-top:9px}
+.gj-event-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.gj-event-price{font-size:14px;color:#b49b73;font-weight:500}
+.gj-events-page .gj-event-action .gj-cta{white-space:normal;min-height:44px;font-size:12px;letter-spacing:.08em;padding:10px 12px;gap:8px;text-align:center}
+.gj-events-listing{padding-block:56px}
+.gj-events-listing .gj-section-title{margin:0 0 24px}
+.gj-events-rows{border-top:1px solid #b49b7333}
+.gj-event-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,2.1fr) minmax(120px,1.15fr);align-items:center;gap:20px;padding-block:23px;border-bottom:1px solid #b49b7333}
+.gj-event-row:has(.gj-event-art){grid-template-columns:70px minmax(140px,.9fr) minmax(0,1.9fr) minmax(120px,1.15fr)}
+.gj-event-row .gj-event-art{max-width:70px}
+.gj-events-info{background:#0a0a0a;border-radius:9px;padding:32px;margin-block:48px}
+.gj-events-info .gj-section-title{margin-bottom:16px}
+.gj-events-inline{color:#b49b73;text-decoration:underline;text-underline-offset:4px}
+.gj-events-archive{margin-top:48px}
+.gj-events-private{margin-top:32px}
+@media(min-width:1024px){.gj-events-page{--gj-type-copy-size:1rem}}
+@media(max-width:780px){.gj-events-wrap{padding-inline:20px}.gj-events-intro{padding-block:100px 36px}.gj-events-intro-grid{grid-template-columns:1fr;gap:28px}.gj-events-welcome .gj-display-title{font-size:clamp(2.15rem,9vw,3.35rem)}.gj-events-listing{padding-block:36px}.gj-event-row,.gj-event-row:has(.gj-event-art){grid-template-columns:1fr auto;gap:10px 12px;padding-block:17px}.gj-event-row .gj-event-art{grid-column:1;grid-row:1;max-width:68px}.gj-event-row:has(.gj-event-art) .gj-event-date{grid-column:2;grid-row:1}.gj-event-row .gj-event-date{grid-column:1/-1}.gj-event-row .gj-event-details{grid-column:1/-1}.gj-event-row .gj-event-action{grid-column:1/-1;justify-content:space-between}.gj-event-feature{padding:16px;gap:10px 15px}.gj-event-feature .gj-event-art{align-self:start;margin-top:5px}.gj-event-feature .gj-event-title{font-size:1.45rem}.gj-event-feature .gj-event-action{gap:8px;justify-content:space-between}.gj-events-info{padding:20px;margin-block:36px}.gj-events-archive{margin-top:36px}}
+@media(max-width:360px){.gj-events-wrap{padding-inline:16px}.gj-event-feature{padding:14px;column-gap:10px;grid-template-columns:minmax(72px,32%) minmax(0,1fr)}.gj-event-feature .gj-event-action{grid-column:1/-1;justify-content:space-between}.gj-events-page .gj-event-action .gj-cta{font-size:11px}.gj-event-date{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.gj-events-page *{scroll-behavior:auto!important}}
+/* Repeated weekly sessions need a date, status and clear action, not another
+   reading block or poster. Their full server-rendered details remain in HTML. */
+.gj-event-row--quiz .gj-event-description,.gj-event-row--quiz .gj-event-location{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.gj-event-row--quiz .gj-event-title{font-size:1.35rem}
+.gj-events-mobile-next{display:none!important}
+.gj-events-next{margin-block:13px}
+@media(max-width:780px){
+ .gj-events-mobile-next{display:inline-flex!important;margin-block:13px}
+ .gj-event-row--quiz{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px}
+ .gj-event-row--quiz .gj-event-date{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;gap:6px 14px}
+ .gj-event-row--quiz .gj-event-details{grid-column:1;grid-row:2}
+ .gj-event-row--quiz .gj-event-action{grid-column:2;grid-row:2;flex-direction:column;align-items:flex-end;gap:6px}
+ .gj-event-row--quiz .gj-event-badge{margin-top:4px}
+ .gj-event-row--quiz .gj-event-title{font-size:1.2rem}
+}

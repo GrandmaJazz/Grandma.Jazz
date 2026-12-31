@@ -21,7 +21,7 @@ import { getPublishedEvents, registrationIsOpen } from '@/lib/publishedEvents';
 import { serializeJsonLd } from '@/lib/structuredData';
 import { buildEventListing, QUIZ_COVER_PATH } from '@/lib/eventListing';
 import { withEventAnnouncements } from '@/lib/eventAnnouncements';
-import { AnimatedSection } from '@/components/AnimatedSection';
+import './events-continuity.css';
 
 
 // An admin can publish at any time; the public list must reflect it immediately.
@@ -60,80 +60,36 @@ const breadcrumbJsonLd = JSON.stringify({
   ],
 });
 
-/* ------------------------------- card ---------------------------------- */
+/* The lead event keeps its artwork; repeated dates become a readable calendar. */
+type Night = ReturnType<typeof buildEventListing>['upcoming'][number];
 
-function NightCard({
-  title,
-  when,
-  time,
-  location,
-  description,
-  price,
-  badge,
-  heroImagePath,
-  heroImageAlt,
-  href,
-}: {
-  title: string;
-  when?: string;
-  time?: string;
-  location: string;
-  description?: string;
-  price: number;
-  badge?: string;
-  heroImagePath?: string;
-  heroImageAlt?: string;
-  href?: string;
-}) {
+function NightCard({ title, when, time, location, description, price, badge, heroImagePath, heroImageAlt, href, start, featured = false }: Night & { featured?: boolean }) {
+  const quiz = href.startsWith('/events/quiz-session-');
+  const showArtwork = heroImagePath && (featured || !quiz);
   return (
-    <div className="bg-[#181818]/80 backdrop-blur-sm border border-[#B49B73]/20 rounded-box p-6 sm:p-8 hover:border-[#B49B73]/50 transition-colors duration-200">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {heroImagePath && <img src={heroImagePath} alt={heroImageAlt || title} className={(heroImagePath === QUIZ_COVER_PATH || heroImagePath === '/images/events/analog-cover.jpg') ? 'w-full max-w-[240px] mx-auto sm:mx-0 sm:w-44 aspect-[4/5] object-contain rounded-lg border border-[#B49B73]/20 shrink-0' : 'w-full sm:w-44 aspect-video object-cover rounded-lg border border-[#B49B73]/20 shrink-0'} loading="lazy" />}
-        <div className="flex-1">
-          <div className="flex items-center gap-3 mb-3 flex-wrap">
-            <h3 className="text-2xl font-editorial-ultralight text-[#e3dcd4]">{title}</h3>
-            {badge && (
-              <span className="font-label-mono text-[10px] uppercase tracking-[0.2em] text-[#B49B73] border border-[#B49B73]/40 rounded-full px-2.5 py-1">
-                {badge}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#e3dcd4]/70 font-roboto-light">
-            {when && (
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarIcon /> {when}
-              </span>
-            )}
-            {time && (
-              <span className="inline-flex items-center gap-1.5">
-                <ClockIcon /> {time}
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5">
-              <PinIcon /> {location}
-            </span>
-          </div>
-          {description && (
-            <p className="text-[#e3dcd4]/60 font-roboto-light text-sm mt-3 whitespace-pre-line">
-              {description}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col items-start sm:items-end gap-3 shrink-0">
-          <span className="text-[#B49B73] font-roboto-light">
-            {price > 0 ? `฿${price.toLocaleString('en-GB')}` : 'Free'}
-          </span>
-          {href ? <Link
-            href={href}
-            className="gj-cta"
-          >
-            {href.startsWith('/events/quiz-session-') && when
-              ? <>View quiz<span className="sr-only"> for {when}</span></>
-              : 'View event'}
-          </Link> : <span className="text-[#e3dcd4]/50 text-xs uppercase tracking-widest">Booking details coming soon</span>}
-        </div>
+    <article className={featured ? 'gj-event-feature' : quiz ? 'gj-event-row gj-event-row--quiz' : 'gj-event-row'}>
+      {showArtwork && <img src={heroImagePath} alt={heroImageAlt || title}
+        className={`gj-event-art ${heroImagePath === QUIZ_COVER_PATH || heroImagePath === '/images/events/analog-cover.jpg' ? 'gj-event-poster' : ''}`}
+        loading={featured ? 'eager' : 'lazy'} decoding="async" />}
+      <div className="gj-event-date">
+        {featured && <p className="gj-event-label">{when ? 'Next date' : 'Coming soon'}</p>}
+        {when && <time dateTime={start === null ? undefined : new Date(start).toISOString()}><CalendarIcon /> {when}</time>}
+        {time && <span><ClockIcon /> {time}</span>}
       </div>
-    </div>
+      <div className="gj-event-details">
+        {featured ? <h2 className="gj-event-title">{title}</h2> : <h3 className="gj-event-title">{title}</h3>}
+        <p className="gj-event-location"><PinIcon /> {location}</p>
+        {description && <p className="gj-section-copy gj-event-description">{description}</p>}
+        {badge && <span className="gj-event-badge">{badge}</span>}
+      </div>
+      <div className="gj-event-action">
+        <span className="gj-event-price">{price > 0 ? `฿${price.toLocaleString('en-GB')}` : 'Free'}</span>
+        {href ? <Link href={href} className={featured ? 'gj-cta' : 'gj-cta gj-cta--quiet'}>
+          {quiz && when ? <>View quiz<span className="sr-only"> for {when}</span></> : 'View event'}
+          <span aria-hidden="true">→</span>
+        </Link> : <span className="gj-event-unavailable">Booking details coming soon</span>}
+      </div>
+    </article>
   );
 }
 
@@ -148,6 +104,7 @@ export default async function EventsPage() {
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
 
   const { upcoming, past } = buildEventListing(withEventAnnouncements(published), [], now);
+  const [featured, ...remaining] = upcoming;
   // Keep structured data in the same order as the visible upcoming list.
   const entries = upcoming.map(event => ({ name: event.title, url: `${SITE}${event.href}` }));
   const jsonLd = {
@@ -164,50 +121,47 @@ export default async function EventsPage() {
         dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd }}
       />
 
-      <div className="min-h-screen pt-28 pb-16 bg-[#181818] relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[640px] h-[640px] rounded-full bg-[#B49B73]/10 blur-3xl" />
-
-        <div className="container mx-auto px-4 relative">
-          <AnimatedSection animation="fadeIn">
-            <div className="max-w-2xl mx-auto text-center mb-12">
-              <p className="uppercase tracking-[0.25em] text-[#B49B73] text-xs sm:text-sm font-roboto-light mb-4">
-                Grandma Jazz · Kamala, Phuket
-              </p>
-              <h1 className="gj-display-title mb-4">
+      <div className="gj-events-page">
+        <div className="gj-events-intro">
+          <div className="gj-events-wrap gj-events-intro-grid">
+            <div className="gj-events-welcome">
+              <p className="gj-event-label">Grandma Jazz · Kamala, Phuket</p>
+              <h1 className="gj-display-title">
                 Free Saturday <span className="gj-title-accent">quiz</span> in Kamala
               </h1>
               <p className="gj-section-copy">
                 Know the song but can’t name the artist? Someone at your table might.
                 Come solo and we’ll help you find a team, or bring your friends.
               </p>
-              <p className="gj-section-copy mt-4">
-                We play in English at <strong className="gj-copy-highlight">4:20 pm Phuket time</strong> on
-                the Saturdays listed below. Expect music, films, geography, nature and general knowledge.
-              </p>
               {nextQuiz && (
-                <Link href={`/events/${nextQuiz.slug}/`} className="gj-cta mt-6">
+                <Link href={`/events/${nextQuiz.slug}/`} className={featured?.href === `/events/${nextQuiz.slug}/` ? "gj-cta gj-events-mobile-next" : "gj-cta gj-events-next"}>
                   Next quiz · {new Date(nextQuiz.startsAt).toLocaleDateString('en-GB', {
                     day: 'numeric', month: 'long', timeZone: 'Asia/Bangkok',
                   })} <span aria-hidden="true">→</span>
                 </Link>
               )}
-              <p className="gj-section-copy mt-4">
+              <p className="gj-section-copy">
+                We play in English at <strong className="gj-copy-highlight">4:20 pm Phuket time</strong> on
+                the Saturdays listed below. Expect music, films, geography, nature and general knowledge.
+              </p>
+              <p className="gj-section-copy">
                 Seats are limited. Each guest books separately with their own email and Family name.
-                You can join the <Link href="/family/" className="text-[#B49B73] underline underline-offset-4">Family</Link> for free when you book.
+                You can join the <Link href="/family/" className="gj-events-inline">Family</Link> for free when you book.
               </p>
             </div>
-          </AnimatedSection>
+            {featured && <div className="gj-events-feature-wrap"><NightCard {...featured} featured /></div>}
+          </div>
+        </div>
 
-          <div className="max-w-4xl mx-auto">
-            <AnimatedSection animation="fadeIn">
-              <h2 className="font-label-mono text-[10px] uppercase tracking-[0.32em] text-[#e3dcd4]/45 mb-6">
-                Upcoming dates
-              </h2>
-              <div className="grid gap-5 sm:gap-6">
-                {upcoming.map((event) => <NightCard key={event.href} {...event} />)}
-              </div>
-              <div className="gj-section-copy max-w-3xl mx-auto my-10">
-                <h2 className="gj-section-title">First time up the hill?</h2>
+        <div className="gj-events-wrap gj-events-listing">
+          <section aria-labelledby="upcoming-events">
+            <h2 id="upcoming-events" className="gj-section-title">Upcoming <span className="gj-title-accent">dates</span></h2>
+            {remaining.length > 0 ? <div className="gj-events-rows">
+              {remaining.map(event => <NightCard key={event.href} {...event} />)}
+            </div> : <p className="gj-section-copy">{featured ? 'More dates will be listed here when announced.' : 'New dates will be listed here when announced.'}</p>}
+          </section>
+              <section className="gj-events-info gj-section-copy">
+                <h2 className="gj-section-title">First time up the <span className="gj-title-accent">hill?</span></h2>
                 <p className="mt-3">
                   We’re a small, independent, plastic-free café in the hills above Kamala Beach.
                   Come early for a coffee made with Chiang Mai beans roasted in Phuket.
@@ -225,19 +179,17 @@ export default async function EventsPage() {
                   <Link href="/blogs/" className="text-[#B49B73] underline underline-offset-4">journal</Link> or{' '}
                   <Link href="/products/" className="text-[#B49B73] underline underline-offset-4">shop</Link>.
                 </p>
-              </div>
-              {past.length > 0 && <section aria-labelledby="past-events" className="mt-12">
-                <h2 id="past-events" className="font-label-mono text-xs uppercase tracking-[0.24em] text-[#e3dcd4]/65 mb-6">Past events</h2>
-                <div className="grid gap-5 sm:gap-6">
+              </section>
+              {past.length > 0 && <section aria-labelledby="past-events" className="gj-events-archive">
+                <h2 id="past-events" className="gj-section-title">Past <span className="gj-title-accent">events</span></h2>
+                <div className="gj-events-rows">
                   {past.map(event => <NightCard key={event.href} {...event} />)}
                 </div>
               </section>}
-              <p className="text-[#e3dcd4]/40 font-roboto-light text-sm mt-6">
+              <p className="gj-section-copy gj-events-private">
                 Private bookings and one-off nights — message us on WhatsApp or Instagram, the
                 details are just below.
               </p>
-            </AnimatedSection>
-          </div>
         </div>
       </div>
       <Contact />
