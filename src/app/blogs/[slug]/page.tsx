@@ -16,6 +16,7 @@ import { articleLayout } from "@/lib/blogContent";
 import { journalCategory, readingMinutes } from "@/lib/journalDesign";
 import { JournalTitle } from "@/components/blog/JournalTitle";
 import JournalListening from "@/components/blog/JournalListening";
+import JournalAutoScroll from "@/components/blog/JournalAutoScroll";
 import { JournalReturn } from "@/components/blog/JournalReturn";
 import { JournalCard } from "@/components/blog/JournalCard";
 import { BrandText } from "@/components/blog/BrandText";
@@ -186,6 +187,7 @@ export default async function BlogPostPage({
                 <span>{readingMinutes(blog.content)} min read</span>
                 <span>By AC, Joy & Grandma</span>
                 <BlogViews slug={blog.slug} initialViews={blog.views} trackView={process.env.VERCEL_ENV !== "preview"} />
+                <JournalAutoScroll />
               </div>
             </div>
           </header>

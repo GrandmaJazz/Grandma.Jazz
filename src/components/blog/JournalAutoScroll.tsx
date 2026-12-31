@@ -97,7 +97,7 @@ function JournalReaderControl() {
     };
   }, [enabled]);
 
-  return <div ref={root} className="journal-autoscroll-control">
+  return <div ref={root} className="journal-autoscroll-control" data-running={enabled}>
     <button type="button" className="gj-cta gj-cta--quiet gj-cta--compact"
       aria-label={enabled ? "Pause automatic scrolling" : "Start automatic scrolling"}
       aria-pressed={enabled} onClick={() => setEnabled(value => !value)}>

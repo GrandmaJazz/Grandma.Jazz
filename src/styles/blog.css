@@ -143,3 +143,59 @@
 }
 .journal .cover h2 .brand-wordmark{display:inline-flex;font-family:inherit;color:inherit;margin:0}
 .journal .gj-listening-dismiss{text-transform:lowercase}
+
+/* A magazine rhythm, not repeated image-backed posters: one feature, then
+   quieter story cards with actual photography and a smooth black reading area. */
+.journal .cover,.journal .cover.side,.journal .cover.lead,.journal .cover:nth-child(5n),.journal .related .cover{
+ --gj-cover-photo-height:clamp(200px,19vw,260px);
+ min-height:0;background:#0a0a0a;display:flex;flex-direction:column;
+}
+.journal .cover.lead,.journal .cover.side{--gj-cover-photo-height:clamp(250px,25vw,340px)}
+.journal .related .cover{--gj-cover-photo-height:clamp(190px,16vw,235px)}
+.journal .cover img,.journal .cover.side img,.journal .cover:nth-child(5n) img{
+ width:100%;height:var(--gj-cover-photo-height);top:0;bottom:auto;object-fit:cover;object-position:50% 42%;
+}
+.journal .cover:after,.journal .cover.side:after,.journal .cover:nth-child(5n):after{
+ inset:0 0 auto;height:var(--gj-cover-photo-height);
+ background:linear-gradient(180deg,rgba(0,0,0,.48) 0%,rgba(0,0,0,.08) 18%,rgba(10,10,10,.32) 42%,rgba(10,10,10,.76) 65%,rgba(10,10,10,.98) 88%,#0a0a0a 100%);
+}
+.journal .cover .topline,.journal .cover:nth-child(5n) .topline{position:absolute;inset:0 0 auto;z-index:1;padding:19px 24px}
+.journal .cover .covertext,.journal .cover.side .covertext,.journal .cover:nth-child(5n) .covertext,.journal .cover:nth-child(3n) .covertext{
+ margin-top:calc(var(--gj-cover-photo-height) - 32px);padding:18px 24px 24px;flex:1;display:flex;flex-direction:column;position:relative;z-index:1;
+}
+.journal .cover h2,.journal .cover.side h2,.journal .cover:nth-child(3n) h2,.journal .cover:nth-child(5n) h2,.journal .related .cover h2{
+ font-size:clamp(30px,2.45vw,36px);text-wrap:balance;line-height:1.08;margin:0 0 12px;
+}
+.journal .cover.lead h2{font-size:clamp(42px,3.5vw,50px)}
+.journal .cover .summary,.journal .cover.side .summary,.journal .cover:nth-child(5n) .summary{display:none;margin-bottom:14px;font-size:15px;line-height:1.6}
+.journal .cover.lead .summary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.journal .cover .read,.journal .cover.side .read,.journal .cover:nth-child(5n) .read{margin-top:auto;border-top:0;padding-top:9px}
+.journal .cover:hover img{transform:none}
+@media(min-width:1024px){
+ .journal .grid>.cover:not(.lead):not(.side){grid-column:span 2}
+ .journal .related .grid>.cover{grid-column:span 3}
+}
+@media(max-width:650px){
+ .journal .cover,.journal .cover.side,.journal .cover:nth-child(5n),.journal .related .cover{--gj-cover-photo-height:188px;min-height:0}
+ .journal .cover.lead{--gj-cover-photo-height:252px;min-height:0}
+ .journal .cover .topline,.journal .cover:nth-child(5n) .topline{padding:17px 18px}
+ .journal .cover .covertext,.journal .cover.side .covertext,.journal .cover:nth-child(5n) .covertext,.journal .cover:nth-child(3n) .covertext{padding:16px 18px 20px}
+ .journal .cover h2,.journal .cover.side h2,.journal .cover:nth-child(3n) h2,.journal .cover:nth-child(5n) h2,.journal .related .cover h2{font-size:clamp(27px,7.7vw,31px)}
+ .journal .cover.lead h2{font-size:clamp(32px,8.6vw,36px)}
+ .journal .cover .summary,.journal .cover.side .summary,.journal .cover:nth-child(5n) .summary{font-size:14px}
+}
+
+/* Quiet when idle: put the reading control beside search or article metadata;
+   only the active Pause control follows the reader, without covering covers. */
+.journal-search-tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.journal-search-tools .search{min-width:0;flex:1}
+.journal .journal-autoscroll-control{position:relative;inset:auto;z-index:auto;display:inline-flex;align-items:center;min-height:44px;min-width:104px}
+.journal .journal-autoscroll-control .gj-cta{font-size:10px;padding:8px 11px;min-height:44px;letter-spacing:.06em;box-shadow:none;white-space:nowrap}
+.journal .journal-autoscroll-control[data-running="true"] .gj-cta{position:fixed;z-index:40;bottom:max(16px,env(safe-area-inset-bottom));right:16px;box-shadow:0 4px 20px #0007}
+.journal .articlemeta .journal-autoscroll-control{margin-top:8px}
+@media(max-width:650px){
+ .journal-search-tools{display:flex;width:100%;margin-top:12px}
+ .journal-search-tools .search{margin:0;width:auto}
+ .journal .articlemeta .journal-autoscroll-control{margin-top:0}
+ .journal .journal-autoscroll-control{min-width:90px}
+}
