@@ -120,7 +120,7 @@ export default function BambooHybridView({apiRef,progressRef,onExploreChange,onF
     }
     // Actual baked photographic Blender geometry, oiled inside/out, and
     // independent lid/base meshes with their original engraving children.
-    new GLTFLoader().load('/models/bamboo-photographic-roof.glb',gltf=>{
+    new GLTFLoader().load('/models/bamboo-photographic-rear.glb',gltf=>{
       if(disposed){disposeModel(gltf.scene);return;}
       model=gltf.scene;model.scale.setScalar(.5);
       base=model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Bamboo Body'))??null;
