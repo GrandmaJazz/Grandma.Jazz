@@ -199,3 +199,9 @@
  .journal .articlemeta .journal-autoscroll-control{margin-top:0}
  .journal .journal-autoscroll-control{min-width:90px}
 }
+/* The narrower secondary feature should never crop both people out of a
+   horizontal café photograph just to match the lead height. */
+@media(min-width:1024px){
+ .journal .cover.lead{--gj-cover-photo-height:clamp(250px,22vw,315px)}
+ .journal .cover.side{--gj-cover-photo-height:clamp(190px,16vw,235px)}
+}
