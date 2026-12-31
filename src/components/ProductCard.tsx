@@ -26,9 +26,10 @@ interface ProductProps {
   priority?: boolean;
   eagerImage?: boolean;
   deferLinkPrefetch?: boolean;
+  counter?: boolean;
 }
 
-export function ProductCard({ _id, name, price, images, description, isOutOfStock, isFeatured, priority = false, eagerImage = false, deferLinkPrefetch = false, language = 'en' }: ProductProps) {
+export function ProductCard({ _id, name, price, images, description, isOutOfStock, isFeatured, priority = false, eagerImage = false, deferLinkPrefetch = false, language = 'en', counter = false }: ProductProps) {
   const strings = homeUiCopy(language);
   const [isHovered, setIsHovered] = useState(false);
   const [previewRequested, setPreviewRequested] = useState(false);
@@ -52,12 +53,29 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
     addItem(_id, 1, { name, price, image: images[0] });
   };
 
+  // Counter cards share the same add and option-selection behavior as every
+  // other product card, but put the action below the photograph.
+  const requiresOptions = requiresSizeSelection || requiresColourSelection;
+  const optionLabel = _id === SHIRT_ID
+    ? (counter ? 'Size & colour' : strings.sizeColour)
+    : requiresColourSelection ? strings.colour : (counter ? 'Size & details' : strings.size);
+  const purchaseAction = requiresOptions && !isOutOfStock ? (
+    <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="gj-cta gj-cta--compact w-full" aria-label={counter ? `${optionLabel}: ${name}` : undefined}>{optionLabel}</Link>
+  ) : <Button
+    onClick={handleAddToCart}
+    fullWidth
+    size="sm"
+    rounded="default"
+    disabled={isOutOfStock}
+    aria-label={counter ? `${isOutOfStock ? strings.sold : strings.add}: ${name}` : undefined}
+  >{isOutOfStock ? strings.sold : strings.add}</Button>;
+
   // Check if there's a second image for crossfade effect
   const hasSecondImage = images.length > 1;
   
   return (
     <div
-      className="group block relative"
+      className={`group block relative${counter ? " gj-counter-card" : ""}`}
       onPointerEnter={event => { if (event.pointerType === 'mouse' && window.matchMedia('(min-width: 768px) and (hover: hover)').matches) { setPreviewRequested(true); setIsHovered(true); } }}
       onMouseLeave={() => setIsHovered(false)}
       onPointerDown={event => {
@@ -69,9 +87,9 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
       onPointerCancel={event => { delete event.currentTarget.dataset.pressed; }}
       onPointerLeave={event => { delete event.currentTarget.dataset.pressed; }}
     >
-      <div className="relative overflow-hidden rounded-box bg-[#181818] gj-card-frame gj-product-frame transition-[transform,border-color,box-shadow] duration-300 ease-out motion-safe:hover:-translate-y-1 motion-reduce:transition-none">
+      <div className={`relative overflow-hidden rounded-box bg-[#181818] gj-card-frame gj-product-frame transition-[transform,border-color,box-shadow] duration-300 ease-out motion-safe:hover:-translate-y-1 motion-reduce:transition-none${counter ? " gj-counter-card-frame" : ""}`}>
         {/* Product Image */}
-        <div className="relative aspect-square overflow-hidden">
+        <div className={`relative aspect-square overflow-hidden${counter ? " gj-counter-image" : ""}`}>
         <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} aria-label={fillCopy(strings.view, { name })} className="absolute inset-0 z-10 rounded-box focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B49B73]" />
 
           {/* First Image (Always visible, fades out on hover if second image exists) */}
@@ -84,7 +102,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
             priority={priority}
             loading={eagerImage ? 'eager' : undefined}
             onError={() => setFailedSource(primarySource)}
-            className={`object-cover transition-opacity duration-500 ${
+            className={`${counter ? "object-contain" : "object-cover"} transition-opacity duration-500 ${
               hasSecondImage && isHovered && previewLoaded ? 'opacity-0' : 'opacity-100'
             }`}
           />}
@@ -98,24 +116,24 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
               loading="eager"
               sizes="(max-width: 1023px) 50vw, 320px"
               onLoad={() => setPreviewLoaded(true)}
-              className={`object-cover transition-opacity duration-500 ${
+              className={`${counter ? "object-contain" : "object-cover"} transition-opacity duration-500 ${
                 isHovered && previewLoaded ? 'opacity-100' : 'opacity-0'
               }`}
             />
           )}
           
           {/* Noise texture overlay */}
-          <div 
+          {!counter && <div
             className="absolute inset-0 opacity-10 mix-blend-overlay pointer-events-none"
             style={{
               backgroundImage: 'url(/images/grain.png)',
               backgroundSize: '150px',
               backgroundRepeat: 'repeat'
             }}
-          />
+          />}
           
           {/* Out of stock overlay */}
-          {isOutOfStock && (
+          {!counter && isOutOfStock && (
             <div className="absolute inset-0 bg-[#181818] bg-opacity-60 flex items-center justify-center z-20">
               <span className="bg-[#181818] px-4 py-2 text-[#E67373] uppercase text-sm font-suisse-intl-mono border border-[#E67373] rounded-control">
                 {strings.sold}
@@ -124,7 +142,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
           )}
           
           {/* Featured badge - positioned at top left */}
-          {isFeatured && !isOutOfStock && (
+          {!counter && isFeatured && !isOutOfStock && (
             <div className="absolute top-3 left-3 z-10">
               <span className="bg-[#B49B73] px-3 py-1 text-[#0A0A0A] text-xs font-bold uppercase font-suisse-intl-mono rounded-control">
                 {strings.featured}
@@ -134,7 +152,7 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
 
           {/* Image indicator dots (show only if multiple images) */}
           {hasSecondImage && (
-            <div className="absolute top-3 right-3 z-10 flex space-x-1">
+            <div className={`absolute top-3 right-3 z-10 space-x-1 ${counter ? "hidden md:flex pointer-events-none" : "flex"}`}>
               <div className={`w-2 h-2 rounded-full transition-all duration-300 ${
                 !isHovered ? 'bg-[#B49B73]' : 'bg-[#B49B73]/40'
               }`} />
@@ -144,31 +162,24 @@ export function ProductCard({ _id, name, price, images, description, isOutOfStoc
             </div>
           )}
           
-          {/* Quick add button */}
-          <div 
-            className={`absolute bottom-0 left-0 right-0 p-3 sm:p-4 bg-gradient-to-t from-[#0A0A0A] to-transparent transition-opacity duration-300 z-20 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${
-              isOutOfStock ? 'pointer-events-none' : ''
-            }`}
+          {/* The original hover action remains on the homepage/related cards. */}
+          {!counter && <div
+            className={`absolute bottom-0 left-0 right-0 p-3 sm:p-4 bg-gradient-to-t from-[#0A0A0A] to-transparent transition-opacity duration-300 z-20 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${isOutOfStock ? 'pointer-events-none' : ''}`}
           >
-            {(requiresSizeSelection || requiresColourSelection) && !isOutOfStock ? (
-              <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="gj-cta gj-cta--compact w-full">{_id === SHIRT_ID ? strings.sizeColour : requiresColourSelection ? strings.colour : strings.size}</Link>
-            ) : <Button
-              onClick={handleAddToCart}
-              fullWidth
-              size="sm"
-              rounded="default" 
-              disabled={isOutOfStock}
-            >
-              {isOutOfStock ? strings.sold : strings.add}
-            </Button>}
-          </div>
+            {purchaseAction}
+          </div>}
         </div>
-        
+
         {/* Product Info */}
-        <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className="block p-4">
-          <h3 className="font-suisse-intl font-medium text-[#F5F1E6] text-lg mb-1 line-clamp-1">{name}</h3>
-          <p className="font-suisse-intl-mono text-[#B49B73]">${formatPrice(price)} <span className="text-xs">USD</span></p>
+        <Link href={`/products/${_id}/`} prefetch={deferLinkPrefetch ? false : undefined} className={counter ? "gj-counter-info" : "block p-4"}>
+          <h3 className={counter ? "gj-counter-product-name line-clamp-2" : "font-suisse-intl font-medium text-[#F5F1E6] text-lg mb-1 line-clamp-1"}>{name}</h3>
+          <p className={counter ? "gj-counter-price" : "font-suisse-intl-mono text-[#B49B73]"}>${formatPrice(price)} <span className="text-xs">USD</span></p>
+          {counter && <p className="gj-counter-stock">
+            <span data-sold={isOutOfStock}>{isOutOfStock ? strings.sold : _id === SHIRT_ID ? 'Stock by size' : 'In stock'}</span>
+            {isFeatured && !isOutOfStock && <span className="gj-counter-featured">{strings.featured}</span>}
+          </p>}
         </Link>
+        {counter && <div className="gj-counter-purchase">{purchaseAction}</div>}
       </div>
     </div>
   );

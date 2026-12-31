@@ -43,16 +43,16 @@ export function ProductsBrowser({ products }: { products: BrowsableProduct[] }) 
 
   return (
     <>
-      <AnimatedSection animation="fadeIn" className="py-4 px-4 mb-2">
+      <AnimatedSection animation="fadeIn" className="gj-counter-filters px-4">
         <div className="max-w-5xl mx-auto">
-          <div className="flex flex-wrap justify-center gap-3 md:gap-4">
+          <div className="gj-counter-filter-list" role="group" aria-label="Shop categories">
             {CATEGORIES.map((category) => (
               <button
                 key={category.id}
                 type="button"
                 onClick={() => setSelectedCategory(category.id)}
                 aria-pressed={selectedCategory === category.id}
-                className="gj-cta select-none"
+                className="gj-cta gj-cta--quiet gj-counter-filter select-none"
               >
                 {category.name}
               </button>
@@ -60,7 +60,7 @@ export function ProductsBrowser({ products }: { products: BrowsableProduct[] }) 
             <a
               href="/garments/"
               aria-label="Garments magazine"
-              className="group gj-shop-publication-link inline-flex items-center justify-center gap-3 py-3 px-6 sm:py-4 sm:px-8 rounded-control border-[1.5px] border-[#B49B73]/70 text-[#B49B73] hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] transition-[background-color,border-color,color,transform] duration-200 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]"
+              className="group gj-shop-publication-link gj-counter-filter inline-flex items-center justify-center gap-3 py-3 px-6 sm:py-4 sm:px-8 rounded-control border-[1.5px] border-[#B49B73]/70 text-[#B49B73] hover:bg-[#B49B73] hover:text-[#0A0A0A] hover:border-[#B49B73] transition-[background-color,border-color,color,transform] duration-200 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B49B73]"
             >
               <Image src="/images/garments.png" alt="Garments" width={1031} height={218} className="h-4 w-auto transition-[filter] duration-200 group-hover:brightness-0" />
               <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -69,11 +69,12 @@ export function ProductsBrowser({ products }: { products: BrowsableProduct[] }) 
         </div>
       </AnimatedSection>
 
-      <p className="text-center font-suisse-intl-mono text-xs tracking-widest uppercase text-[#e3dcd4]/50 mb-6 px-4">
-        {visible.length} {visible.length === 1 ? 'item' : 'items'}
-      </p>
+      <div className="gj-counter-catalogue-meta">
+        <p role="status">{visible.length} {visible.length === 1 ? 'item' : 'items'}</p>
+        <p>Prices in USD</p>
+      </div>
 
-      <ProductGrid products={visible} />
+      <ProductGrid products={visible} counter />
     </>
   );
 }
