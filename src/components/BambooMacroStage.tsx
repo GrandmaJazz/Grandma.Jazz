@@ -32,7 +32,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    let disposed=false,visible=false,raf=0,start=0,distance=1;
    let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1;
    let exploring=false,copyPainted=-1,playFrom=0,playStart=0;
-   const playDuration=380;
+   const playDuration=1200;
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    // Every visible line owns a single translation. Words in that line stay typeset as a unit.
@@ -159,10 +159,10 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        viewRef.current?.setProgress(desiredProgress);
        paintedProgress=desiredProgress;
      }
-     // Play explicitly completes the right-hand composition. Use a short
-     // editorial continuation even if the user interrupts the native scroll.
+     // Play quietly completes the right-hand composition, independently
+     // of the immediately responsive model and native page movement.
      const t=clamp((performance.now()-playStart)/playDuration);
-     const copyProgress=exploring?playFrom+(1-playFrom)*(1-(1-t)**3):desiredProgress;
+     const copyProgress=exploring?playFrom+(1-playFrom)*(t*t*(3-2*t)):desiredProgress;
      if(copyPainted!==copyProgress){updateBeats(copyProgress);copyPainted=copyProgress;}
      if(exploring&&t<1)schedule();
    }

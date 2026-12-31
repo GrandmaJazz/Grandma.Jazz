@@ -362,3 +362,11 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
  .gj-hybrid-track .gj-macro-press-beat .gj-press-logo:nth-child(2){width:min(100%,150px)}
 }
 @media(max-width:360px){:root .gj-hybrid-track .gj-macro-text-beat .gj-home-copy.gj-home-copy{font-size:.97rem;line-height:1.65}}
+
+/* Give each editorial thought comparable breathing room to the rest of
+   the native page. No wheel/touch interception or global scroll multiplier:
+   only the distance along this sticky chapter changes. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true]){height:340svh}
+ @media(max-width:768px){.gj-hybrid-track:not([data-fallback=true]){height:350svh}}
+}
