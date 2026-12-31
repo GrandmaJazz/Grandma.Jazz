@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import { MusicProtectedRoute } from "@/components/MusicProtectedRoute";
 import JournalIndex from "@/components/blog/JournalIndex";
 import { getPublishedBlogs } from "@/lib/publicBlogs";
 import { readingMinutes } from "@/lib/journalDesign";
@@ -18,10 +17,10 @@ export default async function BlogsPage() {
     images: (b.images || []).map((i) => ({ ...i, path: getFileUrl(i.path) })),
   }));
   return (
-    <MusicProtectedRoute>
+    <>
       <div className="journal">
         <JournalIndex posts={posts} />
       </div>
-    </MusicProtectedRoute>
+    </>
   );
 }

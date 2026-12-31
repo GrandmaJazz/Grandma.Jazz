@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { BrandText } from "./BrandText";
-import { journalDesign, journalCategory } from "@/lib/journalDesign";
+import { journalDesign, journalCategory, type CoverPart } from "@/lib/journalDesign";
 export interface JournalCardPost {
   _id: string;
   title: string;
@@ -54,12 +54,17 @@ export function JournalCard({
       observer.disconnect();
     };
   }, []);
-  const words = post.title.split(" ");
-  const tail = words.splice(-2).join(" ");
-  const parts = journalDesign[post.slug]?.parts || [
-    { text: words.join(" ") + " " },
-    { text: tail, accent: true, bold: true },
-  ];
+  // Preserve authored cover copy; for new stories highlight a topic-bearing
+  // word rather than arbitrarily colouring the last two words or brand name.
+  const candidates = /\b(collaborations|quiz|people|sessions|fundraiser|bamboo|plastic-free|sustainability|coffee|family|community|music|playlist|stories|Phuket|Kamala|local|wellness|festival|craft|journey|love|nature|visit)\b/i;
+  const match = candidates.exec(post.title);
+  const fallback: CoverPart[] = match && match.index !== undefined ? [
+    { text: post.title.slice(0, match.index) },
+    { text: match[0], accent: true },
+    { text: post.title.slice(match.index + match[0].length) },
+  ] : [{text:post.title}];
+  const parts = journalDesign[post.slug]?.parts || fallback;
+  const accentIndex = parts.findIndex(part => part.accent);
   return (
     <Link
       href={`/blogs/${post.slug}/`}
@@ -83,19 +88,11 @@ export function JournalCard({
       </div>
       <div className="covertext">
         <h2 ref={title}>
-          {parts.map((p, i) =>
-            p.bold ? (
-              <b key={i}>
-                <BrandText text={p.text} />
-              </b>
-            ) : p.accent ? (
-              <span key={i}>
-                <BrandText text={p.text} />
-              </span>
-            ) : (
-              <BrandText key={i} text={p.text} />
-            ),
-          )}
+          {parts.map((part, i) => (
+            <span key={i} className={i === accentIndex ? "cover-title-accent" : undefined}>
+              <BrandText text={part.text} />
+            </span>
+          ))}
         </h2>
         <p className="summary">
           <BrandText text={post.excerpt} />
