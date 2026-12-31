@@ -16,7 +16,8 @@ test('scroll styles compare exact prior values before invalidating WebKit style 
  assert.match(stage,/if\(values\.get\(name\)===value\)return;/);
  assert.match(stage,/if\(el\.dataset\[key\]!==value\)el\.dataset\[key\]=value/);
  assert.match(stage,/write\(track!,"--gj-macro-glass"/);
- assert.match(stage,/write\(el,'--gj-word-y'/);
+ assert.match(stage,/write\(el,'--gj-word-y',`var\(\$\{property\},0px\)`/);
+ assert.match(stage,/write\(lineBeat,property,String\(shift\)\+'px'\)/);
 });
 test('stable viewport geometry does not cause redundant buffer or text-layout invalidation',()=>{
  assert.match(view,/if\(width!==bufferWidth\|\|height!==bufferHeight\)\{renderer\.setSize/);
@@ -24,4 +25,13 @@ test('stable viewport geometry does not cause redundant buffer or text-layout in
  assert.match(stage,/if\(force\|\|nextKey!==measurementKey\)\{measurementKey=nextKey;measureWords\(\);/);
  assert.match(stage,/const outside=halfHeights\[i\]\*2\+lineFlight\+24/);
  assert.match(stage,/const center=clamp\(rawCenter,-outside,viewportHeight\+outside\)/);
+});
+
+test('natural text lines share one style mutation and do not force individual GPU compositing layers',()=>{
+ const css=readFileSync('src/components/bamboo-macro.css','utf8');
+ const update=stage.slice(stage.indexOf('function updateBeats('),stage.indexOf('function onFocus('));
+ assert.doesNotMatch(update,/write\(el,'--gj-word-y'/);
+ assert.match(update,/write\(lineBeat,property,String\(shift\)\+'px'\)/);
+ assert.match(css,/\[data-macro-word\]\{[^}]*transform:translateY\(var\(--gj-word-y,0px\)\)/);
+ assert.doesNotMatch(css,/\[data-macro-word\]\{[^}]*transform:translate3d/);
 });

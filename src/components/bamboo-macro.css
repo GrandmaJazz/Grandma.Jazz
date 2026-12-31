@@ -130,7 +130,7 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > header.gj-header-bar{tra
 @media(prefers-reduced-motion:reduce){.gj-macro-beat [data-macro-stagger]{opacity:1;translate:none}}
 /* The lines and words themselves drift apart and return to their exact
    typeset positions. These are visual transforms, not layout reflows. */
-.gj-macro-beat [data-macro-word]{display:inline-block;opacity:var(--gj-word-opacity,1);transform:translate3d(var(--gj-word-x,0px),var(--gj-word-y,0px),0)}
+.gj-macro-beat [data-macro-word]{display:inline-block;opacity:var(--gj-word-opacity,1);transform:translateY(var(--gj-word-y,0px))}
 .gj-macro-title-beat [data-macro-word]{white-space:nowrap}
 .gj-macro-track[data-fallback=true] [data-macro-word]{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.gj-macro-beat [data-macro-word]{opacity:1;transform:none}}

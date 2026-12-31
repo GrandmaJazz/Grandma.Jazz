@@ -51,7 +51,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    const ribbon=track.querySelector<HTMLElement>('.gj-macro-ribbon');
    const beats=Array.from(track.querySelectorAll<HTMLElement>('[data-macro-beat]'));
    // Every visible line owns a single translation. Words in that line stay typeset as a unit.
-   let lines:Array<{elements:HTMLElement[];beatIndex:number;relativeY:number}>=[];
+   let lines:Array<{beat:HTMLElement;property:string;beatIndex:number;relativeY:number}>=[];
    let stagger:Array<{el:HTMLElement;beatIndex:number;row:number;rows:number}>=[];
    let stackCenters=new Map<number,number[]>();
    let centers:number[]=[],halfHeights:number[]=[];
@@ -94,9 +94,13 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        }
        groups.sort((a,b)=>a.top-b.top);
        const beatCenter=offsetInRibbon(beat)+beat.offsetHeight*.5;
-       for(const group of groups){
+       for(const [row,group] of groups.entries()){
          const lineHeight=Math.max(...group.elements.map(el=>el.offsetHeight));
-         lines.push({elements:group.elements,beatIndex,relativeY:group.top+lineHeight*.5-beatCenter});
+         const property=`--gj-line-${row}-y`;
+         // One inherited translation per natural line, not one inline style
+         // mutation per word. Rebind only when fonts or layout change.
+         for(const el of group.elements)write(el,'--gj-word-y',`var(${property},0px)`);
+         lines.push({beat,property,beatIndex,relativeY:group.top+lineHeight*.5-beatCenter});
        }
        const marks=Array.from(beat.querySelectorAll<HTMLElement>('[data-macro-stagger]'));
        marks.forEach((el,i)=>stagger.push({el,beatIndex,row:i,rows:marks.length}));
@@ -149,16 +153,13 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
        }
        setData(beat,'active',relative>.12&&relative<.9?'true':'false');
        write(beat,'--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
-       for(const {elements,beatIndex,relativeY} of lines){
+       for(const {beat:lineBeat,property,beatIndex,relativeY} of lines){
          if(beatIndex!==i)continue;
          const y=(center+relativeY)/viewportHeight;
          const entering=smooth((y-.75)/.25);
          const leaving=smooth((.25-y)/.25);
          const shift=(entering-leaving)*lineFlight;
-         for(const el of elements){
-           write(el,'--gj-word-y',String(shift)+'px');
-           write(el,'--gj-word-x','0px');
-         }
+         write(lineBeat,property,String(shift)+'px');
        }
        for(const {el,beatIndex,row,rows} of stagger){
          if(beatIndex!==i)continue;
