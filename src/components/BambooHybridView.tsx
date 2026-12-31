@@ -291,11 +291,13 @@ export default function BambooHybridView({apiRef,progressRef,rotationProgressRef
     const keyVector=new THREE.Vector3(),rimVector=new THREE.Vector3(),fillVector=new THREE.Vector3();
     function renderFrame(){
       if(disposed||!visible||!model)return;
+      const probe=window.__gjScrollCheck;const submitted=probe?performance.now():0;
       const q=camera.quaternion;
       key.position.copy(keyVector.set(-4.5,5,5).applyQuaternion(q));
       rim.position.copy(rimVector.set(3,3,-4).applyQuaternion(q));
       fill.position.copy(fillVector.set(4,-1,3).applyQuaternion(q));
       renderer.render(scene,camera);
+      probe?.mark('model',progress,performance.now()-submitted);
       if(!resized){resized=true;setReady(true);}
     }
     function tick(now:number){

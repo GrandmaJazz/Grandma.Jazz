@@ -35,3 +35,13 @@ test('natural text lines share one style mutation and do not force individual GP
  assert.match(css,/\[data-macro-word\]\{[^}]*transform:translateY\(var\(--gj-word-y,0px\)\)/);
  assert.doesNotMatch(css,/\[data-macro-word\]\{[^}]*transform:translate3d/);
 });
+
+test('optional scroll diagnostic is query-gated, local-only and measures model/text together',()=>{
+ const check=readFileSync('src/lib/bambooScrollCheck.ts','utf8');
+ assert.match(check,/get\('scrollcheck'\)!=='1'\)return/);
+ assert.doesNotMatch(check,/\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB)\b/);
+ assert.match(check,/visualViewport\?\.addEventListener\('resize'/);
+ assert.match(check,/visualViewport\?\.addEventListener\('scroll'/);
+ assert.match(stage,/__gjScrollCheck\?\.mark\('text',copyProgress\)/);
+ assert.match(view,/probe\?\.mark\('model',progress,/);
+});

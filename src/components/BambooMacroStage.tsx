@@ -5,6 +5,7 @@ import './bamboo-macro.css';
 import dynamic from 'next/dynamic';
 import type {HybridApi} from './BambooHybridView';
 import {bambooEntryProgress,bambooRotationProgress} from '../lib/bambooStoryTurn';
+import {installBambooScrollCheck} from '../lib/bambooScrollCheck';
 const BambooHybridView=dynamic(()=>import('./BambooHybridView'),{ssr:false});
 
 const ROOT = '/images/bamboo-roof';
@@ -43,6 +44,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
  useEffect(()=>{
    const track=trackRef.current,pin=pinRef.current;
    if (!track||!pin) return;
+   const removeScrollCheck=installBambooScrollCheck();
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    let disposed=false,visible=false,raf=0,start=0,distance=1;
    let headerHeight=90,viewportHeight=1,desiredProgress=0,paintedProgress=-1,desiredRotationProgress=0,paintedRotationProgress=-1;
@@ -195,7 +197,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      // of the immediately responsive model and native page movement.
      const t=clamp((performance.now()-playStart)/playDuration);
      const copyProgress=exploring?playFrom+(1-playFrom)*(t*t*(3-2*t)):desiredProgress;
-     if(copyPainted!==copyProgress){updateBeats(copyProgress);copyPainted=copyProgress;}
+     if(copyPainted!==copyProgress){updateBeats(copyProgress);copyPainted=copyProgress;window.__gjScrollCheck?.mark('text',copyProgress);}
      if(exploring&&t<1)schedule();
    }
    function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
@@ -217,6 +219,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      start=0;
      for(let el:HTMLElement|null=track;el;el=el.offsetParent as HTMLElement|null) start+=el.offsetTop;
      distance=Math.max(1,track.offsetHeight-pin.offsetHeight);
+     window.__gjScrollCheck?.geometry(start,distance);
 
      const header=document.querySelector<HTMLElement>('.gj-header-bar');
      if(header&&header.offsetHeight)headerHeight=header.offsetHeight+12;
@@ -284,7 +287,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    document.fonts?.ready.then(()=>measure(true)).catch(()=>{});
    measure();
    return()=>{
-     disposed=true;exploreChangeRef.current=null;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
+     disposed=true;removeScrollCheck();exploreChangeRef.current=null;observer.disconnect();resize.disconnect();if(raf)cancelAnimationFrame(raf);
      delete document.documentElement.dataset.gjBambooHeader;
      document.documentElement.style.removeProperty('--gj-bamboo-header-y');
        document.documentElement.style.removeProperty('--gj-bamboo-header-opacity');
