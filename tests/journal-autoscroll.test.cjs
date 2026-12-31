@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
-function fixture(startEnabled = true) {
+function fixture(startEnabled = true, preferences = {}) {
   class Hub {
     handlers = new Map();
     addEventListener(type, fn) { this.handlers.set(type, fn); }
@@ -11,7 +11,8 @@ function fixture(startEnabled = true) {
     emit(type, event = {}) { this.handlers.get(type)?.(event); }
   }
   const window = new Hub(), document = new Hub(), media = new Hub();
-  Object.assign(window, { scrollY: 0, innerHeight: 800, visualViewport: { scale: 1 }, matchMedia: () => media });
+  Object.assign(window, { scrollY: 0, innerHeight: 800, visualViewport: { scale: 1 }, matchMedia: () => media, sessionStorage: { getItem: () => preferences.quiet ? "paused" : null } });
+  media.matches = Boolean(preferences.reduced);
   Object.assign(document, { hidden: false, activeElement: null, body: {}, documentElement: { scrollHeight: 10000 }, querySelector: () => null });
   window.getSelection = () => '';
   window.scrollTo = ({ top }) => { scrollWrites++; window.scrollY = Math.round(top); };
@@ -19,7 +20,7 @@ function fixture(startEnabled = true) {
   const frames = new Map(), effects = [], exports = {};
   const react = { useState: () => [enabled, value => { enabled = typeof value === 'function' ? value(enabled) : value; }], useRef: () => ({ current: null }), useEffect: fn => effects.push(fn) };
   const code = ts.transpileModule(fs.readFileSync('src/components/blog/JournalAutoScroll.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(code, { exports, require: id => id === 'react' ? react : id === 'next/navigation' ? { usePathname: () => '/blogs/' } : { jsx: component => { if (typeof component === "function") component(); }, jsxs: () => null }, window, document, performance: { now: () => now }, getComputedStyle: () => ({ overflowY: 'visible' }), requestAnimationFrame: fn => { frames.set(++sequence, fn); return sequence; }, cancelAnimationFrame: id => frames.delete(id) });
+  vm.runInNewContext(code, { exports, require: id => id === 'react' ? react : id === 'next/navigation' ? { usePathname: () => '/blogs/' } : { jsx: (component, props) => { if (typeof component === "function") component(props); }, jsxs: () => null }, window, document, performance: { now: () => now }, getComputedStyle: () => ({ overflowY: 'visible' }), requestAnimationFrame: fn => { frames.set(++sequence, fn); return sequence; }, cancelAnimationFrame: id => frames.delete(id) });
   exports.default();
   const cleanup = effects[0]();
   const advance = (duration, fps = 60) => {
@@ -44,18 +45,22 @@ test('native scrolling never starts auto-scroll or writes scroll position', () =
   assert.equal(f.scrollWrites(), 0);
   assert.equal(f.frames.size, 0);
 });
-test('manual input ends playback without snapping back or restarting', () => {
-  for (const [event, detail] of [['wheel', {}], ['touchstart', {}], ['keydown', { key: 'PageDown' }]]) {
-    const f = fixture();
-    f.advance(5000);
-    f.window.emit(event, detail);
+test('manual input immediately yields, and only resumes gently after settled idle', () => {
+  for (const [event, detail, release] of [['wheel', {}, null], ['touchstart', {}, ['touchend',{touches:[]}]], ['keydown', { key: 'PageDown' }, null]]) {
+    const f = fixture(); f.advance(5000); f.window.emit(event, detail);
     f.window.scrollY = 700;
     const before = f.scrollWrites();
-    f.advance(5000);
+    f.advance(1500);
     assert.equal(f.window.scrollY, 700, event);
     assert.equal(f.scrollWrites(), before, event);
-    assert.equal(f.frames.size, 0, event);
-    assert.equal(f.enabled(), false, event);
+    if (release) f.window.emit(...release);
+    // Additional native momentum keeps resetting the idle clock.
+    f.window.scrollY = 740; f.advance(2000);
+    assert.equal(f.window.scrollY, 740, event);
+    assert.equal(f.scrollWrites(), before, event);
+    f.advance(4500);
+    assert.ok(f.window.scrollY > 740, event);
+    assert.equal(f.enabled(), true, event);
     f.cleanup();
   }
 });
@@ -75,4 +80,14 @@ test('a held touch, text editing, selection, hidden tab and zoom do not move the
 test('end of content stops playback and a reduced-motion change disables it', () => {
   const f = fixture(); f.window.scrollY = 9200; f.advance(3000); assert.equal(f.enabled(), false); assert.equal(f.frames.size, 0);
   const reduced = fixture(); reduced.media.matches = true; reduced.media.emit('change'); assert.equal(reduced.enabled(), false);
+});
+
+test('default drift respects reduced motion and an intentional session pause', () => {
+  for (const preferences of [{ quiet: true }, { reduced: true }]) {
+    const f = fixture(true, preferences);
+    f.advance(8000);
+    assert.equal(f.enabled(), false);
+    assert.equal(f.scrollWrites(), 0);
+    assert.equal(f.frames.size, 0);
+  }
 });

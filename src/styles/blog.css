@@ -205,3 +205,6 @@
  .journal .cover.lead{--gj-cover-photo-height:clamp(250px,22vw,315px)}
  .journal .cover.side{--gj-cover-photo-height:clamp(190px,16vw,235px)}
 }
+.journal .journal-autoscroll-control[data-running="true"] > .gj-cta{position:static;inset:auto;box-shadow:none}
+.journal .gj-journal-pause-float{position:fixed;z-index:40;bottom:max(12px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right));width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.72);border:1px solid #b49b7366;color:#b49b73;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.journal .gj-journal-pause-float:focus-visible{outline:2px solid #b49b73;outline-offset:3px}
