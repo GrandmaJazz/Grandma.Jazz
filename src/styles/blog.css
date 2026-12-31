@@ -132,3 +132,14 @@
  .journal .related{margin-top:48px}
  .journal .gj-listening-dialog{padding:12px 0}
 }
+
+/* Title spans inherit the signature heading rather than the global Roboto
+   span default. Never apply the accent to unrelated text. */
+.journal .cover h2 .cover-title-accent,
+.journal .article h1 .accent{
+ display:inline!important;font-family:inherit!important;font-size:inherit!important;
+ font-style:inherit!important;font-weight:inherit!important;line-height:inherit!important;
+ letter-spacing:inherit!important;color:#c9ae81!important;margin:0!important;
+}
+.journal .cover h2 .brand-wordmark{display:inline-flex;font-family:inherit;color:inherit;margin:0}
+.journal .gj-listening-dismiss{text-transform:lowercase}

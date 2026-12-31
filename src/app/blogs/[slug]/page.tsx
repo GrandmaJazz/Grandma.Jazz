@@ -185,7 +185,7 @@ export default async function BlogPostPage({
                 <time dateTime={blog.publishedAt}>{publishedDate}</time>
                 <span>{readingMinutes(blog.content)} min read</span>
                 <span>By AC, Joy & Grandma</span>
-                <BlogViews slug={blog.slug} initialViews={blog.views} />
+                <BlogViews slug={blog.slug} initialViews={blog.views} trackView={process.env.VERCEL_ENV !== "preview"} />
               </div>
             </div>
           </header>

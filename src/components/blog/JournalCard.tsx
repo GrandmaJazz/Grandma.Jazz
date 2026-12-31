@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import Link from "next/link";
 import { BrandText } from "./BrandText";
-import { journalDesign, journalCategory, type CoverPart } from "@/lib/journalDesign";
+import { journalDesign, journalCategory, journalTitleAccent, type CoverPart } from "@/lib/journalDesign";
 export interface JournalCardPost {
   _id: string;
   title: string;
@@ -56,12 +56,12 @@ export function JournalCard({
   }, []);
   // Preserve authored cover copy; for new stories highlight a topic-bearing
   // word rather than arbitrarily colouring the last two words or brand name.
-  const candidates = /\b(collaborations|quiz|people|sessions|fundraiser|bamboo|plastic-free|sustainability|coffee|family|community|music|playlist|stories|Phuket|Kamala|local|wellness|festival|craft|journey|love|nature|visit)\b/i;
-  const match = candidates.exec(post.title);
-  const fallback: CoverPart[] = match && match.index !== undefined ? [
-    { text: post.title.slice(0, match.index) },
-    { text: match[0], accent: true },
-    { text: post.title.slice(match.index + match[0].length) },
+  const accent = journalTitleAccent(post.title, post.slug);
+  const at = accent ? post.title.toLowerCase().indexOf(accent.toLowerCase()) : -1;
+  const fallback: CoverPart[] = at >= 0 ? [
+    { text: post.title.slice(0, at) },
+    { text: post.title.slice(at, at + accent.length), accent: true },
+    { text: post.title.slice(at + accent.length) },
   ] : [{text:post.title}];
   const parts = journalDesign[post.slug]?.parts || fallback;
   const accentIndex = parts.findIndex(part => part.accent);
@@ -88,10 +88,10 @@ export function JournalCard({
       </div>
       <div className="covertext">
         <h2 ref={title}>
-          {parts.map((part, i) => (
-            <span key={i} className={i === accentIndex ? "cover-title-accent" : undefined}>
-              <BrandText text={part.text} />
-            </span>
+          {parts.map((part, i) => i === accentIndex ? (
+            <span key={i} className="cover-title-accent"><BrandText text={part.text} /></span>
+          ) : (
+            <Fragment key={i}><BrandText text={part.text} /></Fragment>
           ))}
         </h2>
         <p className="summary">

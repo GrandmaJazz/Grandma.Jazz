@@ -6,14 +6,15 @@ import { useEffect, useRef, useState } from 'react';
 interface BlogViewsProps {
     slug: string;
     initialViews: number;
+    trackView?: boolean;
 }
 
-export function BlogViews({ slug, initialViews }: BlogViewsProps) {
+export function BlogViews({ slug, initialViews, trackView = true }: BlogViewsProps) {
     const [views, setViews] = useState(initialViews);
     const hasCounted = useRef(false);
 
   useEffect(() => {
-        if (hasCounted.current) return;
+        if (!trackView || hasCounted.current) return;
         hasCounted.current = true;
 
                 let cancelled = false;
@@ -30,7 +31,7 @@ export function BlogViews({ slug, initialViews }: BlogViewsProps) {
                 return () => {
                         cancelled = true;
                 };
-  }, [slug]);
+  }, [slug, trackView]);
 
     return <span>{views} views</span>;
 }

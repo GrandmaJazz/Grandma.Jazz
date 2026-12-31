@@ -1,15 +1,9 @@
 import { BrandText } from "./BrandText";
-import { journalDesign } from "@/lib/journalDesign";
+import { journalTitleAccent } from "@/lib/journalDesign";
 export function JournalTitle({ title, slug }: { title: string; slug: string }) {
-  const accent =
-    journalDesign[slug]?.accent || title.split(" ").slice(-2).join(" ");
-  const at = title.toLowerCase().indexOf(accent.toLowerCase());
-  if (at < 0)
-    return (
-      <span className="accent">
-        <BrandText text={title} linked />
-      </span>
-    );
+  const accent = journalTitleAccent(title, slug);
+  const at = accent ? title.toLowerCase().indexOf(accent.toLowerCase()) : -1;
+  if (at < 0) return <BrandText text={title} linked />;
   return (
     <>
       <BrandText text={title.slice(0, at)} linked />
