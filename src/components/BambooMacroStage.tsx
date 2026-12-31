@@ -56,6 +56,17 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
    let stackCenters=new Map<number,number[]>();
    let centers:number[]=[];
    let totalTravel=1;
+   // Repeated identical inline writes force WebKit style invalidation, even
+   // when a word is parked outside its entrance/exit zone. Cache exact values.
+   const styles=new WeakMap<HTMLElement,Map<string,string>>();
+   function write(el:HTMLElement,name:string,value:string){
+     let values=styles.get(el);if(!values){values=new Map();styles.set(el,values);}
+     if(values.get(name)===value)return;
+     values.set(name,value);el.style.setProperty(name,value);
+   }
+   function setData(el:HTMLElement,key:string,value:string){
+     if(el.dataset[key]!==value)el.dataset[key]=value;
+   }
    const pressIndex=beats.findIndex(b=>b.classList.contains('gj-macro-press-beat'));
    const actionIndex=beats.findIndex(b=>b.classList.contains('gj-macro-action-beat'));
    function offsetInRibbon(el:HTMLElement){
@@ -132,8 +143,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          for(let j=1;j<stack.length;j++)last+=(stack[j]-stack[j-1])*reveal(relative,j,stack.length,isActions);
          stackOffset=(stack[0]+last)*.5;
        }
-       beat.dataset.active=relative>.12&&relative<.9?'true':'false';
-       beat.style.setProperty('--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
+       setData(beat,'active',relative>.12&&relative<.9?'true':'false');
+       write(beat,'--gj-beat-shift',String(center-viewportHeight*.5-stackOffset)+'px');
        for(const {elements,beatIndex,relativeY} of lines){
          if(beatIndex!==i)continue;
          const y=(center+relativeY)/viewportHeight;
@@ -141,8 +152,8 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          const leaving=smooth((.25-y)/.25);
          const shift=(entering-leaving)*lineFlight;
          for(const el of elements){
-           el.style.setProperty('--gj-word-y',String(shift)+'px');
-           el.style.setProperty('--gj-word-x','0px');
+           write(el,'--gj-word-y',String(shift)+'px');
+           write(el,'--gj-word-x','0px');
          }
        }
        for(const {el,beatIndex,row,rows} of stagger){
@@ -152,7 +163,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          // The press intentionally stays in the top half while the CTAs
          // assemble below. The final screen leaves together with native scroll.
          const leaving=isFinal?0:smooth((.25-markY/viewportHeight)/.25);
-         el.style.setProperty('--gj-stagger-y',String((1-arrive)*viewportHeight*(isActions?.65:1.15)-leaving*lineFlight)+'px');
+         write(el,'--gj-stagger-y',String((1-arrive)*viewportHeight*(isActions?.65:1.15)-leaving*lineFlight)+'px');
        }
      }
    }
@@ -216,17 +227,18 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      const localScroll=Math.max(0,window.scrollY-start);
      const titleLabel=clamp(localScroll/Math.max(1,headerHeight));
-     track!.style.setProperty('--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
-     track!.style.setProperty('--gj-eyebrow-opacity',String(1-titleLabel));
+     write(track!,'--gj-eyebrow-y',String(-Math.min(localScroll,headerHeight+40))+'px');
+     write(track!,'--gj-eyebrow-opacity',String(1-titleLabel));
      const root=document.documentElement;
      // The café now comes first. Let the desktop header leave *before* the
      // macro begins; on compact screens it is already hidden by native scroll.
      // Never reset it to zero at the boundary and flash the logo back in.
      if(window.scrollY>=start-headerHeight&&window.scrollY<=start+distance+2){
-       root.dataset.gjBambooHeader='true';
+       setData(root,'gjBambooHeader','true');
        const out=window.innerWidth<1050?headerHeight:clamp(window.scrollY-start+headerHeight,0,headerHeight);
-       root.style.setProperty('--gj-bamboo-header-y',String(-out)+'px');
-       root.style.setProperty('--gj-bamboo-header-opacity',String(1-out/headerHeight));
+       const y=String(-out)+'px',opacity=String(1-out/headerHeight);
+       if(root.style.getPropertyValue('--gj-bamboo-header-y')!==y)root.style.setProperty('--gj-bamboo-header-y',y);
+       if(root.style.getPropertyValue('--gj-bamboo-header-opacity')!==opacity)root.style.setProperty('--gj-bamboo-header-opacity',opacity);
      }else{
        delete root.dataset.gjBambooHeader;
        root.style.removeProperty('--gj-bamboo-header-y');
@@ -234,12 +246,12 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
      }
      if(!visible)return;
      const progress=clamp(localScroll/distance);
-     track!.style.setProperty("--gj-macro-progress",String(progress));
+     write(track!,"--gj-macro-progress",String(progress));
      // Only the macro can bleed through the editorial copy. Restore the
      // original isolated left viewport before the whole-object reveal.
-     track!.dataset.macroWide=String(progress<.30);
+     setData(track!,'macroWide',String(progress<.30));
      const glass=1-clamp((progress-.12)/.16);
-     track!.style.setProperty("--gj-macro-glass",String(glass*glass*(3-2*glass)));
+     write(track!,"--gj-macro-glass",String(glass*glass*(3-2*glass)));
      desiredProgress=progress;progressRef.current=progress;
      desiredRotationProgress=bambooRotationProgress(progress,bambooEntryProgress(window.scrollY,start,viewportHeight));
      rotationProgressRef.current=desiredRotationProgress;
