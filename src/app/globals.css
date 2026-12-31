@@ -580,3 +580,6 @@
 @media(max-width:360px){.gj-cafe-orientation{padding-inline:18px}.gj-cafe-primary-actions .gj-cta{width:100%;padding:11px 10px}.gj-cafe-social .gj-cta{width:100%}}
 
 @media(min-width:1024px){.gj-cafe-orientation{min-height:90svh;display:flex;align-items:center}.gj-cafe-layout{width:100%}}
+
+/* Give the still café chapter a small pure-black breath before the macro. */
+.gj-cafe-orientation{border-bottom:clamp(24px,4svh,42px) solid #000}

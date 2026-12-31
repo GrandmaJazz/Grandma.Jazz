@@ -268,6 +268,7 @@ export default function BambooMacroStage({ alt, children }: { alt: string, child
          <img className="gj-macro-whole" src={ROOT+'/whole-black.webp'} alt={alt} width={W} height={H} loading="lazy" fetchPriority="low" draggable={false}/>
          {mountModel&&<BambooHybridView apiRef={viewRef} progressRef={progressRef} onExploreChange={exploreChangeRef} onFailure={()=>setFailed(true)}/>}
        </div>
+       <div className="gj-macro-top-glass" aria-hidden="true"/>
      </div>
      <div className="gj-macro-copy"><div className="gj-macro-glass" aria-hidden="true"/>{children}</div>
    </div>

@@ -396,7 +396,7 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
 @media(max-width:360px){.gj-hybrid-host[data-exploring=true]{bottom:90px}}
 @media(max-height:560px){.gj-hybrid-host[data-exploring=true]{bottom:62px}}
 
- .gj-macro-glass{display:none}
+.gj-macro-glass,.gj-macro-top-glass{display:none}
 /* Cinema: the initial end-grain is one continuous surface. The real
    model continues behind the black frosted editorial pane, then the pane
    dissolves before the original left-hand silhouette and Play take over. */
@@ -418,4 +418,26 @@ html[data-gj-bamboo-header=true] .gj-site-header-wrap > :not(style){pointer-even
 @media(prefers-reduced-motion:no-preference){
  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=false] .gj-macro-art:not(:has(.gj-hybrid-host[data-ready=true])) .gj-hybrid-loading{display:none}
  .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=false] .gj-macro-art:not(:has(.gj-hybrid-host[data-ready=true])) .gj-macro-whole{display:block}
+}
+
+/* A quiet, feathered transition into the macro. Extend the glass toward
+   the wood, not the copy; the top fade sits below the native navigation. */
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-glass{
+  left:calc(-1 * clamp(36px,8vw,110px));
+  background:linear-gradient(90deg,rgba(0,0,0,.40),rgba(0,0,0,.76) 34%,rgba(0,0,0,.88));
+  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) 8%,rgba(0,0,0,.5) 19%,rgba(0,0,0,.9) 29%,black 37%);
+  -webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) 8%,rgba(0,0,0,.5) 19%,rgba(0,0,0,.9) 29%,black 37%);
+ }
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-top-glass{
+  display:block;position:absolute;z-index:4;top:-16px;left:0;width:100vw;height:clamp(94px,19svh,178px);pointer-events:none;
+  background:rgba(0,0,0,.86);-webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);
+  mask-image:linear-gradient(180deg,black 8%,rgba(0,0,0,.88) 22%,rgba(0,0,0,.55) 49%,rgba(0,0,0,.16) 76%,transparent);
+  -webkit-mask-image:linear-gradient(180deg,black 8%,rgba(0,0,0,.88) 22%,rgba(0,0,0,.55) 49%,rgba(0,0,0,.16) 76%,transparent);
+  opacity:var(--gj-macro-glass);
+ }
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .gj-hybrid-track:not([data-fallback=true])[data-macro-wide=true] .gj-macro-title-beat .gj-display-title {text-shadow:0 1px 3px rgba(0,0,0,.85),0 3px 18px rgba(0,0,0,.55)}
 }
