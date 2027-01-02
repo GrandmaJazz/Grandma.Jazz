@@ -40,6 +40,11 @@ export default function BootHandoff() {
 
     const sync = () => {
       const picker = document.querySelector('[data-gj-picker-loading]');
+      if (!waiting && picker) {
+        // A replay or back-forward restoration is a fresh wait.
+        stop();
+        for (const animation of mark.getAnimations()) animation.currentTime = 0;
+      }
       waiting = !shellReady || !!picker;
       boot.setAttribute('aria-label', picker?.getAttribute('data-gj-picker-loading') || 'Loading Grandma Jazz');
       if (picker) boot.classList.add('gj-boot--picker');

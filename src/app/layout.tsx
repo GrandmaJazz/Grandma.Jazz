@@ -136,7 +136,7 @@ export default function RootLayout({
 #gj-boot.gj-boot--picker{background:transparent;pointer-events:none}
 #gj-boot.gj-boot--picker #gj-boot-msg{display:none}
 #gj-boot.gj-boot--done{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease-out,visibility 0s linear .18s}
-#gj-boot .gj-boot-mark{width:min(120px,32vw,30vh);aspect-ratio:1;background:center/contain no-repeat url(/motion/Grandma-Jazz-Record-240.webp);animation:gj-record-in .15s ease-out .5s both}
+#gj-boot .gj-boot-mark{width:min(120px,32vw,30vh);aspect-ratio:1;filter:contrast(1.025);background:center/contain no-repeat url(/motion/Grandma-Jazz-Record-240.webp);animation:gj-record-in .15s ease-out .5s both}
 #gj-boot.gj-boot--done .gj-boot-mark{animation-play-state:paused}
 #gj-boot video{display:block;width:100%;height:100%;opacity:0;transition:opacity .14s ease-out}
 #gj-boot video.gj-playing{opacity:1}
