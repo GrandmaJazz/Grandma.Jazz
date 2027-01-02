@@ -388,8 +388,14 @@ export default function Home() {
   // those are exempt from this issue (the UA propagates their overflow to
   // the viewport itself rather than creating a nested scroll container).
   // Every fresh entry gets one loading mark, followed directly by the picker.
-  const holdLoader =
-    mounted && showHeroSection && !carouselReady;
+  const holdLoader = mounted && showHeroSection && uiState.showCarousel && !carouselReady;
+
+  // Keep the shared record while the picker is waiting, without blocking Skip.
+  useEffect(() => {
+    if (!holdLoader) return;
+    window.dispatchEvent(new Event('gj-picker-change'));
+    return () => { window.dispatchEvent(new Event('gj-picker-change')); };
+  }, [holdLoader]);
 
   return (
     <div lang={language} className="flex flex-col relative bg-[#0A0A0A] text-[#F5F1E6]">
@@ -423,11 +429,10 @@ export default function Home() {
                 onUnavailable={musicUnavailable}
               />
             </div>
-            {holdLoader && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black" role="status" aria-label={strings.finding}>
-                <img src="/images/Grandma-Jazz-Logo-Heavier.webp" alt="" width={220} height={72} className="w-[min(220px,55vw)] h-auto opacity-40 grayscale" />
-              </div>
-            )}
+            <div
+              data-gj-picker-loading={holdLoader ? strings.finding : undefined}
+              className="gj-picker-shade pointer-events-none absolute inset-0 z-10 bg-black"
+            />
             {!flightStarted && (
               <div className="pointer-events-none absolute inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex justify-center">
                 <button

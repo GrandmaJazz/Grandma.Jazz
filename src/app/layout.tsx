@@ -1,5 +1,4 @@
 import { SITE_TYPOGRAPHY_CSS } from '../../shared/site/typography';
-import LogoLoadingTrail from "@/components/LogoLoadingTrail";
 import MusicPlayer from '@/components/MusicPlayer';
 //layout.tsx
 import { ClientBody } from "./ClientBody";
@@ -131,18 +130,27 @@ export default function RootLayout({
         <style
           dangerouslySetInnerHTML={{
             __html: `
-#gj-boot{position:fixed;inset:0;z-index:2147483000;background:#0A0A0A;display:flex;align-items:center;justify-content:center;opacity:1;visibility:visible;transition:opacity .45s ease-out,visibility 0s linear 0s}
-#gj-boot.gj-boot--done{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease-out,visibility 0s linear .45s}
-#gj-boot .gj-boot-mark{position:relative;width:220px;height:71.72px}
-#gj-boot .gj-boot-mark img{width:100%;height:100%;object-fit:contain;filter:grayscale(1);opacity:.4}
-#gj-boot .gj-boot-mark svg{position:absolute;inset:0;filter:drop-shadow(0 0 5px rgba(255,255,255,.8)) drop-shadow(0 0 9px rgba(255,255,255,.35))}
-#gj-boot .gj-logo-trail-segment{will-change:stroke-dashoffset}
+.gj-picker-shade{opacity:0;transition:opacity .18s ease-out}
+.gj-picker-shade[data-gj-picker-loading]{opacity:1;transition:none}
+#gj-boot{position:fixed;inset:0;z-index:2147483000;background:#000;display:grid;place-items:center}
+#gj-boot.gj-boot--picker{background:transparent;pointer-events:none}
+#gj-boot.gj-boot--picker #gj-boot-msg{display:none}
+#gj-boot.gj-boot--done{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease-out,visibility 0s linear .18s}
+#gj-boot .gj-boot-mark{width:min(120px,32vw,30vh);aspect-ratio:1;background:center/contain no-repeat url(/motion/Grandma-Jazz-Record-240.webp);animation:gj-record-in .15s ease-out .5s both}
+#gj-boot.gj-boot--done .gj-boot-mark{animation-play-state:paused}
+#gj-boot video{display:block;width:100%;height:100%;opacity:0;transition:opacity .14s ease-out}
+#gj-boot video.gj-playing{opacity:1}
+@keyframes gj-record-in{from{opacity:0}to{opacity:1}}
 #gj-boot-msg{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(50% + 70px);width:100%;max-width:22rem;padding:0 1.5rem;text-align:center;color:#F5F1E6;font-size:.95rem;line-height:1.5}
 #gj-boot-msg.gj-show{display:block;opacity:.85}
 #gj-boot-msg button{margin-top:.9rem;padding:.55rem 1.4rem;border:1px solid rgba(245,241,230,.5);border-radius:999px;background:transparent;color:#F5F1E6;font:inherit;cursor:pointer;transition:all .2s ease-out}
 #gj-boot-msg button:hover{background:rgba(245,241,230,.1);transform:translateY(-1px)}
 #gj-boot-msg button:active{transform:scale(.97)}
-@media (prefers-reduced-motion:reduce){#gj-boot .gj-logo-trail-segment{display:none}}
+@media (prefers-reduced-motion:reduce){
+  .gj-picker-shade,#gj-boot.gj-boot--done{transition:none}
+  #gj-boot .gj-boot-mark{animation-duration:0s}
+  #gj-boot video{display:none}
+}
 `,
           }}
         />
@@ -203,24 +211,10 @@ export default function RootLayout({
       <body
         className={`${suisseIntl.variable} ${suisseIntlMono.variable} ${ppEditorialUltralight.variable} ${ppEditorialUltralightItalic.variable} ${roboto.variable} ${robotoMono.variable} bg-telepathic-black text-white min-h-screen flex flex-col`}
       >
-        {/* ----------------------------------------------------------------
-            BOOT SCREEN — server-rendered, so there is always something on
-            screen from the first byte. Previously the homepage painted pure
-            black until React hydrated and a chain of timers elapsed; if
-            anything in that chain stalled or threw, the visitor just saw a
-            black page and had to guess to hit refresh.
-            BootHandoff (below) fades this out as soon as React mounts.
-        ---------------------------------------------------------------- */}
+        {/* The same record stays mounted from first paint through album readiness. */}
         <div id="gj-boot" role="status" aria-label="Loading Grandma Jazz">
-          <div className="gj-boot-mark">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/Grandma-Jazz-Logo-Heavier.webp"
-              alt="Grandma Jazz"
-              width={220}
-              height={72}
-            />
-            <LogoLoadingTrail />
+          <div className="gj-boot-mark" aria-hidden="true">
+            <video muted playsInline loop preload="none" tabIndex={-1} />
           </div>
           <div id="gj-boot-msg">
             This is taking longer than usual.
@@ -280,4 +274,3 @@ var m=document.getElementById('gj-boot-msg');if(m)m.className='gj-show'},12000)}
     </html>
   );
 }
-
